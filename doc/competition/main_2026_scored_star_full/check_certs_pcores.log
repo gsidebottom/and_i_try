@@ -33,3 +33,29 @@ hydra_star_satsuma     SAT   sim        witness  verified                       
 hydra_star_satsuma     SAT   sim        witness  verified                                                        0.237 s  mp1-klieber2017s-0490-024-t12
 hydra_star_satsuma     SAT   sim        witness  verified                                                        0.016 s  par32-4.shuffled
 hydra_star_satsuma     UNSAT cook       pbp      verified                                                        0.009 s  php_sudoku_p20_h19.sanitized
+hydra_star_satsuma     UNSAT sim        esim     verified                                                      549.987 s  bwoawm_28_5.sanitized
+hydra_star_satsuma     UNSAT sim        esim     verified                                                       31.477 s  fastlec_cep_14_T27_58.sanitized
+hydra_star_satsuma     UNSAT sim        esim     verified                                                      613.801 s  bdmdm_28_1.sanitized
+hydra_star_satsuma     UNSAT sim        esim     verified                                                      618.543 s  bwmdm_28_2.sanitized
+hydra_star_satsuma     UNSAT sim        esim     verified                                                       28.587 s  sbdp4_65.sanitized
+hydra_star_satsuma     SAT   sim        witness  verified                                                        0.023 s  simon-r20-0.sanitized
+hydra_star_satsuma     SAT   sim        witness  verified                                                        0.019 s  simon-r22-1.sanitized
+hydra_star_satsuma     SAT   sim        witness  verified                                                        0.030 s  toughsat_factoring_inf
+hydra_star_satsuma     SAT   xor        witness  verified                                                        0.009 s  two-trees-1023v.sanitized
+hydra_star_satsuma     SAT   sim        witness  verified                                                        0.019 s  xorshift_r14_31.sanitized
+hydra_star_satsuma     SAT   sim        witness  verified                                                        0.018 s  xorshift_r14_42.sanitized
+hydra_star_satsuma     SAT   sim        witness  verified                                                        0.015 s  xorshift_r14_85.sanitized
+hydra_star_satsuma     SAT   sim        witness  verified                                                        0.013 s  xorshift_r15_104.sanitized
+hydra_star_satsuma     SAT   sim        witness  verified                                                        0.023 s  xorshift_r15_175.sanitized
+hydra_star_satsuma     SAT   sim        witness  verified                                                        0.018 s  xorshift_r15_191.sanitized
+hydra_star_satsuma     UNSAT sim        esim     verified                                                      318.257 s  mdp-32-12-unsat
+hydra_star_satsuma     UNSAT sim        esim     verified                                                      463.143 s  bwobdm_28_56.sanitized
+hydra_star_satsuma     UNSAT sim        esim     verified                                                      447.376 s  bwodo_28_7.sanitized
+hydra_star_satsuma     UNSAT sim        esim     verified                                                      480.131 s  bwodm_28_5.sanitized
+hydra_star_satsuma     UNSAT sim        esim     verified                                                      389.690 s  sbdp4_138.sanitized
+hydra_star_satsuma     UNSAT sim        esim     verified                                                      415.941 s  mdp-32-14-unsat
+hydra_star_satsuma     UNSAT sim        esim     verified                                                      519.311 s  sbdp4_136_2.sanitized
+hydra_star_satsuma     UNSAT sim        esim     verified                                                      503.952 s  sbdp4_138_2.sanitized
+hydra_star_satsuma     UNSAT sim        esim     verified                                                      458.834 s  sbdp4_140_2.sanitized
+76 of 76 answers verified by every checker for their format (40 UNSAT, 36 SAT)
+EXIT 0

@@ -226,6 +226,22 @@ if cfile.exists():
     for r in certs.values():
         if r["check"] != "verified":
             print(f"  NOT VERIFIED: {r['name']} {r['check']}")
+    # the ESIM refutations one by one: the header of each kept certificate
+    # (esim 1 nv inputs constants gates checks), the solve and both checks
+    cdir = Path("/Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full/certs")
+    print("  ESIM refutations: instance, inputs, gates, certificate, solve, Lean check, Verus check (wall-clock s)")
+    es = [r for r in certs.values() if r.get("proof_format") == "esim"]
+    for r in sorted(es, key=lambda r: r["name"]):
+        head = ""
+        cp = cdir / Path(r["cert"]).name if r.get("cert") else None
+        if cp is not None and cp.exists():
+            with open(cp) as f:
+                head = f.readline().split()
+        n_in, n_g = (head[3], head[6 - 1]) if len(head) == 7 else ("?", "?")
+        ck = r.get("checks") or {}
+        print(f"    {r['name'][:40]:40} {n_in:>3} inputs {n_g:>6} gates {r.get('cert_bytes', 0) / 1024:7.0f} KB "
+              f"solve {r['time_s']:7.2f}  lean {ck.get('esim_check', {}).get('s', 0):7.1f}  "
+              f"verus {ck.get('esim_check_rs', {}).get('s', 0):7.1f}")
 
 if "--cactus" in sys.argv:
     import matplotlib

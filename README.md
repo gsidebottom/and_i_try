@@ -1,6 +1,6 @@
 <p align="center">
   <img src="img/top3_songs_1965-07-20.webp" alt="Top 3 songs, July 20, 1965: 1. (I Can't Get No) Satisfaction, The Rolling Stones; 2. I'm Henry VIII, I Am, Herman's Hermits; 3. I Can't Help Myself (Sugar Pie Honey Bunch), Four Tops" width="57%">
-  <a href="https://player.vimeo.com/video/188407373?autoplay=1"><img src="https://i.vimeocdn.com/filter/overlay?src0=https%3A%2F%2Fi.vimeocdn.com%2Fvideo%2F598466471-ef727efe3ea93365b06b65f3f079359705db58fe3c8922671e73242e2032bdf3-d_640%3Fregion%3Dus&amp;src1=http%3A%2F%2Ff.vimeocdn.com%2Fp%2Fimages%2Fcrawler_play.png" alt="Devo playing Satisfaction on TV; click to play the video on Vimeo" width="40.8%"></a>
+  <a href="https://player.vimeo.com/video/188407373"><img src="https://i.vimeocdn.com/filter/overlay?src0=https%3A%2F%2Fi.vimeocdn.com%2Fvideo%2F598466471-ef727efe3ea93365b06b65f3f079359705db58fe3c8922671e73242e2032bdf3-d_640%3Fregion%3Dus&amp;src1=http%3A%2F%2Ff.vimeocdn.com%2Fp%2Fimages%2Fcrawler_play.png" alt="Devo playing Satisfaction on TV; click to play the video on Vimeo" width="40.8%"></a>
 </p>
 
 # [and_i_try](https://vimeo.com/188407373)

@@ -1,0 +1,18 @@
+hydra_star_satsuma     SAT   linmod     witness  verified                                                        0.130 s  9.sanitized
+hydra_star_satsuma     SAT   factoring  witness  verified                                                        0.139 s  Carry_Bits_Fast_12
+hydra_star_satsuma     SAT   linmod     witness  verified                                                        0.152 s  4.sanitized
+hydra_star_satsuma     SAT   linmod     witness  verified                                                        0.133 s  6.sanitized
+hydra_star_satsuma     UNSAT cook       pbp      verified                                                        0.020 s  php_sudoku_p15_h14.sanitized
+hydra_star_satsuma     SAT   sim        witness  verified                                                        0.032 s  mdp-32-11-sat
+hydra_star_satsuma     SAT   sim        witness  verified                                                        0.025 s  par32-4-c.shuffled
+hydra_star_satsuma     SAT   sim        witness  verified                                                        0.028 s  xorshift_r14_110.sanitized
+hydra_star_satsuma     SAT   sim        witness  verified                                                        0.020 s  xorshift_r16_119.sanitized
+hydra_star_satsuma     UNSAT cook       pbp      verified                                                        5.008 s  clqcl_25_8_7.normalised
+hydra_star_satsuma     UNSAT sim        esim     verified                                                       17.301 s  sbdp4_61_2.sanitized
+hydra_star_satsuma     UNSAT cook       pbp      verified                                                        0.755 s  exam_75_65.sanitized
+hydra_star_satsuma     UNSAT cook       pbp      verified                                                        1.052 s  exam_90_70.sanitized
+hydra_star_satsuma     SAT   sim        witness  verified                                                        0.045 s  xorshift_r16_180.sanitized
+hydra_star_satsuma     SAT   sim        witness  verified                                                        0.185 s  xorshift_r14_7.sanitized
+hydra_star_satsuma     SAT   sim        witness  verified                                                        0.084 s  xorshift_r15_113.sanitized
+hydra_star_satsuma     SAT   linmod     witness  verified                                                        0.042 s  13.sanitized
+EXIT 143

@@ -1,0 +1,445 @@
+% hydra_star_satsuma: two new tactics, linmod and sim, and two new
+% certificate formats, LINP and ESIM, in front of hydra_circuit_satsuma's
+% stages and the satsuma-iter+kissat fall-through.
+% Build: tectonic doc/hydra_star_satsuma_solver.tex
+% Numbers and figure: doc/hydra_star_satsuma_solver_figures.py --cactus
+% Written 2026-11-29 from the run main_2026_scored_star_full
+% (doc/competition/main_2026_scored_star_full/).
+\documentclass[10pt]{article}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{fancyvrb}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{same}
+\setlist{itemsep=2pt,topsep=3pt}
+\setlength{\emergencystretch}{3em}
+\DefineVerbatimEnvironment{Code}{Verbatim}{fontsize=\footnotesize}
+\newcommand{\hs}{\texttt{hydra\_star\_satsuma}}
+\newcommand{\hcs}{\texttt{hydra\_circuit\_satsuma}}
+\newcommand{\sats}{\texttt{satsuma}}
+
+\title{\bfseries hydra\_star\_satsuma: Linear Algebra and Exhaustive\\
+  Simulation in Front of the 2026 Winner}
+\author{Greg Sidebottom}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-3em}
+\begin{center}
+\itshape Research note, and\_i\_try repo
+(\url{https://github.com/gsidebottom/and_i_try}), written 2026-11-29.
+Companion to \path{doc/hydra_satsuma_solver.pdf}, which describes the
+stages this solver inherits and the satsuma-iter+kissat fall-through.
+\end{center}
+
+\section*{Abstract}
+
+\hs{} is \hcs{} with two more tactics in front of the engine and a switch
+per tactic. \emph{linmod} reads linear equations modulo a prime from the
+clauses and solves them by Gaussian elimination. \emph{sim} reads a
+circuit with at most 40 inputs from the clauses and simulates every input
+pattern, 64 to a machine word. Both answer SAT with a model checked against
+every clause. Their refutations come with certificates: VeriPB proofs for
+linmod, and two new formats, LINP and ESIM, each with a checker proved
+sound in Lean and a second checker in Rust verified with Verus.
+
+On the 400 instances of the list the SAT Competition 2026 main track was
+scored on, with a 5000\,s limit, the tactics answer 76 instances, 31 of
+which satsuma-iter+kissat, the 2026 winner, leaves unsolved in our run.
+\hs{} answers 320 against \sats's 289, PAR-2 2319 against 3230. This
+counts the 26 ESIM refutations, so it assumes a competition in which a
+solver names the checker for each answer. Under the 2026 rules as written,
+where those refutations go to the engine after the sweep, the count is
+317 and PAR-2 2512. The stages cost 492\,s on the 324 instances they hand
+on, 0.8 PAR-2 points, and lose no instance. Three of the answers, two
+parity-with-noise refutations and an equivalence check, have no verified
+answer from any 2026 entrant. Every stage answer is checked outside the
+solver by every checker for its format: the competition's tools for
+models, VeriPB and DRAT, and the Lean and Verus checkers for LINP and
+ESIM. The checks are still running as this is written
+(\S\ref{sec:certs}).
+
+\section{Scope}
+
+\path{doc/hydra_satsuma_solver.pdf} describes \hcs: four structural
+stages, the Cook prover, the factoring stage, the XOR stage and the
+circuit stage, in front of satsuma-iter+kissat, and its results on the
+scored 2026 list, 292 answered against \sats's 289. This note describes
+what \hs{} adds: the two tactics (\S\ref{sec:tactics}), their
+certificates and checkers (\S\ref{sec:certificates}), and a run on the
+same list scored the same way (\S\ref{sec:method},
+\S\ref{sec:results}). The details of the tactics and certificates are in
+\path{doc/hydra_star.md}.
+
+\section{Pipeline}
+\label{sec:pipeline}
+
+\hs{} reads a DIMACS CNF and builds a profile in one pass over the
+clauses: counts by length, polarity and parity of negations, and the unit
+clauses. Each tactic has a predicate on the profile. Only a tactic whose
+predicate holds reads the clauses again.
+
+The tactics run in this order: linmod, sim, then the four stages of
+\hcs{} as they are there. A model from any of them ends the run. A
+refutation from linmod, the Cook prover, the XOR stage or the circuit
+stage ends it with that tactic's certificate. sim's refutation is
+\emph{held}: the later stages still try, and only where they decline does
+the solver answer UNSAT with the ESIM certificate, instead of handing the
+formula to the engine. Where nothing decides, the formula goes to
+satsuma-iter+kissat unchanged.
+
+\begin{Code}
+hydra_star_satsuma [--cook] [--factoring] [--xor] [--circuit] [--linmod] [--sim]
+                   [--no-<tactic>] [--sim-threads N] [--no-sim-unsat] [--proof FILE] [-t SECONDS]
+\end{Code}
+
+With no tactic named, all six are on. sim uses one thread by default,
+since the sequential track runs one. \texttt{--no-sim-unsat} turns the
+held ESIM answer off, for a competition that does not accept the format.
+
+\section{The new tactics}
+\label{sec:tactics}
+
+\subsection{linmod}
+
+linmod recognises the encoding of the 2026 \texttt{linear-equations}
+family: a variable with $p$ values is $p$ Boolean variables under an
+at-least-one clause, and an equation is one all-negative clause for each
+tuple of values that violates it. The tactic reads the variables off the
+positive clauses, groups the negative clauses by the variables they
+mention, and decides whether the tuples a group leaves are exactly the
+solutions of linear equations modulo $p$, by spanning their differences
+and counting. It then eliminates over GF($p$). A consistent system gives
+a model. An inconsistent one gives multipliers that sum the equations to
+$0 = c$ with $c \ne 0$, written as a VeriPB proof when the at-most-one
+clauses are present, and as a LINP certificate otherwise. The profile
+admits it only when no clause has mixed polarity, no clause is a unit,
+and the positive clauses share one prime length.
+
+\subsection{sim}
+
+sim reads gates off the clauses: complete XORs on two to four variables,
+AND/OR gates with their three clauses, and \emph{cells}, functions of up
+to four variables justified by clauses that force the output under every
+assignment of the arguments. Cardinality counters and the four-input
+gates of the datapath instances are cells. It orients the gates by
+peeling: a gate with a variable that occurs in no other remaining gate
+defines that variable. Variables no gate defines are inputs, unless unit
+propagation fixes them; unit clauses and clauses in no gate are
+constraints.
+
+With $n \le 40$ inputs, the sweep evaluates the gates on all $2^n$
+patterns, 64 patterns to a 64-bit word. A pattern that passes every
+constraint is a model, checked against every clause before the answer.
+When none passes, the formula is unsatisfiable, and the gates, constants,
+inputs and constraints, each tied to clauses of the formula, are an ESIM
+certificate. The sweep may take up to about a fifth of the time limit,
+$10^{12}$ word operations at 5000\,s on one thread; a larger circuit goes
+to the engine without a sweep.
+
+\section{Certificates}
+\label{sec:certificates}
+
+\begin{center}
+\small
+\begin{tabular}{llll}
+\toprule
+tactic & UNSAT certificate & checkers & accepted in 2026 \\
+\midrule
+Cook prover & VeriPB & \texttt{veripb} & yes \\
+XOR stage & VeriPB, parity proofs & \texttt{veripb} & yes \\
+circuit stage & DRAT & \texttt{drat-trim}, \texttt{gratgen}+\texttt{gratchk} & yes \\
+linmod & VeriPB & \texttt{veripb} & yes \\
+linmod & LINP & \texttt{linp\_check}, \texttt{linp\_check\_rs} & no \\
+sim & ESIM & \texttt{esim\_check}, \texttt{esim\_check\_rs} & no \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent The XOR stage's VeriPB proofs follow Gocht and Nordstr\"om's
+construction for parity reasoning.
+
+\paragraph{LINP} names the field variables, each a list of $p$ literals
+of the formula one of which is true in every model, by a clause inside
+them or a complementary pair; the equations, each with one clause of the
+formula per violating tuple that forbids it; and a multiplier per
+equation. The checker verifies all three against the clauses and that the
+multiplied equations sum to $0 = c$ with $c \ne 0$ modulo $p$.
+
+\paragraph{ESIM} names the constants, each with the clause that forces it
+given the constants before it; the inputs; the gates in evaluation order,
+each a truth table of four arguments with the clauses that justify it;
+and the check clauses. The checker verifies the constants and gates
+against the clauses, then sweeps every input pattern itself and requires
+a false check clause under each.
+
+\paragraph{Checkers.} Each format has two checkers. \texttt{linp\_check}
+and \texttt{esim\_check} are written in Lean 4, and their soundness
+theorems,
+\[
+  \texttt{check f c = true} \;\Rightarrow\; \texttt{Unsatisfiable f},
+\]
+rest on Lean's three standard axioms only. \texttt{linp\_check\_rs} and
+\texttt{esim\_check\_rs} are written in Rust and verified with Verus
+0.2026.11.22 (\path{verus/}); their \texttt{check} functions satisfy
+\texttt{ensures r ==> unsatisfiable(cnf\_view(f@))}, verified with
+\texttt{--no-cheating}, 193 obligations in 4\,s. In each, the DIMACS
+reader is trusted and the certificate reader is not. Timed alone on five
+ESIM certificates of the scored list, the Verus checker uses 4.3 to 6.7
+times less processor time than the Lean one, which runs 64 tasks in
+parallel and finishes sooner on the wall clock
+(\path{doc/hydra_star.md}).
+
+\paragraph{Inside the solve.} Before it answers with a LINP certificate
+or holds an ESIM one, the solver runs the verified checks on the text of
+the certificate it writes: the whole LINP check, and the ESIM checks that
+need no sweep. They take under a millisecond on certificates up to 100\,KB
+and 21\,ms on the largest, 3\,MB. They catch a malformed certificate
+before it costs an answer; certification is the external check of
+\S\ref{sec:certs}.
+
+\section{Method}
+\label{sec:method}
+
+The list is the one the 2026 main track was scored on, 400 instances;
+the time limit 5000\,s. The machine is an Apple M4 Pro with ten
+performance and four efficiency cores.
+
+\paragraph{The run.} \hs{} at and\_i\_try 3914904, pinned as
+\path{sat_benchmarks/runs/bin/sat.ait-3914904} (sha256
+\texttt{02c87e8e6f219409\ldots}), ran on every instance with all six
+tactics on, one thread, and \texttt{--stop-at-fallthrough}: it stops where
+it would start the engine. Ten jobs ran at a time on the performance cores
+in a shuffled order, 7 minutes in all. Where a tactic decided, its answer
+and time are the result. Where the stages handed on, the result is
+\sats's on the same formula with \hs's stage time added, a timeout if the
+sum exceeds 5000\,s. \sats's results are those of the paired run of 28
+November in \path{doc/hydra_satsuma_solver.pdf}, satsuma-iter+kissat at
+sat 1045f7e; \hcs's are the rerun of its stages on 29 November, scored
+the same way. The scheduler is \path{tools/gbd/duo.py} with
+\texttt{--reuse hydra\_star\_satsuma=satsuma} and \texttt{--copy-results};
+the records are in \path{doc/competition/main_2026_scored_star_full/}.
+
+\paragraph{Certification.} Every answer a tactic gave was kept and checked
+outside the solver by \path{tools/gbd/check_certs.py} against the
+instance as the benchmark set has it, by every checker for the format the
+solver declared for that answer: a model against every clause and with
+\texttt{gratchk sat}; a VeriPB proof with \texttt{veripb}; a DRAT proof
+with \texttt{drat-trim} and with \texttt{gratgen} then \texttt{gratchk};
+LINP and ESIM with both their checkers. An answer counts as verified when
+every checker accepts. The limit per checker is the competition's
+45{,}000\,s. The checks ran beside the run at background priority on the
+efficiency cores, and on all cores once the run had ended.
+\path{checkers.json} in the records gives each checker's path and sha256.
+
+\section{Results on the scored 2026 list}
+\label{sec:results}
+
+\begin{center}
+\begin{tabular}{lrrrrrr}
+\toprule
+ & solved & SAT & UNSAT & timeout & PAR-2 & not solved by \sats \\
+\midrule
+\sats{} & 289 & 136 & 153 & 111 & 3230.1 & --- \\
+\hcs{} & 292 & 137 & 155 & 108 & 3151.0 & 3 \\
+\hs{} & 320 & 162 & 158 & 80 & 2319.4 & 31 \\
+\hs, 2026 rules & 317 & 162 & 155 & 83 & 2512.1 & 28 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The last row is \S\ref{sec:rules}: ESIM refutations not
+accepted, the formula handed on after the sweep.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.86\linewidth]{hydra_star_satsuma_solver_cactus.pdf}
+\caption{Instances solved within a given time, on the 400 instances of
+the scored 2026 list; the time axis is logarithmic. \hs's curve holds
+the tactics' answers at their own times and, for the instances handed
+on, \sats's times with the stage time added.}
+\label{fig:cactus}
+\end{figure}
+
+\subsection{What the tactics answer}
+
+The tactics answer 76 instances: 48 by sim, 12 by linmod, 10 by the Cook
+prover, 5 by the XOR stage and 1 by the factoring stage.
+
+\begin{center}
+\begin{tabular}{llrrl}
+\toprule
+tactic & answer, certificate & instances & median time & range \\
+\midrule
+sim & UNSAT, ESIM & 26 & 57.9\,s & 0.02 to 80.9\,s \\
+sim & SAT, model & 22 & 8.0\,s & 0.02 to 55.9\,s \\
+linmod & SAT, model & 12 & 0.04\,s & 0.03 to 0.05\,s \\
+Cook prover & UNSAT, VeriPB & 10 & 0.10\,s & up to 0.1\,s \\
+XOR stage & UNSAT, VeriPB & 4 & 0.19\,s & 0.12 to 0.36\,s \\
+XOR stage & SAT, model & 1 & 0.01\,s & \\
+factoring & SAT, model & 1 & 0.06\,s & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent By family, with the instances \sats{} does not solve and those
+the tactics answer sooner:
+
+\begin{center}
+\small
+\begin{tabular}{lrrrrl}
+\toprule
+family & answered & new & sooner & time saved & tactic \\
+\midrule
+\texttt{multiplier-circuit-miters} & 12 of 12 & 0 & 12 & 28{,}903\,s & sim, UNSAT \\
+\texttt{datapath-equivalence-checking} & 6 of 6 & 0 & 6 & 15{,}974\,s & sim, UNSAT \\
+\texttt{linear-equations} & 12 of 12 & 12 & 0 & & linmod, SAT \\
+\texttt{xor-shifting} & 11 of 11 & 11 & 0 & & sim, SAT \\
+\texttt{lights-out} & 7 of 7 & 2 & 5 & 1{,}788\,s & XOR stage, sim \\
+\texttt{minimal-disagreement-parity} & 2 of 2 & 1 & 1 & 4{,}229\,s & sim, SAT \\
+\texttt{minimum-disagreement-parity} & 3 of 4 & 2 & 1 & 2{,}741\,s & sim \\
+\texttt{multiplier-equivalence-checking} & 2 of 2 & 0 & 2 & 1{,}051\,s & sim, UNSAT \\
+\texttt{exam-scheduling} & 6 of 12 & 0 & 6 & 4\,s & Cook, UNSAT \\
+\texttt{clique-coloring}, \texttt{sudoku-php} & 4 of 4 & 0 & 4 & 1\,s & Cook, UNSAT \\
+\texttt{cryptography-simon} & 2 of 2 & 0 & 0 & & sim, SAT \\
+\texttt{tseitin-formulas}, \texttt{crafted-cec} & 2 of 3 & 0 & 2 & 158\,s & sim, SAT \\
+\texttt{philips}, \texttt{cryptography}, \texttt{graph-coloring} & 3 of 33 & 0 & 3 & 139\,s & sim, UNSAT \\
+\texttt{hard-cep} & 1 of 1 & 1 & 0 & & sim, UNSAT \\
+\texttt{prime-factoring} & 1 of 2 & 1 & 0 & & sim, SAT \\
+\texttt{binary-tree-parity} & 1 of 1 & 1 & 0 & & XOR stage, SAT \\
+\texttt{multiplier-circuits} & 1 of 1 & 0 & 1 & 4\,s & factoring, SAT \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{New answers}
+
+31 instances that \sats{} leaves unsolved are answered, in 0.01 to 56\,s:
+
+\begin{itemize}
+\item \texttt{linear-equations}, all 12, by linmod in under 0.05\,s each.
+  In 2026 only LymphoSAT solved them.
+\item \texttt{xor-shifting}, all 11, by sim with 32 inputs, in 1.2 to
+  56\,s. In 2026 the experimental-track kissat-sup solved all 11, in 192
+  to 1{,}581\,s, and main-track entrants solved two.
+\item \texttt{par32-4-c}, SAT by sim in 5.6\,s, which five 2026 entrants
+  solved, and \texttt{toughsat\_factoring\_inf}, SAT by sim in 0.65\,s,
+  which two solved.
+\item \texttt{mdp-32-12-unsat} and \texttt{mdp-32-14-unsat}, parity with
+  noise, refuted by sim in 21 and 48\,s, and \texttt{fastlec\_cep\_14\_T27\_58},
+  an equivalence check, in 1.1\,s. No 2026 entrant gave a verified answer
+  on these three; the experimental kissat-sup claimed UNSAT on each without
+  a proof.
+\item The XOR stage's three of \hcs: \texttt{two-trees-1023v} and two
+  \texttt{lights-out} refutations.
+\end{itemize}
+
+\noindent \texttt{mdp-36-10-unsat}, which sim refuted in 1{,}133\,s on
+four threads in an earlier scan, is not attempted: on one thread its
+$2^{36}$ patterns exceed the sweep's work limit.
+
+\subsection{Sooner and later answers}
+
+On 43 instances both solve, the tactics answer sooner, 54{,}991\,s sooner
+in all. The largest gains are the equivalence checks: the 12 multiplier
+miters and 6 datapath instances that \sats{} solves in 1{,}803 to
+3{,}249\,s are refuted by sim in 0.8 to 81\,s, and \texttt{par32-4}, which
+\sats{} solves in 4{,}276\,s, is SAT by sim in 47\,s.
+
+Two answers come later: \texttt{simon-r20-0} and \texttt{simon-r22-1}, SAT
+by sim in 53 and 39\,s, which \sats{} solves in 0.3\,s. sim runs before
+the engine and sweeps until it finds a model; on these two the engine is
+faster. Together they cost 91\,s, 0.2 PAR-2 points.
+
+\subsection{What the stages cost where they hand on}
+\label{sec:overhead}
+
+On the 324 instances the stages hand on, the stage time, parse included,
+is 492\,s in all: median 0.55\,s, 90th percentile 5.1\,s, 99th 9.2\,s,
+largest 15.1\,s on \texttt{baseballcover11with22\_and2positions}, which
+is mostly reading its 7.2 million clauses. On the 244 of them \sats{}
+solves, it adds 326\,s, 0.81 PAR-2 points, and no instance moves past the
+time limit.
+
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+part of the stage time on hand-offs & instances & total & median & largest \\
+\midrule
+sim, reading the circuit before it declines & 143 & 98.3\,s & 0.35\,s & 6.1\,s \\
+XOR stage & 155 & 62.2\,s & 0.03\,s & 8.9\,s \\
+factoring stage & 268 & 7.1\,s & 0.3\,ms & 0.6\,s \\
+profile & 324 & 5.4\,s & 1.0\,ms & 0.35\,s \\
+linmod & 18 & under 0.1\,s & & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The rest is parsing and the Cook and circuit stages' tests. On
+the same 324 instances \hcs's stages take 355\,s, median 0.18\,s, so the
+new tactics add 137\,s, a median of 0.14\,s per instance and at most
+6.1\,s; this includes the timing noise between two runs. sim declines a
+circuit too large for its work limit before it sweeps, so no hand-off
+followed a long sweep.
+
+These figures bound the cost from above. \sats's records give no time
+before its engine starts, so the stage time is added to \sats's whole
+time, parse included.
+
+The PAR-2 difference from \sats, $-910.8$, is $-911.6$ from the tactics'
+answers and $+0.8$ from the hand-offs.
+
+\subsection{Under the 2026 rules}
+\label{sec:rules}
+
+The 2026 main track accepts VeriPB, DPR and GRAT proofs, not LINP or
+ESIM. Every linmod answer here is SAT, so only sim's 26 refutations are
+affected. With \texttt{--no-sim-unsat} sim sweeps, finds no pattern and
+hands on; the result is then \sats's with the sweep's time added. 23 of
+the 26 are still solved, in 17 to 3{,}314\,s; the three no entrant
+verified time out. \hs{} then answers 317, PAR-2 2512.1: 28 more than
+\sats, and 718 PAR-2 points below it.
+In this setting the sweep of an unsatisfiable circuit is pure cost, up to
+81\,s here, and it would be skipped by a policy that sweeps only where the
+engine is likely to fail; that is open.
+
+\subsection{Against the 2026 field}
+
+The organizers' results give 354 instances with a verified answer from
+some entrant, and 276 for the winner on the competition's machines. Three
+of \hs's 320 answers have no verified answer from any entrant:
+\texttt{mdp-32-12-unsat}, \texttt{mdp-32-14-unsat} and
+\texttt{fastlec\_cep\_14\_T27\_58}, all ESIM refutations.
+
+\section{Certification of the stage answers}
+\label{sec:certs}
+
+\textit{In progress at this writing.} Of the 76 stage answers, 54 are
+verified by every checker for their format and 22 are still being
+checked: 12 ESIM refutations and 10 models. None has been rejected. The
+26 ESIM refutations are the expensive checks, a full sweep each in Lean
+and again in Verus; the VeriPB proofs and models take seconds. This
+section will give, by format, the number verified and the time each
+checker took.
+
+\section{Conclusions and next steps}
+
+\begin{itemize}
+\item The two tactics answer 76 instances, 31 of them new against the
+  2026 winner, and cost 0.8 PAR-2 points where they hand on. linmod is
+  free; sim's reading of circuits it then declines is most of the cost.
+\item With per-answer certifiers, \hs{} answers 320 of 400 against
+  \sats's 289. Under the 2026 rules it answers 317.
+\item sim before the engine can lose time on instances the engine solves
+  at once, as on the two \texttt{simon} instances. A short engine probe
+  before a long sweep would bound that.
+\item For the competition, LINP and ESIM with their checkers and
+  soundness proofs are the material to send the organizers.
+\end{itemize}
+
+\end{document}

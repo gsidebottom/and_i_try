@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""The tables and the cactus figure of doc/hydra_star_satsuma_solver.tex.
+
+Reads the run of hydra_star_satsuma's stages on the list the 2026 main track
+was scored on, its hand-offs scored with satsuma's results of the paired run
+of 28 November (doc/competition/main_2026_scored_star_full/, copied from
+sat_benchmarks/runs/ when the run ended); the rerun of hydra_circuit_satsuma's
+stages on the same list (doc/competition/main_2026_scored_stages/); the
+organizers' per-instance results (sc_results/2026/scores.csv); and the
+external checks of every stage answer (certs.jsonl of the run).
+
+    doc/hydra_star_satsuma_solver_figures.py            # prints the tables
+    doc/hydra_star_satsuma_solver_figures.py --cactus   # also writes doc/hydra_star_satsuma_solver_cactus.pdf
+
+The time each tactic took on the instances it handed on is read from the
+run's logs in sat_benchmarks/runs/main_2026_scored_star_full/logs when they
+are there, and kept in stage_times.json beside the copied results.
+"""
+import csv
+import json
+import re
+import statistics as st
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+D = ROOT / "doc" / "competition"
+STAR = D / "main_2026_scored_star_full"
+STAGES = D / "main_2026_scored_stages"
+LOGS = Path("/Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full/logs")
+SCORES = Path("/Users/greg/projects/sat_benchmarks/sc_results/2026/scores.csv")
+WINNER = "anders_satsuma-iter-kissat[main]"
+T = 5000.0
+
+
+def load(path, backend):
+    out = {}
+    for line in open(path):
+        r = json.loads(line)
+        if r["backend"] == backend:
+            out[r["hash"]] = r
+    return out
+
+
+def solved(r):
+    return r["result"] in ("SAT", "UNSAT")
+
+
+def score(r):
+    return r["time_s"] if solved(r) else 2 * T
+
+
+def q(xs, p):
+    xs = sorted(xs)
+    return xs[int(p * (len(xs) - 1))]
+
+
+sat = load(STAR / "results.jsonl", "satsuma")
+star = load(STAR / "results.jsonl", "hydra_star_satsuma")
+circ = load(STAGES / "results.jsonl", "hydra_circuit_satsuma")
+H = sorted(sat)
+assert len(H) == 400 and set(H) == set(star) == set(circ)
+
+# the organizers' verdicts: per instance, the entrants with a verified answer
+field = {}
+for row in csv.DictReader(open(SCORES)):
+    field.setdefault(row["instanceid"], []).append(row)
+
+
+def verified_by(h):
+    return [r["solverid"] for r in field.get(h, []) if r["status"].endswith("-verified")]
+
+
+def claimed_unverified(h):
+    return [r["solverid"] for r in field.get(h, []) if r["status"] in ("sat", "unsat")]
+
+
+def winner(h):
+    rs = [r for r in field.get(h, []) if r["solverid"] == WINNER]
+    return rs[0] if rs else None
+
+
+print("== the arms on the 400 instances")
+print(f"{'arm':24} solved  SAT UNSAT timeout  PAR-2  unique vs satsuma")
+for name, rows in (("satsuma", sat), ("hydra_circuit_satsuma", circ), ("hydra_star_satsuma", star)):
+    sv = [h for h in H if solved(rows[h])]
+    uniq = sum(1 for h in sv if not solved(sat[h]))
+    print(f"{name:24} {len(sv):6d} {sum(rows[h]['result'] == 'SAT' for h in H):4d} "
+          f"{sum(rows[h]['result'] == 'UNSAT' for h in H):5d} {400 - len(sv):7d} "
+          f"{sum(score(rows[h]) for h in H) / 400:6.1f} {uniq:6d}")
+
+dec = [h for h in H if solved(star[h]) and not star[h].get("reused_from")]
+print(f"\n== stage answers: {len(dec)}")
+by = {}
+for h in dec:
+    k = (star[h].get("prover"), star[h]["result"], star[h].get("proof_format"))
+    by.setdefault(k, []).append(star[h]["time_s"])
+for k, ts in sorted(by.items(), key=lambda x: (-len(x[1]), str(x[0]))):
+    print(f"  {str(k[0]):10} {k[1]:5} {str(k[2]):8} {len(ts):3d}  time {min(ts):.3f} .. {max(ts):.1f} s, "
+          f"median {st.median(ts):.2f}")
+
+print("\n== stage answers by family: answers, of them new (satsuma timed out), faster, seconds saved")
+fam = {}
+for h in dec:
+    f = star[h].get("family") or "?"
+    e = fam.setdefault(f, dict(n=0, new=0, faster=0, saved=0.0, provers=set(), res=set(), size=0))
+    e["n"] += 1
+    e["provers"].add(star[h].get("prover"))
+    e["res"].add(star[h]["result"])
+    if not solved(sat[h]):
+        e["new"] += 1
+    elif star[h]["time_s"] < sat[h]["time_s"]:
+        e["faster"] += 1
+        e["saved"] += sat[h]["time_s"] - star[h]["time_s"]
+for h in H:
+    f = star[h].get("family") or "?"
+    if f in fam:
+        fam[f]["size"] += 1
+for f, e in sorted(fam.items(), key=lambda x: -x[1]["n"]):
+    print(f"  {f[:34]:34} {e['n']:3d}/{e['size']:<3d} new {e['new']:3d} faster {e['faster']:3d} "
+          f"saved {e['saved']:8.0f} s  {'/'.join(sorted(map(str, e['provers'])))} {'/'.join(sorted(e['res']))}")
+
+new = [h for h in dec if not solved(sat[h])]
+print(f"\n== new answers ({len(new)}): instance, family, tactic, answer, time; 2026 entrants verified (unverified claims)")
+for h in sorted(new, key=lambda h: (star[h].get("family") or "", star[h]["name"])):
+    r = star[h]
+    print(f"  {r['name'][:44]:44} {str(r.get('family'))[:26]:26} {str(r.get('prover')):8} {r['result']:5} "
+          f"{r['time_s']:8.2f} s  verified by {len(verified_by(h)):2d}, unverified {len(claimed_unverified(h))}")
+
+faster = [h for h in dec if solved(sat[h]) and star[h]["time_s"] < sat[h]["time_s"]]
+slower = [h for h in dec if solved(sat[h]) and star[h]["time_s"] >= sat[h]["time_s"]]
+print(f"\n== faster: {len(faster)}, {sum(sat[h]['time_s'] - star[h]['time_s'] for h in faster):.0f} s in all; "
+      f"slower: {len(slower)}")
+for h in sorted(faster, key=lambda h: -(sat[h]["time_s"] - star[h]["time_s"]))[:30]:
+    print(f"  {star[h]['name'][:44]:44} {str(star[h].get('prover')):8} {star[h]['time_s']:8.2f} s vs satsuma "
+          f"{sat[h]['time_s']:8.1f} s")
+for h in slower:
+    print(f"  slower: {star[h]['name'][:44]} {star[h]['time_s']:.2f} vs {sat[h]['time_s']:.2f}")
+
+hand = [h for h in H if star[h].get("reused_from")]
+pre = [star[h]["prefix_s"] or 0.0 for h in hand]
+sv = [h for h in hand if solved(sat[h])]
+added = sum(star[h]["time_s"] - sat[h]["time_s"] for h in sv if solved(star[h]))
+lost = [star[h]["name"] for h in sv if not solved(star[h])]
+print(f"\n== hand-offs: {len(hand)}; stage time {sum(pre):.0f} s in all, median {st.median(pre):.2f}, "
+      f"p90 {q(pre, .9):.2f}, p99 {q(pre, .99):.2f}, max {max(pre):.1f} s")
+print(f"  of them satsuma solved {len(sv)}: {added:.0f} s added = {added / 400:.2f} PAR-2 points; lost: {len(lost)} {lost}")
+common = [h for h in hand if circ[h].get("reused_from")]
+pc = [circ[h]["prefix_s"] or 0.0 for h in common]
+ps = [star[h]["prefix_s"] or 0.0 for h in common]
+dd = [a - b for a, b in zip(ps, pc)]
+print(f"  handed on in both runs: {len(common)}; hydra_circuit_satsuma's stages {sum(pc):.0f} s (median {st.median(pc):.2f}), "
+      f"hydra_star_satsuma's {sum(ps):.0f} s (median {st.median(ps):.2f}); the difference {sum(dd):.0f} s, "
+      f"median {st.median(dd):.2f}, p90 {q(dd, .9):.2f}, max {max(dd):.1f} s")
+tfile = STAR / "stage_times.json"
+if LOGS.exists():
+    per = {}
+    for h in hand:
+        p = LOGS / f"{h}.hydra_star_satsuma.err"
+        if not p.exists():
+            continue
+        for tac, ms in re.findall(r"c \S+: (\w+(?: stage)?): [^\n]*?([0-9.]+)ms\)", p.read_text(errors="replace")):
+            per.setdefault(tac, []).append(float(ms) / 1000)
+    tfile.write_text(json.dumps(per) + "\n")
+per = json.loads(tfile.read_text()) if tfile.exists() else {}
+for tac, xs in sorted(per.items(), key=lambda x: -sum(x[1])):
+    print(f"  {tac:16} {len(xs):4d} instances, {sum(xs):6.1f} s in all, median {st.median(xs) * 1000:7.1f} ms, max {max(xs):5.2f} s")
+pbig = sorted(hand, key=lambda h: -(star[h]["prefix_s"] or 0))[:4]
+print("  the largest: " + ", ".join(f"{star[h]['name'][:36]} {star[h]['prefix_s']:.1f} s" for h in pbig))
+
+# the 2026 rules: ESIM and LINP are not accepted.  With --no-sim-unsat sim
+# sweeps and then hands on: the sweep's time plus satsuma's.
+print("\n== under the 2026 rules: an ESIM or LINP refutation is not accepted, the solver hands on after the tactic")
+n2 = 0
+par2 = 0.0
+moved = []
+for h in H:
+    r = star[h]
+    if solved(r) and not r.get("reused_from") and r.get("proof_format") in ("esim", "linp") and r["result"] == "UNSAT":
+        s = sat[h]
+        if solved(s) and r["time_s"] + s["time_s"] <= T:
+            t = r["time_s"] + s["time_s"]
+            n2 += 1
+            par2 += t
+            moved.append((r["name"], "satsuma", round(t, 1)))
+        else:
+            par2 += 2 * T
+            moved.append((r["name"], "timeout", None))
+    else:
+        n2 += solved(r)
+        par2 += score(r)
+print(f"  hydra_star_satsuma: {n2} solved, PAR-2 {par2 / 400:.1f}; {len(moved)} ESIM/LINP refutations handed on: "
+      f"{sum(1 for m in moved if m[1] == 'satsuma')} then solved by satsuma, {sum(1 for m in moved if m[1] == 'timeout')} time out")
+for m in moved:
+    print(f"    {m[0][:44]:44} {m[1]} {m[2] if m[2] is not None else ''}")
+
+print("\n== against the field of 2026")
+vbs = sum(1 for h in H if verified_by(h))
+beyond = [h for h in H if solved(star[h]) and not verified_by(h)]
+print(f"  virtual best with verified answers: {vbs}; hydra_star_satsuma answers no entrant verified: {len(beyond)}")
+for h in beyond:
+    print(f"    {star[h]['name'][:44]:44} {star[h]['result']} {str(star[h].get('prover')):8} {str(star[h].get('proof_format')):8} "
+          f"unverified claims {claimed_unverified(h)}")
+w = [h for h in H if (winner(h) or {}).get("status", "").endswith("-verified")]
+print(f"  the winner {WINNER} verified {len(w)}")
+
+cfile = STAR / "certs.jsonl"
+if cfile.exists():
+    certs = {}
+    for line in open(cfile):
+        r = json.loads(line)
+        certs[(r["hash"], r["backend"])] = r
+    print(f"\n== external checks: {len(certs)} of {len(dec)} stage answers checked")
+    kinds = {}
+    for (h, b), r in certs.items():
+        k = "SAT" if r["result"] == "SAT" else r.get("proof_format")
+        e = kinds.setdefault(k, dict(n=0, ok=0, checks={}))
+        e["n"] += 1
+        e["ok"] += r["check"] == "verified"
+        for name, c in (r.get("checks") or {}).items():
+            e["checks"].setdefault(name, []).append(c["s"])
+    for k, e in sorted(kinds.items()):
+        print(f"  {k:6} {e['ok']}/{e['n']} verified; " + "; ".join(
+            f"{name} median {st.median(ts):.2f} s, max {max(ts):.1f} s, {sum(ts):.0f} s in all"
+            for name, ts in e["checks"].items()))
+    for r in certs.values():
+        if r["check"] != "verified":
+            print(f"  NOT VERIFIED: {r['name']} {r['check']}")
+
+if "--cactus" in sys.argv:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(6.4, 3.9), dpi=150)
+    for name, rows, color in (("satsuma", sat, "#3a6fd8"), ("hydra_circuit_satsuma", circ, "#b5651d"),
+                              ("hydra_star_satsuma", star, "#2fb37a")):
+        ts = sorted(max(rows[h]["time_s"], 1e-3) for h in H if solved(rows[h]))
+        ax.plot(ts, range(1, len(ts) + 1), "-", lw=1.0, color=color, label=f"{name}, {len(ts)} solved")
+        ax.plot(ts, range(1, len(ts) + 1), "o", ms=1.5, mew=0, alpha=0.5, color=color)
+    ax.set_xscale("log")
+    ax.set_xlim(1e-3, T * 1.2)
+    ax.axvline(T, color="#999", lw=0.8, ls="--")
+    ax.set_xlabel("time per instance (s, log scale)", fontsize=9)
+    ax.set_ylabel("instances solved (cumulative)", fontsize=9)
+    ax.tick_params(labelsize=8)
+    ax.grid(True, color="#e5e5e5", lw=0.6)
+    for sp in ("top", "right"):
+        ax.spines[sp].set_visible(False)
+    ax.legend(loc="lower right", fontsize=8, frameon=False)
+    fig.tight_layout()
+    fig.savefig(ROOT / "doc" / "hydra_star_satsuma_solver_cactus.pdf")
+    print("\nwrote doc/hydra_star_satsuma_solver_cactus.pdf")

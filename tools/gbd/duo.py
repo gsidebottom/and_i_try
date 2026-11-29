@@ -706,6 +706,96 @@ def scored(r: dict, timeout: int, certified: bool) -> Tuple[bool, float]:
     return ok, (r["time_s"] if ok and r.get("time_s") is not None else 2.0 * timeout)
 
 
+def stage_summary(res: dict, both: List[str], tgt: str, src: str, timeout: int) -> List[str]:
+    """Reuse runs: where the target's stages gain and lose against the
+    source, on the instances both have.  A stage answer, a hand-off (the
+    stage time added to the source's result) or a stage run that ended
+    without either; the PAR-2 difference split among the three."""
+    n = len(both)
+    if not n:
+        return []
+    dec, hand, other = [], [], []
+    for h in both:
+        t, s = res[(h, tgt)], res[(h, src)]
+        d = scored(t, timeout, False)[1] - scored(s, timeout, False)[1]
+        if t.get("reused_from"):
+            hand.append((h, t, s, d))
+        elif t["result"] in ("SAT", "UNSAT"):
+            dec.append((h, t, s, d))
+        else:
+            other.append((h, t, s, d))
+    L = [f"\nstages of {tgt} against {src}, on the {n} instances both have:"]
+    if dec:
+        by = {}
+        for _, t, _, _ in dec:
+            by[t.get("prover") or "?"] = by.get(t.get("prover") or "?", 0) + 1
+        nsat = sum(t["result"] == "SAT" for _, t, _, _ in dec)
+        new = [(h, t) for h, t, s, _ in dec if s["result"] not in ("SAT", "UNSAT")]
+        both_ok = [(t, s) for _, t, s, _ in dec if s["result"] in ("SAT", "UNSAT")]
+        faster = [(t, s) for t, s in both_ok if t["time_s"] < s["time_s"]]
+        L.append(f"  decided by its stages: {len(dec)} ({nsat} SAT, {len(dec) - nsat} UNSAT) in "
+                 f"{sum(t['time_s'] or 0 for _, t, _, _ in dec):.0f} s; "
+                 + ", ".join(f"{p} {k}" for p, k in sorted(by.items(), key=lambda x: -x[1])))
+        L.append(f"    {len(new)} that {src} did not solve; of the {len(both_ok)} it solved, {len(faster)} sooner, "
+                 f"{sum(s['time_s'] - t['time_s'] for t, s in faster):.0f} s sooner in all")
+    if hand:
+        pre = sorted(t.get("prefix_s") or 0.0 for _, t, _, _ in hand)
+        worst = max(hand, key=lambda x: x[1].get("prefix_s") or 0.0)
+        solved_src = [(t, s) for _, t, s, _ in hand if s["result"] in ("SAT", "UNSAT")]
+        lost = [t for t, s in solved_src if t["result"] not in ("SAT", "UNSAT")]
+        added = sum(t["time_s"] - s["time_s"] for t, s in solved_src if t["result"] in ("SAT", "UNSAT"))
+        L.append(f"  handed on: {len(hand)}; stage time median {pre[len(pre) // 2]:.2f} s, 90th percentile "
+                 f"{pre[int(0.9 * (len(pre) - 1))]:.2f} s, max {pre[-1]:.1f} s ({worst[1]['name'][:40]}), "
+                 f"{sum(pre):.0f} s in all")
+        L.append(f"    on the {len(solved_src)} of them {src} solved: {added:.0f} s added; lost to the stage time: "
+                 f"{len(lost)}" + (" (" + ", ".join(t["name"][:40] for t in lost[:5]) + ")" if lost else ""))
+    if other:
+        L.append(f"  ended in its stages without an answer or a hand-off: {len(other)} ("
+                 + ", ".join(f"{t['name'][:30]} {t['result']}" for _, t, _, _ in other[:5]) + ")")
+    parts = [sum(d for *_, d in xs) / n for xs in (dec, hand, other)]
+    L.append(f"  PAR-2 {tgt} - {src}: {sum(parts):+.1f} = {parts[0]:+.1f} from stage answers, "
+             f"{parts[1]:+.1f} from hand-offs, {parts[2]:+.1f} from the rest")
+    return L
+
+
+def certs_summary(run: Path, res: dict) -> List[str]:
+    """check_certs.py's verdicts on the answers the jobs decided themselves."""
+    path = run / "certs.jsonl"
+    if not path.exists():
+        return []
+    checked = {}
+    for line in open(path):
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        checked[(r["hash"], r["backend"], r.get("cert"))] = r
+    own = [r for r in res.values() if r["result"] in ("SAT", "UNSAT")
+           and not r.get("reused_from") and not r.get("copied_from")]
+    kinds: Dict[str, Dict[str, int]] = {}
+    for r in own:
+        k = "SAT" if r["result"] == "SAT" else (r.get("proof_format") or "none")
+        c = checked.get((r["hash"], r["backend"], r.get("cert")))
+        v = ("pending" if c is None else "verified" if c["check"].startswith("verified") else
+             "DISAGREE" if c["check"].startswith("DISAGREE") else
+             "rejected" if c["check"].startswith("rejected") else "unchecked")
+        kinds.setdefault(k, {}).setdefault(v, 0)
+        kinds[k][v] += 1
+    tot = {}
+    for d in kinds.values():
+        for v, x in d.items():
+            tot[v] = tot.get(v, 0) + x
+    order = ("verified", "pending", "rejected", "DISAGREE", "unchecked")
+    L = ["\nexternal checks (check_certs.py), the answers the jobs decided themselves: "
+         + ", ".join(f"{tot.get(v, 0)} {v}" for v in order if tot.get(v) or v in ("verified", "pending"))]
+    L.append("  " + "; ".join(f"{k} " + ", ".join(f"{d[v]} {v}" for v in order if d.get(v))
+                              for k, d in sorted(kinds.items())))
+    bad = [c for c in checked.values() if not c["check"].startswith("verified")]
+    for c in bad[:5]:
+        L.append(f"  {c['name'][:44]} {c['result']} {c.get('proof_format')}: {c['check'][:90]}")
+    return L
+
+
 def phase_of_running(running: List[dict]) -> Dict[int, str]:
     """sat pid -> what it is doing, from its container (if any)."""
     by_pid = containers_by_pid()
@@ -831,6 +921,11 @@ def cmd_status(args) -> None:
             print(f"\n  MISMATCH with the recorded status: " + ", ".join(f"{r['name']} {r['backend']} {r['result']}" for r in mism))
         if errs:
             print(f"  errors (no verdict, nonzero exit): " + ", ".join(f"{r['name']} {r['backend']} rc {r['rc']}" for r in errs[:10]))
+        for tgt, src in reuse.items():
+            for line in stage_summary(res, both, tgt, src, timeout):
+                print(line)
+        for line in certs_summary(run, res):
+            print(line)
         act = st.get("active_s", 0)
         if act > 3600 and len(both) < len(order):
             rate = len(both) / act

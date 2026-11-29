@@ -1,0 +1,54 @@
+[package]
+name = "and_i_try"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "The hydra family of SAT solvers (hydra_satsuma, hydra_circuit_satsuma, hydra_star_satsuma) with their certificate formats, checkers and competition harness."
+
+# Programs.  `sat` is the solver with every backend (-b hydra_satsuma,
+# hydra_circuit_satsuma, hydra_star_satsuma, satsuma, hydra, cadical, boxes,
+# ...); `hydra_star_satsuma` is the tactic-switch front end of doc/hydra_star.md.
+# cnf2aig and box_compile are auto-discovered from src/bin/.
+[[bin]]
+name = "sat"
+path = "src/bin/sat.rs"
+
+[[bin]]
+name = "hydra_star_satsuma"
+path = "src/bin/hydra_star_satsuma.rs"
+
+[[bin]]
+name = "sat-cover-verify"
+path = "src/bin/sat_cover_verify.rs"
+
+[[bin]]
+name = "sat-drat-verify"
+path = "src/bin/sat_drat_verify.rs"
+
+[features]
+# `evolve_guard` — runtime enforcement of the eff-layer ordering
+# contracts (sum_visit_order is a permutation; prod_visit_order keeps
+# all reachable alts).  OFF by default → zero overhead in production
+# builds of known-sound code.  See src/dual/path_effective.rs.
+evolve_guard = []
+# `evolve_wide` — OPEN evolution mode: relaxes the eff-layer ordering
+# contracts so an evolved policy MAY drop branches.  Potentially UNSOUND by
+# design; soundness is enforced downstream by an evaluator's checks.
+# Mutually exclusive with `evolve_guard`.  See src/dual/path_effective.rs.
+evolve_wide = []
+
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+xq = "0.5"
+biodivine-lib-bdd = "0.6"
+libc = "0.2.186"
+num-bigint = "0.4"
+num-integer = "0.1"
+num-traits = "0.2"
+
+[build-dependencies]
+# Builds the vendored CaDiCaL 3.0.1 (see /build.rs).  `parallel` matters:
+# the solver is ~160 translation units.
+cc = { version = "1", features = ["parallel"] }

@@ -1,0 +1,72 @@
+# and_i_try
+
+The hydra family of SAT solvers, built for the SAT Competition main track,
+with the certificate formats, verified checkers and benchmark harness that go
+with them.
+
+- `hydra_satsuma`: structural stages in front of satsuma-iter+kissat, the
+  2026 main-track winner. The stages are a Cook-shape prover, a factoring
+  stage and an XOR/GF(2) stage. Each verdict carries a certificate.
+- `hydra_circuit_satsuma`: the same with a circuit stage for multiplier
+  miters, certified by DRAT prefixes.
+- `hydra_star_satsuma`: the same with one switch per tactic and two more
+  tactics, `linmod` (linear equations modulo a prime) and `sim` (exhaustive
+  simulation of a circuit with few inputs). Their certificate formats, LINP
+  and ESIM, have checkers written in Lean with soundness proofs.
+
+The work began in the SAT track of the logic repo
+([github.com/gsidebottom/logic](https://github.com/gsidebottom/logic)) and
+was copied here on 2026-11-28 from its commit 83a3e3a. The originals stay
+in logic until this repo is known to be in good shape. Commit hashes cited
+in the documents up to that date are logic commits.
+
+## Layout
+
+| path | what |
+|---|---|
+| [`src/bin/sat.rs`](src/bin/sat.rs) | the solver, every backend: `sat -b hydra_satsuma`, `hydra_circuit_satsuma`, `hydra_star_satsuma`, `satsuma`, `hydra`, `cadical`, `boxes`, ... |
+| [`src/bin/hydra_star_satsuma.rs`](src/bin/hydra_star_satsuma.rs) | the tactic-switch front end (`--cook --factoring --xor --circuit --linmod --sim`, `--no-<tactic>`, `--all`, `--none`) |
+| `src/bin/` others | `sat-cover-verify`, `sat-drat-verify`, `cnf2aig`, `box_compile` |
+| [`src/`](src) | the library: the stages (`cook_pbp`, `factoring`, `xor_gauss`, `parity_pbp`, `circuit`, `symbreak`), the tactics ([`hydra_star/`](src/hydra_star)), the vendored CaDiCaL's binding ([`cadical/`](src/cadical)), the matrix-method backends (`dual`, `boxes`, `controller`, `matrix`, `nnf_arena`), CNF and formula handling |
+| [`vendor/cadical-3.0.1`](vendor/cadical-3.0.1) | CaDiCaL 3.0.1, built by [`build.rs`](build.rs); see [`cadical.md`](cadical.md) |
+| [`proof/`](proof) | the Lean checkers `linp_check` and `esim_check` with their soundness theorems |
+| [`tools/gbd/`](tools/gbd) | the benchmark harness: `duo.py` (paired runs), `run_benchmark.py`, `star_scan.py` and `stage_scan.py` (tactic scans with every answer checked), the organizers' 2026 lists, watchlists |
+| [`tools/satsuma/`](tools/satsuma) | the container the satsuma-iter+kissat fall-through runs in |
+| [`tools/`](tools) others | Cook proof generators, CNF structure tools, circuit and boxes tools, prototypes |
+| [`doc/hydra_satsuma_solver.pdf`](doc/hydra_satsuma_solver.pdf) | the solver paper: pipeline, certificates, results on the scored 2026 list and on the March 2026 test selection |
+| [`doc/hydra_star.md`](doc/hydra_star.md) | hydra_star_satsuma: tactics, LINP and ESIM, results, next steps |
+| [`doc/ideas_watchlist.md`](doc/ideas_watchlist.md) | candidate stages and tactics, and which instances each would decide |
+| [`doc/hydra_satsuma_2022_anniversary_results.pdf`](doc/hydra_satsuma_2022_anniversary_results.pdf) | the SC2022 anniversary-track study |
+| [`doc/competition/`](doc/competition) | benchmark run reports (markdown, JSON, cactus plots) |
+| [`doc/data/`](doc/data) | measurement notes and stage scans, including the erratum on the 2026 list |
+| `doc/` others | design notes: certificates (DRAT, VeriPB, GRAT), the boxes and dual backends, the Cook prover |
+| [`benchmarks/`](benchmarks), [`lib/`](lib) | small benchmark formulas; the jq libraries `box_compile` reads |
+
+Benchmark instances, run directories, the organizers' per-instance results
+and pinned solver binaries live outside the repository, in
+`/Users/greg/projects/sat_benchmarks`; the tools refer to it by that path.
+
+## Build
+
+```bash
+cargo build --release
+```
+
+```bash
+cd proof && lake build
+```
+
+```bash
+tools/satsuma/build.sh
+```
+
+The first builds the solvers, CaDiCaL included. The second builds the Lean
+checkers; `lake exe cache get` first fetches Mathlib's prebuilt files, which
+only `Linp/Sound.lean` needs. The third builds the satsuma-iter+kissat
+container image the satsuma-based backends call.
+
+## Not here
+
+The logic repo's matrix-multiplication work, the neural-SAT and OpenEvolve
+experiments (`neural/`, `evo/`), the web app and the nested-boxes viewer
+stayed in logic.

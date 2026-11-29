@@ -1,0 +1,580 @@
+# hydra_star_satsuma
+
+`hydra_star_satsuma` is `hydra_circuit_satsuma` with more tactics in front of
+the engine and one switch per tactic. A tactic recognises one kind of
+structure in a CNF and decides the formula by a method made for it. Where no
+tactic applies the formula goes to satsuma-iter and kissat unchanged.
+
+State on 2026-11-28: two new tactics, `linmod` and `sim`, and two new
+certificate formats, LINP and ESIM, each with a checker whose soundness is
+proved in Lean. LINP's refutations are also written as VeriPB proofs, which
+the competition accepts.
+
+## Running it
+
+```
+hydra_star_satsuma [--cook] [--factoring] [--xor] [--circuit] [--linmod] [--sim]
+                   [--no-<tactic>] [--all] [--none]
+                   [--sim-threads N] [--sim-max-inputs N]
+                   [--linmod-proof pbp|linp] [--no-sim-unsat]
+                   [--proof FILE] [-t SECONDS] < formula.cnf
+```
+
+With no tactic named, all are on. Naming tactics switches on only those.
+`--no-<tactic>` switches one off. `--all` and `--none` are explicit.
+`sat -b hydra_star_satsuma` is the same solver. Every other option is `sat`'s.
+
+The log names what decided the formula and how the answer is certified:
+
+```
+c hydra_star_satsuma: tactics: cook factoring xor circuit linmod sim
+c hydra_star_satsuma: profile: 1200 vars, 21040 clauses, by length {2:1200 3:400 4:19440}, 0 mixed-polarity, 0 units (0.2ms)
+c hydra_star_satsuma: prover=linmod
+c hydra_star_satsuma: proof-format=witness
+```
+
+`proof-format` is `witness` for a model, `pbp`, `drat`, `linp` or `esim` for
+a refutation, and `none` when an UNSAT answer has no certificate.
+
+## The tactics
+
+| flag | structure | method | SAT | UNSAT certificate |
+|---|---|---|---|---|
+| `--cook` | pigeonhole-type shapes | Cook's cutting-planes refutations | | VeriPB |
+| `--factoring` | a multiplier pinned to a product | factoring the number | model | none; the engine is asked for a proof |
+| `--xor` | parity constraints | Gaussian elimination over GF(2) | model | VeriPB, Gocht and Nordström's construction |
+| `--circuit` | hidden multipliers | certified re-encoding, then the engine | model | DRAT |
+| `--linmod` | linear equations modulo a prime p over one-hot variables | Gaussian elimination over GF(p) | model | VeriPB, or LINP |
+| `--sim` | a circuit with few inputs | exhaustive simulation, 64 patterns a word | model | ESIM |
+
+The first four are the stages of `hydra_circuit_satsuma`. They run from
+`sat`'s pipeline and are unchanged apart from their switches. The last two
+are in `src/hydra_star/` and run first.
+
+### Detection: one pass
+
+`Profile::scan` reads the clauses once and records the number of clauses by
+length and number of negative literals, by length and parity of negations,
+the all-positive and all-negative counts, and the unit clauses. Each tactic
+has a predicate on the profile that must hold for it to apply:
+
+- `linmod_possible`: no clause of mixed polarity, no unit, every positive
+  clause of one prime length p of at least 3, at least two of them, and a
+  negative clause.
+- `sim_possible`: at most a million clauses, one of three literals, and
+  enough short clauses to define all but 40 of the variables. A gate defines
+  one variable and uses a clause of three literals or two of two, so there
+  are at most `threes + twos / 2` gates. Where there are unit clauses the
+  count proves nothing and is skipped.
+- `xor_possible`: a unit clause, or for some k at least 2^(k-1) clauses of
+  length k whose negations share a parity. The XOR stage is skipped when it
+  fails.
+
+Only a tactic the profile admits looks at the clauses again. On the 37
+instances of the five families below the pass took 0.1 ms at the median and
+0.3 ms at most, and a tactic that then found it did not apply took under
+5 ms.
+
+### linmod
+
+The encoding it recognises is the SAT Competition 2026 "linear-equations"
+family of Harrison Green: a variable with p values is p Boolean variables
+under an at-least-one clause, and an equation is one all-negative clause per
+tuple of values that violates it. The tactic reads the variables off the
+positive clauses. The negative clauses on one set of variables forbid some
+tuples; the tuples left must be exactly the solutions of linear equations,
+which is decided by spanning their differences and counting. It eliminates
+over GF(p). A consistent system gives a model. An inconsistent one gives the
+multipliers that sum the equations to `0 = c` with c not 0. The solver checks
+that refutation itself before it answers, and writes it as a VeriPB proof,
+or as a LINP certificate with `--linmod-proof linp`.
+
+At-most-one clauses may be present and are not needed for either answer. The
+VeriPB proof needs them; where they are missing the solver says so and writes
+LINP.
+
+### sim
+
+Where every variable is the output of a gate that the clauses spell out, the
+only freedom is in the variables no gate defines, and with few of them every
+pattern can be tried.
+
+- Gates are read off the clauses: a complete XOR on two to four variables,
+  or an AND/OR of two literals with its three clauses. A three-variable XOR
+  also counts when one of its four clauses is missing and a clause on two of
+  that clause's literals is there instead.
+- Cells are read from the clauses no gate took: a set of at most five
+  variables over which some variable is a function of the others. It is one
+  when, under every assignment of the others, a clause inside the set has
+  all its other literals false and so forces it. The counters of
+  cardinality encodings are made of cells, and so are the gates of four
+  inputs of the datapath instances. A cell's clauses that say more than its
+  function stay constraints.
+- Orientation is by peeling. A gate that has a variable occurring in no
+  other remaining gate defines that variable and is removed, to be evaluated
+  after the rest. Any variable of an XOR will do; for an AND/OR it must be
+  the output, and for a cell one of the variables it is a function for. This does not depend on how the variables are numbered, which
+  matters on shuffled instances. Gates left when none qualifies become
+  constraints.
+- A variable no gate defines is an input, unless unit propagation fixes it:
+  then it is a constant.
+- Pinned gates are definitions too. With the constants substituted, an XOR
+  whose output is pinned makes one input a function of the other, and an
+  AND with an input known true is an equivalence that can be read either
+  way. The tactic orients the gates both as written and with the constants
+  substituted, and keeps the reading with fewer inputs, and on a tie the one
+  with fewer constraints.
+- Unit clauses and clauses in no gate, of any length, are constraints.
+- The sweep may cost up to about a fifth of the time limit; a circuit that
+  needs more is left to the engine.
+- The sweep evaluates 64 patterns a word in blocks that fit the cache.
+
+A pattern that passes every constraint gives a model, and the solver checks
+the model against every clause before it answers SAT. So a wrong recognition
+can cost time and cannot produce a wrong SAT.
+
+When no pattern passes, the formula is unsatisfiable, and the tactic has an
+ESIM certificate of that: what it took for constants, inputs, gates and
+constraints, each tied to clauses of the formula. The solver does not answer
+at once. It holds the certificate while the tactics whose proofs the
+competition accepts try, and answers UNSAT with it where they decline,
+instead of handing the formula to the engine. `--no-sim-unsat` switches the
+answer off.
+
+The default is one thread, because the competition counts CPU time.
+
+## Results on the scored 2026 list
+
+Tactics only, `tools/gbd/star_scan.py`, the development build, four
+efficiency cores of the Apple M4 Pro at background priority while its
+performance cores ran the paired comparison. Every model was rechecked
+against the file outside the solver. The index records a status for 8 of the
+31 decided instances, and the verdicts agree with all 8.
+
+| family | instances | decided | by | time | the 2026 winner |
+|---|---|---|---|---|---|
+| linear-equations | 12 | 12 SAT | linmod | 0.07 to 0.19 s | 0 solved |
+| xor-shifting | 11 | 11 SAT | sim, 32 inputs, 4 threads | 5 to 36 s | 0 solved |
+| minimal-disagreement-parity | 2 | 2 SAT | sim, 32 inputs: par32-4-c, and par32-4 after 791 constants | 6 s and 40 s | 0 solved |
+| binary-tree-parity | 1 | 1 SAT | xor | 0.01 s | 0 solved |
+| lights-out | 7 | 3 SAT, 4 UNSAT | xor, one by sim | 0.004 to 0.63 s | 5 solved |
+| minimum-disagreement-parity | 4 | 1 SAT, 3 UNSAT | sim with cells, 32 to 36 inputs | 25 to 1,133 s | 0 solved; no checked answer from any entrant on the three UNSAT |
+
+All four lights-out UNSAT answers carry a proof that VeriPB verifies.
+
+Two of these came from reading more structure.
+
+- `par32-4` is its compressed twin plus 791 constants and 1,052 variable
+  aliases. As written it has 89 undefined variables; with the constants
+  substituted into the gates it has 32.
+- `two-trees-1023v` is 1,022 XORs on 1,023 variables, 165 of them with one
+  clause replaced by a shorter clause that subsumes it. The XOR stage now
+  recovers those, and where every variable lies in the XOR system and the
+  system leaves at most 2^20 solutions it tries them against every clause.
+  The XORs form cycles, so the sim tactic's peeling leaves 88 inputs; the
+  elimination leaves almost none.
+
+### Parity with noise: the mdp instances
+
+The four minimum-disagreement-parity instances ask for a 32- or 36-bit
+secret that disagrees with at most k of a list of noisy parity equations.
+Each is a circuit: the disagreement of each equation is an XOR on four
+variables, and a counter of the disagreements is made of cells and AND/OR
+gates, with a unit clause on its last output. The sim tactic reads 32 to 36
+inputs. In 2026 only LymphoSAT solved `mdp-32-11-sat`. No entrant gave a
+checked answer on the three unsatisfiable ones: the experimental-track
+kissat-sup answered `mdp-32-12-unsat` in 936 s and `mdp-32-14-unsat` in
+1,722 s without a proof, and no entrant answered `mdp-36-10-unsat`. All
+three certificates below were verified by the Lean checker.
+
+| instance | inputs | gates | sim, 4 threads | certificate | `esim_check` |
+|---|---|---|---|---|---|
+| mdp-32-11-sat | 32 | 503 XOR, 63 AND/OR, 440 cells | SAT, 25 s, model checked | | |
+| mdp-32-12-unsat | 32 | 498 XOR, 63 AND/OR, 392 cells | UNSAT, 52 s | 47 KB | 668 s on one efficiency core |
+| mdp-32-14-unsat | 33 | 491 XOR, 63 AND/OR, 392 cells | UNSAT, 104 s | 46 KB | 1,156 s on one efficiency core |
+| mdp-36-10-unsat | 36 | 638 XOR, 71 AND/OR, 505 cells | UNSAT, 1,133 s | 61 KB | 4,804 s in parallel on the efficiency cores, 11,550 s of CPU |
+
+What is not done:
+
+- A full sweep of 2^32 patterns costs one to two minutes on four
+  efficiency-core threads. It has not been timed on a performance core.
+
+### Equivalence checking: UNSAT by exhaustion
+
+The 2026 list has 19 instances that compare two arithmetic circuits:
+multiplier-circuit-miters 12, datapath-equivalence-checking 6, hard-cep 1.
+All are unsatisfiable. The winner solved 15, in 3,628 to 4,918 s, and timed
+out on 4.
+
+With gates of up to three inputs the sim tactic reads 15 of them as
+circuits with 28 to 34 inputs and finds that no input pattern passes, in 1
+to 158 s on four efficiency-core threads. Every one of the 15 certificates
+was verified by the Lean checker, on one thread, in 6 to 484 s.
+
+| instance | inputs | the 2026 winner | fastest verified entrant (how many) | kissat-sup, no proof | sim | certificate | `esim_check` |
+|---|---|---|---|---|---|---|---|
+| bdmbwm_28_94 | 32 | 3,857 s | 1,302 s (12) | 2,510 s | 71 s | 80 KB | 270 s |
+| bdmdm_28_1 | 32 | 4,356 s | 1,426 s (11) | 3,238 s | 80 s | 104 KB | 362 s |
+| bdoawm_28_4 | 32 | 4,291 s | 1,539 s (10) | 3,027 s | 77 s | 101 KB | 351 s |
+| bdobwm_28_54 | 32 | 4,604 s | 1,584 s (8) | 2,661 s | 73 s | 87 KB | 306 s |
+| bdodo_28_6 | 32 | 4,918 s | 1,619 s (8) | 2,806 s | 77 s | 95 KB | 308 s |
+| bwmdm_28_2 | 32 | 3,635 s | 1,187 s (14) | 3,398 s | 89 s | 105 KB | 359 s |
+| bwoadm_28_5 | 32 | timeout | 1,515 s (11) | 3,071 s | 154 s | 100 KB | 351 s |
+| bwoawm_28_5 | 32 | 3,970 s | 1,451 s (13) | 3,014 s | 87 s | 101 KB | 357 s |
+| bwobdm_28_56 | 32 | 4,715 s | 1,420 s (9) | 2,627 s | 69 s | 85 KB | 298 s |
+| bwodm_28_5 | 32 | 4,306 s | 1,348 s (14) | 3,087 s | 83 s | 100 KB | 348 s |
+| bwodo_28_7 | 32 | 4,157 s | 1,327 s (13) | 2,855 s | 75 s | 95 KB | 311 s |
+| dobdm_14_1 | 28 | 3,628 s | 1,989 s (13) | 108 s | 1 s | 32 KB | 6 s |
+| fastlec_cep_14_T27_58 | 34 | timeout | none | 118 s | 158 s | 35 KB | 484 s |
+| sbdp4_138 | 32 | timeout | 1,658 s (6) | 2,771 s | 78 s | 94 KB | 329 s |
+| sbdp4_65 | 28 | timeout | 2,741 s (7) | 88 s | 2 s | 31 KB | 6 s |
+
+The official results distinguish answers whose proof the organizers
+checked. The experimental-track entrant kissat-sup answered without a proof;
+the column "fastest verified entrant" leaves it out. No entrant gave a
+checked answer for `fastlec_cep_14_T27_58`.
+
+The other four datapath instances use gates of four inputs, such as
+`x = a ∧ majority(b, c, d)`, written with clauses of four and five literals:
+cells of five variables. With those the tactic reads them with 28 to 34
+inputs, and they are certified the same way, with gates of four arguments
+(`g u` lines):
+
+| instance | inputs | gates of four arguments | the 2026 winner | fastest verified entrant (how many) | sim, 2 threads | certificate | `esim_check`, parallel |
+|---|---|---|---|---|---|---|---|
+| sbdp4_61_2 | 28 | 59 | 4,592 s | 1,902 s (8) | 9 s | 24 KB | 13 s |
+| sbdp4_136_2 | 33 | 170 | 4,324 s | 1,772 s (8) | 796 s | 73 KB | 1,149 s |
+| sbdp4_138_2 | 33 | 168 | 4,613 s | 1,620 s (11) | 512 s | 73 KB | 626 s |
+| sbdp4_140_2 | 33 | 170 | 4,425 s | 1,690 s (12) | 124 s | 73 KB | 465 s |
+
+These ran on efficiency cores shared with other jobs, so their times
+vary: the three 33-input instances are nearly the same circuit and took 124
+to 796 s. All 19 arithmetic-equivalence instances of the list are now
+answered with certificates the Lean checker verified.
+
+These are answers with a certificate in a format the competition does not
+accept. They count only if ESIM and its checker are admitted.
+
+## Certificates
+
+Every SAT answer is a model, checked by the solver and again by the harness.
+UNSAT answers:
+
+| tactic | certificate | checker | accepted by the competition |
+|---|---|---|---|
+| cook | VeriPB | veripb | yes |
+| xor | VeriPB | veripb | yes |
+| circuit | DRAT | drat-trim, dpr-trim | yes |
+| linmod | VeriPB | veripb | yes |
+| linmod | LINP | `linp_check`, proved sound in Lean | no; new |
+| sim | ESIM | `esim_check`, proved sound in Lean | no; new |
+
+Two gaps were found while doing this, and both are closed. In
+`hydra_star_satsuma` with a proof asked for, the XOR stage now gives no
+verdict when its proof writer declines, and the formula goes on to the
+engine.
+
+- The XOR stage answered UNSAT without a certificate when its proof writer
+  declined, and the proof writer recovered only complete XOR encodings of two
+  or more variables. A refutation that needs unit clauses was not certified.
+  That was the case for the two lights-out instances with the totalizer
+  encoding and a pinned corner, 23 and 24, one of which is a unique win in
+  the paired run. A unit clause is now the XOR on one variable: one of its
+  two inequalities is the clause itself and the other is a literal axiom.
+  Both instances now get a proof that VeriPB verifies, with 968 and 906 XORs
+  in the refutation.
+- The sim tactic showed formulas unsatisfiable by exhaustion and had no
+  format to say so in. ESIM is that format.
+
+### LINP
+
+A LINP certificate shows that a CNF is unsatisfiable because its clauses
+contain a system of linear equations modulo p with no solution. It names
+three things, and the checker verifies each against the clauses.
+
+1. Field variables. A field variable is a list of p literals of the CNF,
+   literal a meaning "the variable has value a". The checker needs only that
+   one of them is true in every model: a clause of the CNF all of whose
+   literals are among them, or two of them that are complementary.
+2. Equations `sum coef_i * var_i = rhs (mod p)`. For every tuple of values
+   that violates an equation the certificate names a clause of the CNF every
+   literal of which is the negation of "var_i has value a_i" for some i.
+3. A multiplier per equation such that the multiplied equations sum to
+   `0 = c (mod p)` with c not 0.
+
+The text format has one item per line. Clause indices count from 1 in file
+order. Field variables are numbered from 1 in the order of their `v` lines.
+Lines starting with `c` are comments.
+
+```
+linp 1 <p> <number of field variables> <number of equations>
+v <clause index, or 0 for a complementary pair> <lit_0> ... <lit_{p-1}>
+e <multiplier> <rhs> <k> <var_1> <coef_1> ... <var_k> <coef_k> <hint> ...
+```
+
+The hints of an equation are one clause index per violating tuple, the
+tuples in lexicographic order with the first variable most significant.
+
+The smallest example, `x = 1` and `x = 0` over GF(2) in the Boolean encoding
+(`proof/Linp/examples/bool.cnf` and `bool.linp`):
+
+```
+p cnf 1 2            linp 1 2 1 2
+1 0                  v 0 -1 1
+-1 0                 e 1 1 1 1 1 1
+                     e 1 0 1 1 1 2
+```
+
+Why it is sound. From a model read a value for each field variable, the
+position of its first true literal. These values satisfy every equation,
+because a violating tuple would make the clause named for it false. The sum
+of the multiplied equations is then `0 = c`, which nothing satisfies. The
+argument never uses that p is prime, that a variable has only one true
+literal, or that the equations are all the formula says.
+
+A certificate is linear in the size of the clauses it cites. On an
+inconsistent chain of 2,000 variables modulo 3 the refutation sums 409
+equations, the certificate is 39 KB, and the checker takes 0.04 s.
+
+### The checker and its proof
+
+`proof/Linp/Basic.lean` is the checker, about 70 lines of definitions over
+Lean's core library. `proof/Linp/Sound.lean` proves
+
+```lean
+theorem check_sound (f : Cnf) (c : Cert) (h : check f c = true) : Unsatisfiable f
+```
+
+where formulas and unsatisfiability are defined in `proof/SatCert/Cnf.lean`,
+which every checker of the directory shares:
+
+```lean
+abbrev Lit := Int                      -- a DIMACS literal
+abbrev Clause := List Lit
+abbrev Cnf := Array Clause             -- the clauses in file order
+abbrev Assignment := Nat → Bool
+
+def litTrue (a : Assignment) (l : Lit) : Bool :=
+  if 0 < l then a l.natAbs else if l < 0 then !(a l.natAbs) else false
+def clauseTrue (a : Assignment) (c : Clause) : Bool := c.any (litTrue a)
+def Satisfies (a : Assignment) (f : Cnf) : Prop := ∀ c ∈ f, clauseTrue a c = true
+def Unsatisfiable (f : Cnf) : Prop := ∀ a : Assignment, ¬ Satisfies a f
+```
+
+The proof has no `sorry`, and Lean reports that it rests on `propext`,
+`Classical.choice` and `Quot.sound` only. The build prints that line.
+
+`proof/LinpCheck.lean` is the command-line front end, `linp_check FORMULA.cnf
+CERTIFICATE`. It prints `s VERIFIED UNSAT` and exits 0, or `s NOT VERIFIED`
+and exits 1.
+
+What is trusted:
+
+- Lean's kernel, compiler and runtime.
+- The DIMACS reader `parseCnf` in `proof/SatCert/Dimacs.lean`, about 30
+  lines. The theorem is about the formula it returns. It is written to err only on the safe side: every clause it
+  returns is a clause of the file, and a formula with fewer clauses is no
+  easier to refute. A line starting with `%` ends the formula.
+- Nothing about the certificate reader. The theorem holds for every
+  certificate, so a misread certificate can only fail to check.
+
+Build and test:
+
+```bash
+cd proof && lake build Linp linp_check
+```
+
+```bash
+sh proof/Linp/examples/check.sh
+```
+
+The examples are three certificates that verify and ten that must be
+rejected: a changed multiplier, a changed right-hand side, a wrong, missing,
+extra or swapped hint, a certificate for another formula, a variable with no
+true literal, and a file with the old SATLIB end marker.
+
+The solver has its own copy of the check in Rust, `hydra_star::linp::check`,
+and runs it before it answers UNSAT. That copy is not the verified one. The
+proof found one place where it was looser than the Lean checker: it took `0`
+and `-0` for a complementary pair. That is fixed and tested.
+
+### VeriPB proofs for linmod
+
+`src/hydra_star/linmod_pbp.rs` writes the refutation as a VeriPB proof when
+the variables' at-most-one clauses are in the formula. It follows Gocht and
+Nordström's parity proofs with p in place of 2. For an equation with integer
+form S it introduces by reification the unary digits of (S - b) / p and a
+literal z that says `S - p * digits = b`, derives the unit clause z by cases
+over the tuples with one reverse-unit-propagation step a case, and closes by
+summing the multiplied equalities and dividing by p.
+
+VeriPB 3.0.2 verifies the solver's proofs on every inconsistent system
+tried: moduli 3, 5 and 7, up to 2,000 variables and 409 equations in the
+refutation. For that largest one the proof is 457 KB and takes 0.84 s to
+check, against 39 KB and 0.04 s for the LINP certificate.
+
+`tools/prototypes/linp2pbp.py` is the same construction as a standalone
+translator from a LINP certificate to a VeriPB proof.
+
+### ESIM
+
+An ESIM certificate shows that a CNF is unsatisfiable because its clauses
+spell out a circuit with few inputs and no input pattern passes every
+clause. The checker verifies the reading of the circuit against the clauses
+and then tries every pattern itself. It names four things.
+
+1. Constants: literals true in every model, in an order in which each is
+   forced by a clause of the formula whose other literals are false by the
+   constants before it. This is unit propagation, written out.
+2. Inputs: the n variables whose 2^n patterns are tried.
+3. Gates, in evaluation order. A gate says that a variable is a function of
+   up to four earlier variables, given by its truth table. It cites clauses
+   of the formula. The checker tests the gate under each of the sixteen
+   assignments of its arguments: one of the cited clauses must have every
+   literal false, by the arguments and the constants, except the literal
+   that gives the output the function's value. XOR, buffer or inverter, and
+   AND with any polarities have short forms.
+4. Checks: clauses of the formula over inputs, constants and gate outputs.
+
+```
+esim 1 <nv> <inputs> <constants> <gates> <checks>
+k <literal> <clause>                  a constant and the clause that forces it
+i <variable> ...                      inputs
+g u <table> <out> <a> <b> <c> <d> <clause> ...
+                                      out = bit a + 2b + 4c + 8d of the table, 0 to 65535
+g t <table> <out> <a> <b> <c> <clause> ...
+                                      out = bit a + 2b + 4c of the table, 0 to 255
+g x <k> <out> <a> <b> <clause> ...    out = a xor b xor k
+g b <k> <out> <a> <clause> ...        out = a xor k
+g a <out> <a> <b> <clause> ...        out = a and b, as literals
+t <clause> ...                        checks
+```
+
+Clause indices count from 1 in file order and `nv` bounds the variables.
+In a `g a` line a negative number is a negated variable, so
+`g a -7 -3 -5 ...` says that variable 7 is the OR of variables 3 and 5. The
+`t`, `x`, `b` and `a` lines are short forms of `u` lines: the reader turns
+each into its table, with the unused arguments repeating `a`.
+`g t 150 d a b c` is `d = a xor b xor c`, `g t 234 s p d q` is
+`s = p or (d and q)`, a counter cell, and `g u 43136 x a b c d` is
+`x = a and majority(b, c, d)`.
+
+The checker accepts when, under every input pattern, some check clause is
+false.
+
+Why it is sound. A model of the formula has values on the inputs, and those
+are one of the patterns tried. The constants have the model's values,
+because the clauses that force them are true in the model. Each gate's
+output has the model's value, because its clauses are true in the model and
+force the output to the gate function of the arguments. So the evaluation
+reproduces the model, and the check clause found false under that pattern is
+false in the model.
+
+The checker tries the patterns 2^14 at a time. A signal is a natural number
+below 2^(2^14) whose bit i is the variable's value under pattern i of the
+block, and a gate is a few bitwise operations on arbitrary-precision
+naturals: one for each of the sixteen functions of two arguments, for three
+arguments a choice by the third between two such functions, and for four a
+choice by the fourth between two functions of three. There are shortcuts for
+the XOR of three and for tables that ignore an argument or are zero on half
+their entries.
+
+The blocks are cut into 64 ranges, and each range runs as a Lean task, so
+the checker uses every core it is given. In Lean's logic a task's value is
+the value of the function it runs, so the soundness theorem covers the
+parallel checker as compiled; one lemma shows that the 64 ranges cover every
+block. On a 28-input miter shared efficiency cores took the check from
+24.5 s to 9.0 s.
+The proof follows one bit of one block: the bit and block of the model's
+pattern.
+
+`proof/Esim/Basic.lean` is the checker, about 160 lines of definitions over
+Lean's core library.
+`proof/Esim/Sound.lean` proves
+
+```lean
+theorem check_sound (f : Cnf) (c : Cert) (h : check f c = true) : Unsatisfiable f
+```
+
+with the same `Cnf` and `Unsatisfiable` as LINP's theorem, no `sorry`, the
+same three axioms, and no library beyond Lean's core: it builds in seconds
+without Mathlib. `proof/EsimCheck.lean` is the front end, `esim_check
+FORMULA.cnf CERTIFICATE`, with the same output and the same trust as
+`linp_check`.
+
+```bash
+cd proof && lake build Esim esim_check
+```
+
+```bash
+sh proof/Esim/examples/check.sh
+```
+
+The examples are miters of two adders, a parity-with-noise formula in the
+encoding of the mdp family, and a miter of two forms of
+`a and majority(b, c, d)`. Nine certificates verify: for 8, 24 and 8 inputs
+with 8 constants, and the parity formula, each written once by the solver
+and once by the generator of the formula, from its construction, and the
+majority miter, with one gate of four arguments. The parity certificate
+from the construction has 22 table gates, ten of them counter cells.
+Thirteen must be rejected: a gate with the wrong function, two tables with
+one entry flipped, a gate citing another gate's clauses, a missing input, a
+constant no clause forces, no check, a check that every pattern satisfies,
+and five certificates for satisfiable formulas: the adder miter with a bug,
+the parity formula allowing one more disagreement, and the majority miter
+with a bug. Two of these are well formed, describe the circuit truthfully,
+and fail only in the sweep.
+
+A certificate is linear in the clauses it cites: 32 KB for a miter of 1,004
+gates. Checking costs the sweep again, at about 1.5 ns for each 64 patterns
+of each gate.
+
+The solver has its own copy of the checks that do not need the sweep,
+`EsimCert::check_static`, and runs it before it holds a certificate.
+
+## A parser fault found on the way
+
+`sat` read the old SATLIB end marker, a line `%` followed by a line `0`, as
+an empty clause, and answered UNSAT on satisfiable files that carry it.
+Competition files do not. A `%` line now ends the formula in `sat` and in
+the four other DIMACS readers of this repository, with a test.
+
+## Files
+
+| path | what |
+|---|---|
+| `src/hydra_star/mod.rs` | the switchboard and the order of the new tactics |
+| `src/hydra_star/profile.rs` | the one-pass profile and the predicates |
+| `src/hydra_star/linmod.rs` | the linmod tactic |
+| `src/hydra_star/linp.rs` | the LINP certificate: writer, reader, the solver's own check |
+| `src/hydra_star/linmod_pbp.rs` | linmod's refutations as VeriPB proofs |
+| `src/parity_pbp.rs` | the XOR stage's VeriPB proofs, now with unit clauses |
+| `src/hydra_star/sim.rs` | the sim tactic and the ESIM certificate it writes |
+| `src/bin/hydra_star_satsuma.rs` | the executable |
+| `proof/SatCert/` | formulas, unsatisfiability and the DIMACS reader, shared by the checkers |
+| `proof/Linp/` | the LINP checker in Lean, its soundness proof, examples |
+| `proof/Esim/` | the ESIM checker in Lean, its soundness proof, examples |
+| `tools/gbd/star_scan.py` | tactics-only scan of a benchmark list with independent checks |
+| `tools/gbd/run_benchmark.py`, `duo.py` | the benchmark harness and the paired scheduler: they know the backend `hydra_star_satsuma` and check `linp` and `esim` proofs with the Lean checkers |
+| `tools/prototypes/linp2pbp.py` | LINP to VeriPB |
+
+## Next
+
+1. A scan of all 400 instances once the paired run has released the
+   performance cores, for coverage, wrong answers and the overhead on
+   formulas no tactic decides, and timings on those cores.
+2. The sweep's budget. The tactic sweeps only when the work fits in about a
+   fifth of the time limit. With one thread, as the competition runs it,
+   `mdp-36-10-unsat` (2^36 patterns) and the larger datapath instances do
+   not fit. Where the engine has little chance, a sweep that takes most of
+   the time limit is still the better bet; this is a choice of policy.
+3. Decoding for the syndrome-decoding instances, whose parities are encoded
+   with sorting networks.
+4. A proof that the DIMACS reader returns only clauses of the file, to take
+   it out of the trusted part.
+5. LINP and ESIM for the competition: each format's description, checker,
+   soundness proof and examples, for the organizers.
+
+Verus, Aeneas and Charon are not installed on this machine. The checker is
+verified in Lean directly, on a checker written in Lean. A Rust checker
+verified through Aeneas or Verus would need those tools downloaded.

@@ -1,0 +1,7 @@
+c satisfiable; the old SATLIB end marker follows the clauses
+p cnf 2 2
+1 2 0
+-1 2 0
+%
+0
+

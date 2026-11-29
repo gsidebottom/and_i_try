@@ -1,0 +1,346 @@
+# AIG rewriting as a preprocessor for CaDiCaL (2026-09-27)
+#
+# The box track ended with: tables inside CaDiCaL do not beat CaDiCaL's
+# clauses on gate-structured instances (doc/data/boxes_native_propagator
+# _2026-09-26.txt §6).  The remaining question about circuit structure
+# was whether logic synthesis on the extracted circuit -- ABC's AIG
+# rewriting (Mishchenko, Chatterjee, Brayton 2006) and FRAIGing (SAT
+# sweeping) -- gives CaDiCaL a better CNF than the one it was handed.
+#
+# === Method ===
+#
+# tools/cnf2aig.py: the gate definitions read off the CNF by
+# cnf2boxes.extract_gates (AND/OR of any width, XOR2, XOR3, MAJ3 -- each a
+# complete Tseitin definition) become an And-Inverter Graph: primary
+# inputs are the undefined variables, primary outputs the gate outputs
+# that some other clause mentions, gates on definition cycles stay in the
+# residual, cones nobody observes are dropped (their definitions are
+# always satisfiable).  ABC (github.com/berkeley-abc/abc, built from
+# source) rewrites the AIG -- its primary-output functions are preserved
+# -- and the result goes back to CNF with the residual appended, inputs
+# and outputs keeping their variable numbers.  Two back-ends: one AND at
+# a time (Tseitin, 3 clauses per AND), or ABC's cut-based generator
+# (&write_cnf, K=8 cuts, minimal covers per cut: it recovers an XOR3 or a
+# majority as one 8- or 6-clause block where the Tseitin of its ANDs is
+# 3-4x that).  Scripts: resyn2 (balance/rewrite/refactor rounds), resyn2f
+# (resyn2 + fraig), dc2f (dc2 + fraig + dc2), and "none" (strash only: the
+# round trip).  Equisatisfiability by construction; brute-force self-tests
+# against CaDiCaL (random gate circuits + residual clauses, both
+# back-ends, three scripts): 1185 + 3144 checks, 0 failures -- after three
+# defects: ABC reads only binary AIGER; an empty or output-less AIG makes
+# ABC assert (the circuit is dead logic, dropped); ABC's CNF writer forces
+# unused objects false, which pinned an unused primary input the residual
+# then contradicted (units on inputs are dropped).
+#
+# Corpus: the 15 gate-structured instances of the balanced set used for
+# the wide-cone experiment (§6 there): two prime-factoring rows, md5_48_3,
+# ascon, bitvector 31.smt2, agile bench_5078, the hwmcc10 miter, oski
+# equivalence checking, the DIMACS sorter, philips, squ_ali, hardware-
+# verification k40, summle, bvsub, case18; verdicts known from the
+# portfolio.  Plain CaDiCaL 3.0.1 (the same binary) at 600 s on the
+# original CNF is the baseline (doc/data/boxes_native_propagator §6);
+# every arm's time below is bridge + ABC + CaDiCaL, verdict-checked.
+# Runs 3-6 at a time on the 12-core machine.
+#
+# === Results (600 s cap; one run each) ===
+#
+# times are preprocessing (bridge + ABC) plus CaDiCaL; ratio against plain CaDiCaL on the original CNF
+# instance          truth |            plain |             none |           resyn2 |          resyn2f |             dc2f |         none/abc |      resyn2f/abc |         dc2f/abc
+# toughsat_895s     SAT   |   SAT  152.1s       |   SAT  145.0s 0.95x |   SAT  111.9s 0.74x |   SAT  155.3s 1.02x |   SAT  106.5s 0.70x |   SAT   41.7s 0.27x |   SAT  101.7s 0.67x |   SAT  248.6s 1.63x
+# pyhala_unsat      UNSAT | UNSAT   68.1s       | UNSAT   77.7s 1.14x | UNSAT   71.7s 1.05x | UNSAT   69.4s 1.02x | UNSAT   69.2s 1.02x | UNSAT   58.7s 0.86x | UNSAT   62.9s 0.92x | UNSAT   63.8s 0.94x
+# md5_48_3          SAT   |   SAT   22.0s       |   SAT  111.7s 5.08x |   SAT   56.9s 2.59x |   SAT   37.1s 1.69x |   SAT  271.2s 12.33x |   SAT  301.4s 13.70x |   SAT  237.8s 10.81x |   SAT   33.0s 1.50x
+# ascon_m2_6        SAT   |   SAT   29.1s       |   SAT  523.7s 18.00x |   SAT   41.2s 1.42x |   SAT  116.0s 3.99x |   SAT  357.2s 12.27x |   SAT  277.7s 9.54x |   SAT  427.0s 14.67x |   SAT  279.2s 9.59x
+# bitvector_31      SAT   |   SAT  195.9s       |   SAT   98.8s 0.50x |   SAT   79.0s 0.40x |   SAT   14.2s 0.07x |   SAT  117.8s 0.60x |   SAT   31.9s 0.16x |   SAT   46.1s 0.24x |   SAT   17.7s 0.09x
+# agile_5078        SAT   |   SAT   91.6s       |   SAT   32.7s 0.36x |   SAT  121.2s 1.32x |   SAT   22.1s 0.24x |   SAT   58.1s 0.63x |   SAT   17.3s 0.19x |   SAT    8.9s 0.10x |   SAT   16.3s 0.18x
+# miter_goodbakery  UNSAT | UNSAT   67.5s       | UNSAT   57.8s 0.86x | UNSAT   55.8s 0.83x | UNSAT   19.6s 0.29x | UNSAT   14.4s 0.21x | UNSAT   57.9s 0.86x | UNSAT   22.2s 0.33x | UNSAT   16.8s 0.25x
+# eqchk_oski        UNSAT | UNSAT  532.2s       | UNSAT  247.5s 0.47x | UNSAT   65.5s 0.12x | UNSAT   83.0s 0.16x | UNSAT   83.2s 0.16x | UNSAT  164.6s 0.31x | UNSAT   89.4s 0.17x | UNSAT   91.3s 0.17x
+# dimacs_sorter     SAT   |   SAT   92.6s       |   SAT  439.5s 4.75x |    TO          -  |   SAT  574.8s 6.21x |    TO          -  |   SAT  413.4s 4.46x |   SAT  353.8s 3.82x |   SAT   75.6s 0.82x
+# philips           UNSAT | UNSAT  138.4s       | UNSAT  111.7s 0.81x | UNSAT  126.7s 0.92x | UNSAT  111.9s 0.81x | UNSAT  111.2s 0.80x | UNSAT  106.3s 0.77x | UNSAT  121.0s 0.87x | UNSAT  102.4s 0.74x
+# card_squ_ali      SAT   |   SAT    4.6s       |   SAT  102.5s 22.28x |   SAT   34.6s 7.52x |   SAT  104.3s 22.67x |   SAT   15.7s 3.41x |   SAT    2.9s 0.63x |   SAT   18.8s 4.09x |   SAT   20.7s 4.50x
+# hwverif_k40       UNSAT | UNSAT  269.9s       | UNSAT  228.0s 0.84x | UNSAT  233.7s 0.87x | UNSAT  271.8s 1.01x | UNSAT  229.7s 0.85x | UNSAT  196.5s 0.73x | UNSAT  204.4s 0.76x | UNSAT  211.9s 0.79x
+# summle            SAT   |   SAT   64.6s       |   SAT   21.1s 0.33x |   SAT   38.0s 0.59x |   SAT   41.8s 0.65x |   SAT   22.1s 0.34x |   SAT   28.1s 0.43x |   SAT   17.9s 0.28x |   SAT   17.4s 0.27x
+# bvsub             UNSAT | UNSAT   30.3s       | UNSAT   63.9s 2.11x |    TO          -  |    TO          -  | UNSAT  122.5s 4.04x | UNSAT   30.8s 1.02x | UNSAT  131.7s 4.35x | UNSAT  128.6s 4.24x
+# case18            UNSAT | UNSAT  394.4s       | UNSAT  149.9s 0.38x | UNSAT  360.2s 0.91x | UNSAT  374.8s 0.95x | UNSAT  363.0s 0.92x | UNSAT  135.6s 0.34x | UNSAT  232.3s 0.59x | UNSAT  176.2s 0.45x
+# faster (<0.8x) / slower (>1.25x) / measured: none 5/5/15, resyn2 4/4/13, resyn2f 5/4/14, dc2f 6/4/14, none/abc 9/3/15, resyn2f/abc 8/5/15, dc2f/abc 8/5/15
+
+# instance          |     ands |                 resyn2 |                resyn2f |                   dc2f |  clauses: original -> none / resyn2f / resyn2f-abc
+# toughsat_895s     |    13585 |     5377 ands    0.4s |     5313 ands    0.4s |     5376 ands    0.3s |  10745 -> 32603 / 16205 / 13834
+# pyhala_unsat      |    10807 |     9330 ands    0.4s |     9330 ands    0.4s |     9324 ands    0.4s |  31795 -> 42040 / 37903 / 38405
+# md5_48_3          |   208845 |   100967 ands    8.4s |   100901 ands    8.6s |   103062 ands    7.5s |  279258 -> 601252 / 311036 / 331650
+# ascon_m2_6        |   256900 |   232207 ands   11.2s |   232192 ands   13.0s |   231787 ands   13.9s |  373656 -> 762871 / 697043 / 381901
+# bitvector_31      |   104693 |    98592 ands    3.6s |    97246 ands    5.2s |    96422 ands    6.0s |  270930 -> 325010 / 304649 / 202719
+# agile_5078        |    59520 |    33288 ands    2.3s |    28874 ands    2.4s |    28517 ands    1.8s |  103124 -> 178633 / 87157 / 72125
+# miter_goodbakery  |    98801 |    83364 ands    4.7s |    22317 ands   14.6s |    18066 ands   13.3s |  296405 -> 296405 / 66953 / 34857
+# eqchk_oski        |   720439 |   311641 ands   21.6s |   183908 ands   77.7s |   172920 ands   80.7s |  1550275 -> 1803760 / 552889 / 307066
+# dimacs_sorter     |     9214 |     7546 ands    0.3s |     7450 ands    0.4s |     7421 ands    0.3s |  28853 -> 27946 / 26313 / 24592
+# philips           |     1500 |     1103 ands    0.1s |     1079 ands    0.1s |     1041 ands    0.1s |  4456 -> 5242 / 4330 / 4210
+# card_squ_ali      |     2052 |     1690 ands    0.1s |     1674 ands    0.1s |     1668 ands    0.1s |  5262 -> 6400 / 5494 / 5526
+# hwverif_k40       |    15309 |     7225 ands    1.6s |     6500 ands    1.6s |     6082 ands    1.6s |  261916 -> 269318 / 255742 / 254347
+# summle            |   141638 |    82981 ands    3.0s |    82981 ands    6.8s |    82463 ands    7.8s |  234322 -> 480049 / 342423 / 269870
+# bvsub             |   160786 |   160785 ands    7.7s |   160785 ands  106.9s |   146803 ands  106.5s |  901810 -> 901810 / 915793 / 850534
+# case18            |   180358 |    90810 ands    9.4s |    90605 ands   14.9s |    90200 ands   14.5s |  1089830 -> 1171825 / 1119101 / 1071965
+#
+# (The AIG columns: ands after each script and the bridge + ABC seconds;
+# the last column the clause counts of the original, the Tseitin round
+# trip, resyn2f Tseitin, and resyn2f through ABC's cut-based writer.)
+#
+# === Reading ===
+#
+# 1. The re-encoding alone is the consistent gain.  "none/abc" -- read
+# the circuit, structurally hash it, drop dead cones, write it back with
+# ABC's cut-based CNF generator, no rewriting -- is faster than plain
+# CaDiCaL on 9 of 15 rows counting its own cost, and on 6 of the 7
+# unsatisfiable rows (0.31-1.02x, geometric mean 0.64x): the miter and
+# oski 0.86x and 0.31x, philips 0.77x, hardware-verification 0.73x,
+# case18 0.34x, pyhala 0.86x, bvsub level.  It costs seconds up to 300K
+# clauses and 13 s on the 1.5M-clause oski.
+#
+# 2. FRAIGing (SAT sweeping) collapses the equivalence-checking miters:
+# the hwmcc10 miter from 67.5 s to 14.4 s (13 s of it in ABC's own solver
+# proving equivalences, 1.1 s in CaDiCaL), oski from 532 s to 65-91 s (up
+# to 80 s in ABC, 2-5 s in CaDiCaL; 1,619 conflicts against 3.06 M).
+# That is the algorithm those instances are for, and the win is real
+# either way: with the preprocessing charged, 3-8x.
+#
+# 3. Rewriting proper (resyn2, dc2) removes 20-57% of the ANDs (md5 -52%,
+# agile -52%, oski -57%, summle -42%) and that does not translate into
+# CaDiCaL time in any consistent direction: on the unsatisfiable rows it
+# is level with the plain re-encoding except where fraig fires, and
+# bvsub's fraig costs 100 s of ABC time for nothing (4x slower).  On the
+# satisfiable rows the outcome is trajectory: bitvector 31 from 196 s to
+# 14-18 s, agile 92 s to 9-22 s, summle 65 s to 17-22 s, and ascon 29 s
+# to 116-427 s, card 4.6 s to 16-104 s, md5 22 s to 33-301 s.
+#
+# 4. The back-end matters as much as the rewriting.  The AND-at-a-time
+# Tseitin inflates XOR- and majority-rich circuits (md5 279K -> 601K
+# clauses for the same function, ascon 374K -> 763K) and CaDiCaL pays for
+# it (md5 5x, ascon 18x slower on the round trip); ABC's cut-based writer
+# recovers the gates as minimal covers (ascon 382K, md5 332K after
+# resyn2f) and takes the round trip from 5 wins to 9.
+#
+# === Verdict ===
+#
+# Structural hashing plus a cut-based re-encoding is a cheap, consistent
+# preprocessing gain on unsatisfiable circuit instances (0.64x geometric
+# mean over the seven, none slower than 1.02x); FRAIGing is a large one
+# on equivalence-checking miters; AIG rewriting beyond those two is
+# noise at the CNF level.  Against the box track's tables, which cost
+# 1.5-2x per conflict and lost every unsatisfiable row, this is the first
+# use of the extracted circuit that pays, and it pays by handing CaDiCaL
+# a smaller, hashed, better-encoded clause set rather than by changing
+# what the solver does.  The satisfiable rows say nothing either way.
+# What would settle its worth is the same protocol on the full circuit
+# classes of the competition set (290 instances), with the re-encoding
+# alone and with fraig, scored on solves at the competition cap.
+#
+# ======================================================================
+# 2026-09-28: the unsolved instances, a native bridge, a proof-carrying re-encoding
+# ======================================================================
+#
+# === 5. Which circuits are unsolved at 5000 s ===
+#
+# The "290 circuit instances" of the September scan are a structural
+# class (>= 80% of clauses in gate definitions, two instances per family
+# scanned), not a competition family.  Against the three 5000 s records
+# on the 2026 main track -- satsuma (satsuma-iter symmetry breaking with
+# kissat, the 2026 winner), hydra (our structure stages with CaDiCaL) and
+# hydra_satsuma -- the class is essentially solved: hardware-model-
+# checking 12/12, equivalence-checking 15/15, md5-equivalence 13/13,
+# multiplier-equivalence-checking 12/12, belpyramid 28/28, bitvector 3/3,
+# hardware-verification 3/3; one timeout, the multiplier miter.  But a
+# gate scan of all 66 timeouts found circuits the class had missed
+# because their families do not say so: multiplier-verification (6 of 6
+# unsolved: every clause a gate relation, in an encoding the pattern
+# matcher did not know), sum-of-3-cubes (3 of 3: adders), gus-md5 x2,
+# slp-synthesis-aes, the sncf railway BMC, the safe-50 planning circuit.
+# All three recorded pipelines time out on all 15 of these.
+#
+# === 6. Reading the multiplier-verification encoding: a generic gate detector ===
+#
+# gm16spwtrc et al. pad every binary clause to three literals with a
+# constant-true variable and write their multiplexers as the full
+# six-clause relation over three scopes, plus tautological fillers.  Root
+# unit propagation and tautology removal expose the binaries; a generic
+# detector then takes a candidate output o and small subsets of its most
+# co-occurring variables and accepts the clauses over that scope as a
+# definition exactly when, by truth table, every input row leaves one
+# value of o and no clause constrains the inputs -- an equivalence
+# whatever the encoding (multiplexers, NAND/NOR, buffers).  Symmetric XOR
+# groups can be oriented towards any variable; the highest-numbered one
+# (Tseitin's convention) and the least-used one suit different encoders,
+# so both are tried and the orientation keeping the most acyclic gates is
+# used.  gm16spwtrc: 320,194 gates over exactly its 32 inputs, 2.4K
+# residual clauses.  gus-md5's XOR chains cycle under every rule tried
+# and stay in the residual, soundly.  Two defects the brute-force
+# self-test caught on the way: the truth table filled first-input-most-
+# significant and read the other way round (wrong for every asymmetric
+# function, invisible on XOR and majority), and an unsound run that had
+# to be killed and redone.  Self-tests on arbitrary random CNFs and padded
+# circuits of twelve gate types, both back-ends: 4,173 + 3,588 checks, 0
+# failures.
+#
+# === 7. A native bridge (src/bin/cnf2aig.rs) ===
+#
+# The Rust port of tools/cnf2aig.py: byte-level DIMACS parsing, a linear
+# root simplifier (occurrence lists and a unit queue; two defects the
+# self-test caught: repeated literals in a clause, and a clause whose last
+# literal is already true but still queued), the same extraction,
+# orientation choice, structural hashing while building the AIG, binary
+# AIGER, ABC's cut-based CNF back.  Gate for gate the Python tool's
+# result on toughsat and card_squ_ali, more on philips.  gm16spwtrc
+# extracts in 2.9 s (Python 93 s), gm32spctlf in 25 s (658 s) at 4.4 GB,
+# the sncf BMC in 62 s (1376 s).  Self-test 2,372 checks, 0 failures.
+#
+# === 8. A proof-carrying re-encoding (cnf2aig --recode/--proof) ===
+#
+# ABC emits no DRAT, so an UNSAT through its rewriting cannot be checked
+# against the original formula.  The native tool has a mode that needs
+# no ABC: root simplification, gate-level structural hashing with the
+# merged outputs substituted away, dead-cone removal -- and every output
+# clause is an original clause or a RUP lemma over the original
+# variables.  Its DRAT prefix derives the shortened clauses and units,
+# each merge equivalence (directly for AND gates; through a resolution
+# tree over the gate's inputs for table gates, 2^(k+1)-1 lemmas, k <= 3),
+# the substituted clauses, and deletes what is replaced; the prefix
+# followed by a solver's proof of the re-encoded formula refutes the
+# original.  Self-test: random CNFs and circuits with duplicated gates,
+# brute force on the input, CaDiCaL on the output, drat-trim on prefix +
+# proof against the original for every UNSAT, model extension for every
+# SAT: 982 checks, 186 proofs verified, 796 models extended, 0 failures;
+# philips end to end (138 s plain): VERIFIED.
+#
+# === 9. The proof-carrying re-encoding on the corpus, and a clause-order control ===
+#
+# The re-encoding (hashing + dead cones, no ABC) on the 15 instances,
+# 600 s cap, against plain CaDiCaL on the original (its time charged;
+# merged = gates substituted away, dead = cones dropped):
+#
+# == recode (hashing + dead cones, proof-carrying) vs plain, 600 s ==
+# toughsat_895s      SAT   | plain  152.1s  2047858 | recode   SAT   92.3s + 0.2s  1565804  0.61x ok | merged 0 dead 0 clauses 10745 -> 10452 lemmas 294
+# pyhala_unsat       UNSAT | plain   68.1s   976129 | recode UNSAT   65.7s + 0.2s  1005976  0.97x ok | merged 37 dead 0 clauses 31795 -> 31272 lemmas 898
+# md5_48_3           SAT   | plain   22.0s   424498 | recode   SAT  104.7s + 0.5s  1673930  4.78x ok | merged 242 dead 0 clauses 279258 -> 243491 lemmas 28100
+# ascon_m2_6         SAT   | plain   29.1s   258966 | recode   SAT   30.9s + 0.9s   253013  1.09x ok | merged 53 dead 1058 clauses 373656 -> 367413 lemmas 3853
+# bitvector_31       SAT   | plain  195.9s  2737484 | recode   SAT   64.8s + 0.4s  1590104  0.33x ok | merged 0 dead 88 clauses 270930 -> 270582 lemmas 85
+# agile_5078         SAT   | plain   91.6s  1330822 | recode   SAT  119.6s + 0.1s  1832876  1.31x ok | merged 4602 dead 16 clauses 103124 -> 77949 lemmas 80282
+# miter_goodbakery   UNSAT | plain   67.5s   694975 | recode UNSAT   54.2s + 0.4s   674415  0.81x ok | merged 0 dead 0 clauses 296405 -> 296403 lemmas 3
+# eqchk_oski         UNSAT | plain  532.2s  3056799 | recode UNSAT  266.6s + 2.9s  2232290  0.51x ok | merged 58368 dead 0 clauses 1550275 -> 1331766 lemmas 356143
+# dimacs_sorter      SAT   | plain   92.6s  1235455 | recode   SAT  456.5s + 0.0s  6271964  4.93x ok | merged 142 dead 844 clauses 28853 -> 25862 lemmas 978
+# philips            UNSAT | plain  138.4s  2611843 | recode UNSAT  124.8s + 0.0s  2792482  0.90x ok | merged 134 dead 0 clauses 4456 -> 4050 lemmas 935
+# card_squ_ali       SAT   | plain    4.6s   213177 | recode   SAT  117.5s + 0.0s  4167295 25.55x ok | merged 0 dead 0 clauses 5262 -> 5262 lemmas 0
+# hwverif_k40        UNSAT | plain  269.9s  3002194 | recode UNSAT  242.1s + 0.2s  3119488  0.90x ok | merged 96 dead 200 clauses 261916 -> 206819 lemmas 20595
+# summle             SAT   | plain   64.6s   741279 | recode   SAT   10.5s + 0.5s   149265  0.17x ok | merged 13896 dead 3076 clauses 234322 -> 181434 lemmas 119526
+# bvsub              UNSAT | plain   30.3s   197823 | recode UNSAT   11.1s + 1.4s   230207  0.41x ok | merged 1 dead 6 clauses 901810 -> 901775 lemmas 377519
+# case18             UNSAT | plain  394.4s  2082845 | recode UNSAT  159.5s + 2.3s   907381  0.41x ok | merged 1722 dead 0 clauses 1089830 -> 1085363 lemmas 11598
+#
+# On the seven unsatisfiable rows that is 0.41-0.97x, geometric mean
+# 0.66x -- the same figure as ABC's plain re-encoding (0.64x) with a
+# proof that checks.  But two rows changed nothing and still moved:
+# card_squ_ali (satisfiable) got its own 5,262 clauses back in a
+# different order and went from 4.6 s to 117 s; bvsub with one gate
+# merged went from 30 s to 12 s.  So plain CaDiCaL was run on three
+# random clause orders of each unsatisfiable original:
+#
+# instance          original |     three shuffles (s) | re-encoded | against the shuffles
+# pyhala_unsat          68.1 |    66.9   73.2   67.2 |       65.9 | ties the best
+# miter_goodbakery      67.5 |    58.2   52.0   50.1 |       54.6 | inside the band
+# eqchk_oski           532.2 |   401.7  441.8  273.8 |      269.5 | ties the best
+# philips              138.4 |   107.7  110.3  119.6 |      124.8 | slower than all three
+# hwverif_k40          269.9 |   293.1  265.5  228.7 |      242.3 | inside the band
+# bvsub                 30.3 |    19.7   28.1   13.2 |       12.5 | ties the best
+# case18               394.4 |   459.8  256.9  231.3 |      161.8 | 0.70x of the best
+#
+# Clause order alone moves these runs 1.1x (pyhala) to 2x (oski, bvsub,
+# case18), and the original file order is often a bad one.  Against the
+# best of three shuffles the re-encoding is a clear win only on case18
+# (1,722 merges), a tie on pyhala, oski and bvsub, and a loss on philips;
+# the honest geometric mean of re-encoded over best-shuffle is ~0.9x.
+# The same control applies to yesterday's "0.64x" for ABC's plain
+# re-encoding, which was measured against the original order too: most
+# of that was escaping the file order, not the re-encoding.  The single
+# SAT-row swings (summle 0.17x, bitvector 0.33x, card 26x, dimacs 4.9x)
+# are order effects entirely.  Protocol from here: every arm against the
+# median of shuffled originals, or the memory note about variance-
+# controlled runs applies in full.
+#
+# === 10. The unsolved circuits at 5000 s: three multipliers fall ===
+#
+# The 15 gate-structured 2026 timeouts, two arms (ABC's plain
+# re-encoding; dc2 + fraig + dc2, ABC's cut-based CNF), plain CaDiCaL
+# 3.0.1 at 5000 s and 12 GB on each output, four at a time; then plain
+# CaDiCaL on the original of whatever was solved.  Bridge time is the
+# Python tool's (the native one is 26-32x faster).
+#
+# == solve: plain CaDiCaL, 5000 s, 12 GB ==
+# multiplier_16bits__miter_19  none/abc     TO   5000.0s (+0s prep)          -  c TIMEOUT after 5000s
+# multiplier_16bits__miter_19  dc2f/abc     TO   5000.0s (+0s prep)          -  c TIMEOUT after 5000s
+# gus-md5-14-sc2009            none/abc     TO   5000.0s (+3s prep)          -  c TIMEOUT after 5000s
+# gus-md5-14-sc2009            dc2f/abc     TO   5000.0s (+3s prep)          -  c TIMEOUT after 5000s
+# gus-md5-15                   none/abc     TO   5000.0s (+3s prep)          -  c TIMEOUT after 5000s
+# gus-md5-15                   dc2f/abc     TO   5000.0s (+3s prep)          -  c TIMEOUT after 5000s
+# slp-synthesis-aes-bottom22   none/abc     TO   5000.0s (+2s prep)          -  c TIMEOUT after 5000s
+# slp-synthesis-aes-bottom22   dc2f/abc     TO   5000.0s (+3s prep)          -  c TIMEOUT after 5000s
+# sum_of_3_cubes_94_bits_30    none/abc     TO   5000.0s (+13s prep)          -  c TIMEOUT after 5000s
+# sum_of_3_cubes_94_bits_30    dc2f/abc     TO   5000.1s (+18s prep)          -  c TIMEOUT after 5000s
+# sum_of_3_cubes_108_bits_52   none/abc     TO   5000.0s (+18s prep)          -  c TIMEOUT after 5000s
+# sum_of_3_cubes_108_bits_52   dc2f/abc     TO   5000.1s (+24s prep)          -  c TIMEOUT after 5000s
+# sum_of_3_cubes_145_bits_74   none/abc     TO   5000.1s (+32s prep)          -  c TIMEOUT after 5000s
+# sum_of_3_cubes_145_bits_74   dc2f/abc     TO   5000.1s (+47s prep)          -  c TIMEOUT after 5000s
+# gm16spwtrc                   none/abc     TO   5000.1s (+93s prep)          -  c TIMEOUT after 5000s
+# gm16spwtrc                   dc2f/abc  UNSAT   1394.4s (+441s prep)    1563018  
+# gm20spctrc                   none/abc     TO   5000.1s (+78s prep)          -  c TIMEOUT after 5000s
+# gm20spctrc                   dc2f/abc  UNSAT   3302.0s (+756s prep)    4025088  
+# gm16spwtcl                   none/abc     TO   5000.2s (+161s prep)          -  c TIMEOUT after 5000s
+# gm16spwtcl                   dc2f/abc  UNSAT   3659.7s (+885s prep)    2338866  
+# gm24spctbk                   none/abc     TO   5000.1s (+119s prep)          -  c TIMEOUT after 5000s
+# gm24spctbk                   dc2f/abc     TO   5000.1s (+2055s prep)          -  c TIMEOUT after 5000s
+# gm24spctrc                   none/abc     TO   5000.2s (+131s prep)          -  c TIMEOUT after 5000s
+# gm24spctrc                   dc2f/abc  NOCNF      0.0s (+1853s prep)          -  
+# gm32spctlf                   none/abc     TO   5000.7s (+658s prep)          -  c TIMEOUT after 5000s
+# gm32spctlf                   dc2f/abc  NOCNF      0.0s (+7200s prep)          -  
+# safe-50-h49-unsat            none/abc     TO   5000.1s (+23s prep)          -  c TIMEOUT after 5000s
+# safe-50-h49-unsat            dc2f/abc     TO   5000.0s (+164s prep)          -  c TIMEOUT after 5000s
+# sncf_model_ixl_bmc_depth_15  none/abc     TO   5000.6s (+1376s prep)          -  c TIMEOUT after 5000s
+# sncf_model_ixl_bmc_depth_15  dc2f/abc     TO   5000.6s (+1370s prep)          -  c TIMEOUT after 5000s
+# == plain CaDiCaL on the original, for the 3 solved: ['gm16spwtcl', 'gm16spwtrc', 'gm20spctrc'] ==
+# gm16spwtrc                   plain        TO   5000.2s          -
+# gm20spctrc                   plain        TO   5000.2s          -
+# gm16spwtcl                   plain        TO   5000.3s          -
+# UNSOLVED EXIT
+#
+# Three solves, all UNSAT, all multiplier-verification, all through
+# fraig, all inside the budget with preprocessing charged: gm16spwtrc
+# 441 + 1,394 s, gm20spctrc 756 + 3,302 s, gm16spwtcl 885 + 3,660 s.
+# Plain CaDiCaL 3.0.1 times out on their originals, as satsuma, hydra
+# and hydra_satsuma did at the same cap.  The other three multipliers:
+# gm24spctbk's fraig took 2,055 s and CaDiCaL still timed out; ABC
+# crashed silently on gm24spctrc's 5.6 M-gate graph and hit the 2 h
+# bridge cap on gm32spctlf's 22 M.  The re-encoding alone solved nothing
+# (12 of 15 ran to the cap; the two big multipliers and sncf too).  gus-
+# md5, the AES synthesis, the sum-of-3-cubes adders, the planning circuit
+# and the railway BMC stayed timeouts under both arms.
+#
+# Checks on gm16spwtrc: CaDiCaL 3.0.0 standalone re-proves the
+# preprocessed formula (1,592 s) with a DRAT proof that drat-trim
+# verifies in 23 min, so the formula CaDiCaL saw is unsatisfiable; the
+# rewriting itself is not proof-carrying (ABC emits no DRAT), and ABC's
+# own combinational equivalence check of the rewritten multiplier against
+# the original did not finish in 2 h -- it is a multiplier equivalence
+# problem.  Every gm instance with a recorded verdict is UNSAT, as a
+# correct-multiplier miter must be.
+#
+# === Verdict ===
+#
+# FRAIGing in front of CDCL solves three multiplier-verification
+# instances that no recorded pipeline solves at 5000 s: the win of this
+# line of work.  It is a family-level win (that family is 6 of the 66
+# timeouts) with two thirds of the family still out of reach, its UNSAT
+# answers are not certifiable against the original formula, and it is
+# expensive where it does not apply (gm24spctbk: 34 min for nothing).
+# The cheap part -- hashing plus re-encoding, with or without ABC -- is
+# certifiable but, against shuffled originals, worth ~0.9x rather than the
+# 0.64x the file order made it look.  A solver that runs the circuit
+# stages only on gate-rich instances, sweeps only when simulation finds
+# candidate equivalences, and budgets the sweep, would carry the win at
+# ~1% overhead elsewhere; certifying its UNSATs would need the sweep's
+# merges proved in the proof format, which fraig's per-pair SAT proofs
+# make possible in principle.

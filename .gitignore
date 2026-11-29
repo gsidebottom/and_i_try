@@ -1,0 +1,20 @@
+# macOS Finder metadata (folder view settings), never project content
+.DS_Store
+target/
+.idea/
+.claude/
+.pids
+.logs
+
+# Python venv (uv-managed from pyproject.toml), regenerated per machine
+.venv/
+__pycache__/
+*.pyc
+
+# Lean/Lake build + fetched Mathlib (several GB, regenerable via
+# `lake exe cache get`); proof/ also carries its own .gitignore with /.lake
+proof/.lake/
+
+# Drafts of letters, replies, proposals and PR texts to collaborators: semi-private
+# notes (Greg sends paraphrases), kept on Greg's machine and never committed.
+doc/letters/

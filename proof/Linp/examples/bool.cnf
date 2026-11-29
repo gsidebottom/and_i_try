@@ -1,0 +1,4 @@
+c x = 1 and x = 0 over GF(2), in the Boolean encoding
+p cnf 1 2
+1 0
+-1 0

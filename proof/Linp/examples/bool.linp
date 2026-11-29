@@ -1,0 +1,7 @@
+c value 0 is the literal -1, value 1 the literal 1
+linp 1 2 1 2
+v 0 -1 1
+c x = 1: the value 0 violates it; clause 1 = (1) is false when x has value 0
+e 1 1 1 1 1 1
+c x = 0: the value 1 violates it; clause 2 = (-1) is false when x has value 1
+e 1 0 1 1 1 2

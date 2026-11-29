@@ -1,0 +1,29 @@
+[project]
+name = "and_i_try-tools"
+version = "0.1.0"
+license = "Apache-2.0"
+description = "Python tooling for the hydra SAT solvers in this repo (benchmark curation, competition harness, plotting)."
+readme = "tools/gbd/README.md"
+requires-python = ">=3.9,<3.14"
+
+# Runtime dependencies: everything the Python tools under tools/ and doc/
+# need beyond the standard library.  The logic repo's list also carried
+# openevolve, litellm, boto3, numpy, scipy and the mlx/torch extras for its
+# evo/ and neural/ work, which did not move here.  No uv.lock yet: `uv lock`
+# writes one (it needs the network).
+dependencies = [
+    # Cactus plots (doc/competition/competition-benchmarks-plot.py, the
+    # duo reports, doc/hydra_satsuma_solver_figures.py).
+    "matplotlib>=3.7",
+    # SAT-competition benchmark database client used by tools/gbd/*
+    # (installs the `gbd` CLI into the venv's bin/).
+    "gbd-tools>=4.5",
+    # Resident-memory polling for run_benchmark's VeriPB --proof-mem-gb cap
+    # (tree-aware; falls back to `ps` if psutil is absent).
+    "psutil>=7.2.2",
+]
+
+# The project is a collection of scripts under tools/ and doc/, not a
+# Python library.
+[tool.uv]
+package = false

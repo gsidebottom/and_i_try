@@ -1,0 +1,43 @@
+name = "proof"
+version = "0.1.0"
+keywords = ["math"]
+defaultTargets = ["SatCert", "Linp", "Esim", "linp_check", "esim_check"]
+
+[leanOptions]
+pp.unicode.fun = true # pretty-prints `fun a ↦ b`
+relaxedAutoImplicit = false
+weak.linter.mathlibStandardSet = true
+maxSynthPendingDepth = 3
+
+# Only Linp/Sound.lean uses Mathlib (ZMod, ring, linear_combination);
+# SatCert, Esim and the two executables are core Lean.
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.33.0"
+
+# Certificate checkers for the hydra_star_satsuma solver, each with a proof
+# that it accepts only unsatisfiable formulas (doc/hydra_star.md).
+# SatCert: what they share: formulas, unsatisfiability, the DIMACS reader.
+[[lean_lib]]
+name = "SatCert"
+
+# LINP: unsatisfiability by an inconsistent linear system modulo p
+# (and_i_try::hydra_star::linp).  Linp/Basic.lean is the executable checker
+# (core Lean only), Linp/Sound.lean its soundness proof.
+[[lean_lib]]
+name = "Linp"
+
+[[lean_exe]]
+name = "linp_check"
+root = "LinpCheck"
+
+# ESIM: unsatisfiability by exhaustive simulation of a circuit with few
+# inputs (and_i_try::hydra_star::sim).  Esim/Basic.lean is the executable checker
+# (core Lean only), Esim/Sound.lean its soundness proof.
+[[lean_lib]]
+name = "Esim"
+
+[[lean_exe]]
+name = "esim_check"
+root = "EsimCheck"

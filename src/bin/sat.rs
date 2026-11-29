@@ -4167,11 +4167,13 @@ fn run(star_exe: bool) {
             // the original formula's proof obligation, so it is not computed.
             match solve_xor_system(nvars, &clauses, 50_000_000, args.proof.is_none()) {
                 XorGaussResult::Unsat { by_bcp } => {
-                    // hydra_star with a proof asked for: an UNSAT answer
-                    // needs its certificate.  Where the proof writer
-                    // declines, the stage gives no verdict and the formula
-                    // goes on to the engine, which can certify its own.
-                    let needs_proof = args.star.is_some() && args.proof.is_some();
+                    // hydra_star and hydra_circuit_satsuma with a proof asked
+                    // for: an UNSAT answer needs its certificate.  Where the
+                    // proof writer declines, the stage gives no verdict and
+                    // the formula goes on to the engine, which can certify
+                    // its own.  The other backends answer without one.
+                    let needs_proof = args.proof.is_some()
+                        && (args.star.is_some() || matches!(args.backend, BackendChoice::HydraCircuitSatsuma));
                     if !needs_proof {
                         eprintln!("c {}: prover=xor", bk);
                     }
@@ -4184,9 +4186,9 @@ fn run(star_exe: bool) {
                                   bk, t_x.elapsed().as_secs_f64() * 1000.0);
                     }
                     // Certify with a GN21 parity PB proof.  The certifier does
-                    // its own STRICT recovery (complete canonical encodings
-                    // only), so it can decline even though the (laxer) solving
-                    // recovery refuted — then the verdict stands uncertified.
+                    // its own recovery from the clauses, so it can decline
+                    // even though the stage refuted; `needs_proof` above says
+                    // what follows.
                     let mut certified = false;
                     if by_bcp {
                         // A BCP refutation has the simplest certificate of

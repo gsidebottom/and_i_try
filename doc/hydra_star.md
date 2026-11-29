@@ -269,10 +269,11 @@ UNSAT answers:
 | linmod | LINP | `linp_check`, proved sound in Lean | no; new |
 | sim | ESIM | `esim_check`, proved sound in Lean | no; new |
 
-Two gaps were found while doing this, and both are closed. In
-`hydra_star_satsuma` with a proof asked for, the XOR stage now gives no
-verdict when its proof writer declines, and the formula goes on to the
-engine.
+Two gaps were found while doing this, and both are closed. With a proof
+asked for, the XOR stage now gives no verdict when its proof writer
+declines, and the formula goes on to the engine: in `hydra_star_satsuma`
+from the start, and in `hydra_circuit_satsuma` since and_i_try commit
+49af2a7 (29 November).
 
 - The XOR stage answered UNSAT without a certificate when its proof writer
   declined, and the proof writer recovered only complete XOR encodings of two

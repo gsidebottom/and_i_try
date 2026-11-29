@@ -30,7 +30,8 @@
 % checked (tools/gbd/check_certs.py); sec:scored's row, tables and figure
 % now come from the rerun (292 answered, PAR-2 3151, two-trees-1023v the
 % third answer satsuma lacks), sec:xor describes the XOR stage's two
-% extensions of logic b2dfcfb and what it does when its proof writer
+% extensions of logic b2dfcfb and, since and_i_try 49af2a7, its hand-off
+% in hydra_circuit_satsuma too when its proof writer
 % declines, and every commit the text cites is named with its repo.
 \documentclass[10pt]{article}
 \usepackage[margin=2.4cm]{geometry}
@@ -311,11 +312,14 @@ recovery strictly, so no parsing is trusted. Three outcomes:
   answered UNSAT all the same, without a certificate, and two
   lights-out refutations of \S\ref{sec:scored} were such answers. A
   unit clause is now the parity constraint on one variable, and both
-  are certified. Where the writer still declines,
-  \texttt{hydra\_circuit\_satsuma} answers without a certificate and
-  says so (\texttt{proof-format=none}), while
-  \texttt{hydra\_star\_satsuma} hands the formula on to the engine. On
-  the scored list it declines nowhere.
+  are certified. Where the writer still declines, the stage gives no
+  verdict and hands the formula on to the engine: in
+  \texttt{hydra\_star\_satsuma} from the start, and in
+  \texttt{hydra\_circuit\_satsuma} since and\_i\_try commit
+  \texttt{49af2a7} of 29 November, before which it answered without a
+  certificate and said so (\texttt{proof-format=none}). On the scored
+  list the writer declines nowhere, so the answers of
+  \S\ref{sec:scored} are the same with either binary.
 \item \textbf{XOR system satisfiable}: GE solves a pure-XOR system
   outright. Since logic commit \texttt{b2dfcfb}, where every variable
   of a mixed formula lies in the XOR system and the system leaves at

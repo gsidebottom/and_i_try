@@ -7,7 +7,8 @@ description = "The hydra family of SAT solvers (hydra_satsuma, hydra_circuit_sat
 
 # Programs.  `sat` is the solver with every backend (-b hydra_satsuma,
 # hydra_circuit_satsuma, hydra_star_satsuma, satsuma, hydra, cadical, boxes,
-# ...); `hydra_star_satsuma` is the tactic-switch front end of doc/hydra_star.md.
+# ...); `hydra_star_satsuma` is the tactic-switch front end of doc/hydra_star.md;
+# `web_app` is the server of the boxes UI (nested-boxes/, ./app.sh start).
 # cnf2aig and box_compile are auto-discovered from src/bin/.
 [[bin]]
 name = "sat"
@@ -16,6 +17,10 @@ path = "src/bin/sat.rs"
 [[bin]]
 name = "hydra_star_satsuma"
 path = "src/bin/hydra_star_satsuma.rs"
+
+[[bin]]
+name = "web_app"
+path = "src/bin/web_app.rs"
 
 [[bin]]
 name = "sat-cover-verify"
@@ -38,6 +43,9 @@ evolve_guard = []
 evolve_wide = []
 
 [dependencies]
+# axum and tower-http serve the boxes UI (web_app only).
+axum = "0.7"
+tower-http = { version = "0.5", features = ["cors", "fs"] }
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

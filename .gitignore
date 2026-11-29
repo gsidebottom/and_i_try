@@ -6,6 +6,13 @@ target/
 .pids
 .logs
 
+# The boxes UI: installed packages, the built bundle, local vite env overrides,
+# and the compiled box tables web_app writes on /boxes/compile {save:true}
+nested-boxes/node_modules/
+nested-boxes/dist/
+nested-boxes/.env.*.local
+/boxes/
+
 # Python venv (uv-managed from pyproject.toml), regenerated per machine
 .venv/
 __pycache__/

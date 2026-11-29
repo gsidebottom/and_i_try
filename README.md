@@ -44,8 +44,11 @@ in the documents up to that date are logic commits.
 | [`doc/hydra_satsuma_2022_anniversary_results.pdf`](doc/hydra_satsuma_2022_anniversary_results.pdf) | the SC2022 anniversary-track study |
 | [`doc/competition/`](doc/competition) | benchmark run reports (markdown, JSON, cactus plots) |
 | [`doc/data/`](doc/data) | measurement notes and stage scans, including the erratum on the 2026 list |
+| [`doc/CLPB.pdf`](doc/CLPB.pdf) | G. Sidebottom, Implementing CLP(B) using the connection theorem proving method and a clause management system, J. Symbolic Computation 15 (1993) 27–48 |
 | `doc/` others | design notes: certificates (DRAT, VeriPB, GRAT), the boxes and dual backends, the Cook prover |
-| [`benchmarks/`](benchmarks), [`lib/`](lib) | small benchmark formulas; the jq libraries `box_compile` reads |
+| [`benchmarks/`](benchmarks), [`lib/`](lib) | small benchmark formulas; the jq libraries `box_compile` and the boxes UI read |
+| [`nested-boxes/`](nested-boxes), [`src/bin/web_app.rs`](src/bin/web_app.rs), [`app.sh`](app.sh) | the boxes UI: a React viewer that draws formulas as nested boxes, and the Rust server it calls for simplification, satisfiability, validity, paths, the jq library and compiled boxes; [`examples.json`](examples.json) holds its examples |
+| [`Dockerfile`](Dockerfile), [`DOCKER.md`](DOCKER.md) | the boxes UI in one container |
 
 Benchmark instances, run directories, the organizers' per-instance results
 and pinned solver binaries live outside the repository, in
@@ -70,8 +73,19 @@ checkers; `lake exe cache get` first fetches Mathlib's prebuilt files, which
 only `Linp/Sound.lean` needs. The third builds the satsuma-iter+kissat
 container image the satsuma-based backends call.
 
+## The boxes UI
+
+```bash
+./app.sh start
+```
+
+Then open http://localhost:8080. The script builds `web_app` when its source
+has changed, starts it on port 3001 and the Vite frontend on port 8080, and
+writes their logs to `.logs/`; `./app.sh stop` stops both.
+[`nested-boxes/README.md`](nested-boxes/README.md) has the details, and
+[`DOCKER.md`](DOCKER.md) runs the whole UI in one container.
+
 ## Not here
 
-The logic repo's matrix-multiplication work, the neural-SAT and OpenEvolve
-experiments (`neural/`, `evo/`), the web app and the nested-boxes viewer
-stayed in logic.
+The logic repo's matrix-multiplication work and its neural-SAT and
+OpenEvolve experiments (`neural/`, `evo/`) stayed in logic.

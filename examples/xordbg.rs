@@ -35,7 +35,9 @@ fn main() {
     for x in xors.iter().take(8) {
         println!("  sample: vars={:?} rhs={}", &x.vars[..x.vars.len().min(6)], x.rhs);
     }
-    match solve_xor_system(nvars, &clauses, u64::MAX) {
+    // simplify_mixed = true: report the residual of a mixed formula, as the
+    // function did for every caller before it took this argument (e097e4a).
+    match solve_xor_system(nvars, &clauses, u64::MAX, true) {
         XorGaussResult::Unsat { by_bcp } => println!("solve_xor_system: UNSAT (by_bcp={})", by_bcp),
         XorGaussResult::Sat(_) => println!("solve_xor_system: SAT"),
         XorGaussResult::Simplified { recovered, forced_count, .. } =>

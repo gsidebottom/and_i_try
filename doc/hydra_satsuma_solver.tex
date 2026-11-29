@@ -25,6 +25,13 @@
 % the stages' answers with the fixed XOR proof writer (all certified);
 % the run's own binary, which left two refutations without a certificate,
 % is recorded under Certificates in sec:scored.
+% Revised 2026-11-29: hydra_circuit_satsuma's stages rerun on all 400
+% scored instances at and_i_try 4261f7c with every certificate kept and
+% checked (tools/gbd/check_certs.py); sec:scored's row, tables and figure
+% now come from the rerun (292 answered, PAR-2 3151, two-trees-1023v the
+% third answer satsuma lacks), sec:xor describes the XOR stage's two
+% extensions of logic b2dfcfb and what it does when its proof writer
+% declines, and every commit the text cites is named with its repo.
 \documentclass[10pt]{article}
 \usepackage[margin=2.4cm]{geometry}
 \usepackage{amsmath,amssymb}
@@ -52,14 +59,15 @@
 \itshape Research note --- and\_i\_try repo
 (\url{https://github.com/gsidebottom/and_i_try}), moved on 2026-11-28
 from the SAT track of the logic repo
-(\url{https://github.com/gsidebottom/logic}), whose commits the text
-cites; written 2026-08-12,
+(\url{https://github.com/gsidebottom/logic}); each commit the text
+cites is named with its repo. Written 2026-08-12,
 revised 2026-09-16 with the factoring stage
 (\S\ref{sec:factoring}, \S\ref{sec:factoring-results}), 2026-10-04
 with the circuit stage, the \texttt{hydra\_circuit\_satsuma} arm
 (\S\ref{sec:circuit}, \S\ref{sec:circuit-results}) and October reruns
-of the satsuma-based arms under one set of conditions, and 2026-11-28
-with a run on the list the 2026 main track was scored on
+of the satsuma-based arms under one set of conditions, 2026-11-28
+with a run on the list the 2026 main track was scored on, and
+2026-11-29 with a rerun of the fixed stages on that list
 (\S\ref{sec:scored}). Versions before 27 November 2026 took the March
 test selection for the list the competition was scored on; the erratum
 is \path{doc/data/sc2026_selection_erratum_2026-11-27.md}.
@@ -121,16 +129,18 @@ SR chain; SAT results carry the model as witness, projected to the
 original variables.
 
 On the list the 2026 main track was scored on (\S\ref{sec:scored}),
-\texttt{hydra\_circuit\_satsuma} answers 291 of the 400 instances and
-the bare winner 289, with PAR-2 3176 against 3230. The margin comes from
-the XOR stage on the lights-out family: two refutations in hundredths of
-a second where the winner timed out, here and in the competition, and
-five instances decided 15 to 1{,}113\,s sooner. Every answer of the
-stages was checked after the run, and all fourteen of their refutations
-carry VeriPB certificates that \texttt{veripb} verifies. Two of these,
-one of them a unique answer, come from the XOR stage's proof writer as
-fixed since: the run's binary ignored unit clauses and wrote none for
-them. The engine's answers, the same in both arms, were not checked.
+\texttt{hydra\_circuit\_satsuma} answers 292 of the 400 instances and
+the bare winner 289, with PAR-2 3151 against 3230. The margin comes from
+the XOR stage: two lights-out refutations in hundredths of a second
+where the winner timed out, here and in the competition, a satisfiable
+binary-tree parity formula in 4\,ms that the winner did not solve
+either, and five lights-out instances decided 15 to 1{,}113\,s sooner.
+All 20 answers of the stages carry certificates checked outside the
+solver: fourteen VeriPB refutations that \texttt{veripb} verifies, and
+six models. The run's own binary, before the XOR stage's proof writer
+was fixed, answered 291 and left two of the refutations without a
+certificate. The engine's answers, the same in both arms, were not
+checked.
 Here the winner's pipeline answers every
 instance it solved in the competition and 13 more, and instance by
 instance the competition's times are 1.84 times ours at the median: the
@@ -273,9 +283,13 @@ competition size is read in well under 200\,ms
 \label{sec:xor}
 
 For inputs up to $5\times 10^6$ clauses, the stage recovers XOR
-constraints from their CNF encodings (complete canonical encodings
-only; the certifier re-derives the recovery strictly, so no trusted
-parsing) and runs GF(2) Gaussian elimination. Three outcomes:
+constraints from their CNF encodings and runs GF(2) Gaussian
+elimination. It reads complete canonical encodings and, since logic
+commit \texttt{b2dfcfb}, a three-variable XOR with one of its four
+clauses missing and a clause on two of that clause's literals there
+instead: the formula still implies the XOR, and the shorter clause,
+which says more, stays a constraint. The certifier re-derives the
+recovery strictly, so no parsing is trusted. Three outcomes:
 
 \begin{itemize}
 \item \textbf{Inconsistent system} (by unit propagation or by GE): the
@@ -291,14 +305,22 @@ parsing) and runs GF(2) Gaussian elimination. Three outcomes:
   recovered XORs and derives the contradiction $0 \geq 1$ from their
   sum, checkable by \texttt{veripb} in milliseconds. (The certifier
   re-derives the XOR recovery itself from the clausal encodings, so
-  the proof does not trust the recovery code.) Until commit
+  the proof does not trust the recovery code.) Until logic commit
   \texttt{2e489ca} of 28 November 2026 the proof writer ignored unit
-  clauses, and when it declined, the stage answered UNSAT all the same,
-  without a certificate; two lights-out refutations of
-  \S\ref{sec:scored} were such answers. A unit clause is now the parity
-  constraint on one variable, and both are certified.
-\item \textbf{Pure-XOR satisfiable}: GE solves the system outright;
-  the model is the certificate.
+  clauses and declined the refutations that need one; the stage
+  answered UNSAT all the same, without a certificate, and two
+  lights-out refutations of \S\ref{sec:scored} were such answers. A
+  unit clause is now the parity constraint on one variable, and both
+  are certified. Where the writer still declines,
+  \texttt{hydra\_circuit\_satsuma} answers without a certificate and
+  says so (\texttt{proof-format=none}), while
+  \texttt{hydra\_star\_satsuma} hands the formula on to the engine. On
+  the scored list it declines nowhere.
+\item \textbf{XOR system satisfiable}: GE solves a pure-XOR system
+  outright. Since logic commit \texttt{b2dfcfb}, where every variable
+  of a mixed formula lies in the XOR system and the system leaves at
+  most $2^{20}$ solutions, each solution is tried against every clause.
+  The model is the certificate.
 \item \textbf{Partial simplification}: GE forces some variables and
   simplifies the clause set, yielding an equisatisfiable
   \emph{residual}. What happens next depends on \emph{certified mode}
@@ -802,27 +824,33 @@ Two arms ran the 400 instances of the scored list
 March selection, described in \S\ref{sec:results}: 5000\,s of
 wall-clock time per instance, ten instances at a time on the ten
 performance cores, instances admitted by their estimated memory, and
-the Docker VM capped at 32\,GB. The solver is the binary of commit
-\texttt{1045f7e}. Two things differ.
+the Docker VM capped at 32\,GB. The solver is the binary of logic
+commit \texttt{1045f7e}. On 29 November the arm's stages were run
+again on all 400 instances with the code as fixed since: and\_i\_try
+commit \texttt{4261f7c}, its binary pinned by its SHA-256, ten jobs at
+a time on the performance cores, every certificate kept. The arm's row
+below is the rerun's. Two things differ from the October runs.
 
 \begin{itemize}
-\item \textbf{Certificates were neither checked nor kept.} The engine
-  wrote its refutation proofs during the solve, as in the competition,
-  and the run discarded them and the models, so the engine's answers are
-  unchecked here, in both arms alike. In the October runs every proof
-  was checked, and 193 of \texttt{satsuma}'s 195 refutations verified
-  within the official budget. The stages' answers were rerun and checked
-  afterwards (\emph{Certificates}, below).
+\item \textbf{The engine's certificates were neither checked nor
+  kept.} The engine wrote its refutation proofs during the solve, as in
+  the competition, and the run discarded them and the models, so the
+  engine's answers are unchecked here, in both arms alike. In the
+  October runs every proof was checked, and 193 of \texttt{satsuma}'s
+  195 refutations verified within the official budget. The stages'
+  answers are all checked (\emph{Certificates}, below).
 \item \textbf{\texttt{hydra\_circuit\_satsuma} ran its own stages
   only.} When the stages hand a formula on, the engine receives the
   same file \texttt{satsuma} receives, byte for byte, and satsuma and
   kissat are deterministic. So the arm takes \texttt{satsuma}'s result
   for that instance and is charged its own time to the hand-off, the
-  parse included, plus \texttt{satsuma}'s engine time. That held for
-  381 instances, and the stages decided the other 19. The two arms
-  therefore share every engine run, and the comparison measures the
-  stages and nothing else, free of the run-to-run noise the October runs
-  had to work around.
+  parse included, plus \texttt{satsuma}'s engine time. In the rerun
+  that held for 380 instances, and the stages decided the other 20. The
+  rerun takes \texttt{satsuma}'s results from the paired run the same
+  way, and its binary parses every instance to the same variable and
+  clause counts as the paired run's. The two arms therefore share every
+  engine run, and the comparison measures the stages and nothing else,
+  free of the run-to-run noise the October runs had to work around.
 \end{itemize}
 
 \texttt{hydra} and \texttt{hydra\_satsuma} were not run. The circuit
@@ -836,17 +864,17 @@ prefix cost below.
 Arm & Answered/400 & SAT & UNSAT & PAR-2$^{\ast}$ \\
 \midrule
 \texttt{satsuma}, here & 289 & 136 & 153 & 3230 \\
-\texttt{hydra\_circuit\_satsuma}, here & \textbf{291} & 136 & 155 & \textbf{3176} \\
+\texttt{hydra\_circuit\_satsuma}, here & \textbf{292} & 137 & 155 & \textbf{3151} \\
 winner (satsuma-iter+kissat), competition & 276 & 127 & 149 & 3647 \\
 virtual best of the 33 entrants, competition & 354 & 191 & 163 & 1496 \\
 \bottomrule
 \end{tabular}
 
 {\footnotesize $^{\ast}$every answer contributes its time and every
-timeout $2\times 5000$\,s. All 19 answers of the stages are certified,
-two of the refutations with the XOR stage's proof writer as fixed
-(\emph{Certificates}, below); the engine's answers were not checked, in
-either arm. The competition's rows count only answers whose certificate
+timeout $2\times 5000$\,s. All 20 answers of the stages are certified
+and checked outside the solver; the engine's answers were not checked,
+in either arm. The run's own binary answered 291, PAR-2 3176
+(\emph{Certificates}, below). The competition's rows count only answers whose certificate
 verified, and their times are on the competition's machines, 1.84 times
 ours per instance (\S\ref{sec:benchset-measured}), so compare their
 counts, not their PAR-2.}
@@ -856,17 +884,20 @@ counts, not their PAR-2.}
 \centering
 \includegraphics[width=0.86\linewidth]{hydra_satsuma_solver_scored_cactus.pdf}
 \caption{Cactus plot on the scored list: instances solved within a
-given time per instance. The two arms here coincide except at the
-lights-out instances, whose dots sit near zero. The winner's curve from
-the competition lies to their right by about the machines' speed ratio
-(\S\ref{sec:benchset-measured}), and the virtual best shows what the 33
-entrants solved between them. Answers here are counted without checking
-certificates; the competition's curves count verified answers only.}
+given time per instance. The two arms here coincide except at the XOR
+stage's answers on lights-out and two-trees-1023v, whose dots sit near
+zero. The winner's curve from the competition lies to their right by
+about the machines' speed ratio (\S\ref{sec:benchset-measured}), and
+the virtual best shows what the 33 entrants solved between them. The
+engine's answers here are counted without checking certificates, the
+stages' are all checked; the competition's curves count verified
+answers only.}
 \label{fig:scored-cactus}
 \end{figure}
 
-\textbf{Where the stages apply.} They decide 19 of the 400 instances:
-the Cook prover 10, the XOR stage 8 and the factoring stage 1.
+\textbf{Where the stages apply.} They decide 20 of the 400 instances:
+the Cook prover 10, the XOR stage 9 and the factoring stage 1. The
+stage times are the rerun's.
 
 \begin{center}
 \small
@@ -874,78 +905,85 @@ the Cook prover 10, the XOR stage 8 and the factoring stage 1.
 \toprule
 Instance & Stage & Stage time & \texttt{satsuma} here & winner, competition \\
 \midrule
-lightsout 22, direct, planted150\_4 (SAT) & XOR & 2\,ms & 80.8\,s & 160.7\,s \\
-lightsout 25, totalizer, planted150\_3 (SAT) & XOR & 41\,ms & 15.2\,s & 31.8\,s \\
-lightsout 25, direct, planted250\_4 (SAT) & XOR & 4\,ms & 372.7\,s & 713.6\,s \\
-lightsout 23, direct, random50\_2 & XOR & 10\,ms & 1{,}112.9\,s & 2{,}183.9\,s \\
-lightsout 23, totalizer, corner\_0$^{\dagger}$ & XOR & 27\,ms & 207.0\,s & 431.1\,s \\
-lightsout 24, direct, corner\_0 & XOR & 10\,ms & timeout & timeout \\
-lightsout 24, totalizer, corner\_0$^{\dagger}$ & XOR & 35\,ms & timeout & timeout \\
+lightsout 22, direct, planted150\_4 (SAT) & XOR & 1.7\,ms & 80.8\,s & 160.7\,s \\
+lightsout 25, totalizer, planted150\_3 (SAT) & XOR & 38.1\,ms & 15.2\,s & 31.8\,s \\
+lightsout 25, direct, planted250\_4 (SAT) & XOR & 4.7\,ms & 372.7\,s & 713.6\,s \\
+lightsout 23, direct, random50\_2 & XOR & 11.5\,ms & 1{,}112.9\,s & 2{,}183.9\,s \\
+lightsout 23, totalizer, corner\_0$^{\dagger}$ & XOR & 34.3\,ms & 207.0\,s & 431.1\,s \\
+lightsout 24, direct, corner\_0 & XOR & 9.9\,ms & timeout & timeout \\
+lightsout 24, totalizer, corner\_0$^{\dagger}$ & XOR & 39.7\,ms & timeout & timeout \\
 mod2-rand3bip-sat-250-3 (SAT) & XOR & 0.5\,ms & 89.7\,s & 200.8\,s \\
-Carry\_Bits\_Fast\_12 (SAT) & factoring & 36\,ms & 3.8\,s & 7.6\,s \\
-6 exam, 2 clique-coloring, 2 sudoku-php & Cook & 1--130\,ms & 0.29--0.84\,s & 0.01--0.55\,s \\
+two-trees-1023v (SAT) & XOR & 3.7\,ms & timeout & timeout \\
+Carry\_Bits\_Fast\_12 (SAT) & factoring & 30.6\,ms & 3.8\,s & 7.6\,s \\
+6 exam, 2 clique-coloring, 2 sudoku-php & Cook & 1.0--119.2\,ms & 0.29--0.84\,s & 0.01--0.55\,s \\
 \bottomrule
 \end{tabular}
 
 {\footnotesize UNSAT unless marked SAT. ``lightsout $n$, enc, x''
 stands for \texttt{lightsout\_sat\_}$n$\texttt{\_unbounded\_}enc\texttt{\_}x.
-$^{\dagger}$no certificate from the run's binary; certified by the
-current code.}
+$^{\dagger}$no certificate from the paired run's binary; the rerun's
+verifies.}
 \end{center}
 
 The Cook prover's ten are easy for the winner too: satsuma's own
 symmetry breaking refutes them here in under a second. What separates
-the arms is the XOR stage on the lights-out family, where satsuma's
-symmetry step finds nothing to break. The engine needs 15 to
-1{,}113\,s for the five lights-out instances it solves and times out on
-two, and the stage decides all seven in at most 41\,ms. It refutes the
-two only it answers in 10 and 35\,ms. In the competition the winner
-timed out on both. Seven of the 33 entrants refuted the totalizer
-encoding with a verified proof, the fastest in 838\,s; two refuted the
-direct encoding, in 3{,}286 and 4{,}048\,s, and the experimental
-kissat-sup answered it in 103\,s without a proof.
+the arms is the XOR stage on two families where satsuma's symmetry
+step finds nothing to break. On lights-out the engine needs 15 to
+1{,}113\,s for the five instances it solves and times out on two, and
+the stage decides all seven in at most 40\,ms. It refutes the two only
+it answers in 10 and 40\,ms. In the competition the winner timed out on
+both. Seven of the 33 entrants refuted the totalizer encoding with a
+verified proof, the fastest in 838\,s; two refuted the direct encoding,
+in 3{,}286 and 4{,}048\,s, and the experimental kissat-sup answered it
+in 103\,s without a proof. The third answer only the arm gives is
+two-trees-1023v, a satisfiable binary-tree parity formula: 1{,}022
+XORs on 1{,}023 variables, 165 of them with a clause subsumed by a
+shorter one. The stage reads those XORs too, every variable lies in the
+system, and the system leaves few enough solutions to try each against
+every clause (\S\ref{sec:xor}): an answer in 4\,ms. The engine timed out
+on it here, and in the competition the winner timed out too; only
+LymphoSAT's two entries solved it, in 0.03 and 0.04\,s.
 
-\textbf{Certificates.} The run kept no proof or model, so the stages'
-19 answers were rerun afterwards and checked outside the solver. The
-five SAT models satisfy every clause, and all fourteen refutations carry
-VeriPB certificates that \texttt{veripb} verifies, each in at most
-1.04\,s. Twelve of the certificates come from the run's own binary. The
-other two, for the totalizer-corner instances marked in the table, come
-from the XOR stage as fixed in commit \texttt{2e489ca} and verify in 25
-and 28\,ms. The run's binary had ignored unit clauses in the stage's
-proof writer, declined to write these two, and answered UNSAT anyway,
-against the rule of \S\ref{sec:certs} that every UNSAT path writes a
-certificate. As that binary stood, the competition would have counted
-both as unsolved: the lightsout 24 refutation is one of the arm's two
-unique answers, and lightsout 23 is an instance \texttt{satsuma} solves
-in 207\,s, so the arm would have tied \texttt{satsuma} at 289, with
-PAR-2 3226. The fix writes a unit clause as the parity constraint on
-one variable. With the current code, commit \texttt{e9f831a}, the stages
-decide the same 19 instances with the same verdicts, and all fourteen
-refutations verify. The current XOR stage also decides two-trees-1023v,
-a satisfiable binary-tree-parity instance neither arm solved in the
-run, in 0.05\,s, with a model that satisfies every clause. A rerun of
-the current stages on all 400 instances is pending.
+\textbf{Certificates.} The paired run kept no proof or model. The
+rerun kept every certificate of the stages and checked each outside the
+solver (\path{tools/gbd/check_certs.py}): the six SAT models satisfy
+every clause, and all fourteen refutations carry VeriPB certificates
+that \texttt{veripb} verifies, each in at most 1.2\,s. In the paired
+run's binary the XOR stage's proof writer ignored unit clauses (fixed
+in logic commit \texttt{2e489ca}, \S\ref{sec:xor}). For the two
+totalizer-corner instances marked in the table it wrote no certificate
+and answered UNSAT anyway, against the rule of \S\ref{sec:certs} that
+every UNSAT path writes a certificate. As that binary stood, the
+competition would have counted both as unsolved: the lightsout 24
+refutation is one of the arm's unique answers, and lightsout 23 is an
+instance \texttt{satsuma} solves in 207\,s. That binary answered 291
+instances, PAR-2 3176, and with only its certified answers it ties
+\texttt{satsuma} at 289, PAR-2 3226. Nor did it decide
+two-trees-1023v, which the XOR stage reads since logic commit
+\texttt{b2dfcfb}. On the other 399 instances the rerun's stages decide
+the same instances with the same verdicts as the paired run's.
 
-\textbf{Where the stages decline.} On the 381 hand-offs the stages,
-the parse included, took a median of 0.10\,s, 4.3\,s at the 90th
-percentile and 14.0\,s at most, on
-\texttt{baseballcover11with22\_and2positions}: 420\,s over the run. On
-the instances the engine solves that is 284\,s, or 0.71 PAR-2 points,
-and on the 217 instances both arms solve in at least 5\,s the time
-ratio has geometric mean 1.015. No instance was lost to it.
+\textbf{Where the stages decline.} On the 380 hand-offs the stages,
+the parse included, took a median of 0.10\,s, 3.1\,s at the 90th
+percentile and 13.2\,s at most, on
+\texttt{baseballcover11with25\_and6positions}: 360\,s in all. On the
+instances the engine solves that is 244\,s, or 0.61 PAR-2 points, and
+on the 217 instances both arms solve in at least 5\,s the time ratio has
+geometric mean 1.013. No instance was lost to it. The rerun ran without
+the engine beside it (\emph{Conditions}, below); in the paired run the
+381 hand-offs cost 420\,s, or 0.71 points.
 
-\textbf{Where the margin comes from.} Of the 54.0 PAR-2 points between
-the arms, the two unique refutations give 50.0 and the stages' other 17
+\textbf{Where the margin comes from.} Of the 79.1 PAR-2 points between
+the arms, the three unique answers give 75.0 and the stages' other 17
 answers 4.7, nearly all of it the five other lights-out instances and
-the parity formula. The hand-offs cost 0.7.
+the parity formula. The hand-offs cost 0.6.
 
 \textbf{What neither arm solves.} The field's virtual best answers 354
-instances with verified results. Of the 109 that neither arm answers,
-some entrant solved 63: linear-equations 12, which only LymphoSAT
+instances with verified results. Of the 108 that neither arm answers,
+some entrant solved 62: linear-equations 12, which only LymphoSAT
 solved, in at most 0.06\,s each; xor-shifting 11, all of which the
 experimental kissat-sup solved, in 192 to 1{,}581\,s; ntil 7;
-allowable-sequence 4; cyclic-anti-bandwidth 4; and 25 more in 18
+allowable-sequence 4; cyclic-anti-bandwidth 4; and 24 more in 17
 families. No entrant solved the other 46. The two largest groups are
 algebraic, linear equations modulo 3 and the exhaustive simulation of a
 circuit with 32 inputs, and \texttt{hydra\_star\_satsuma}
@@ -959,23 +997,26 @@ overlapped that window: 45 answered and 26 timed out. The two arms
 share their engine runs, so the extra load does not enter the
 comparison between them, only the absolute times. None of
 \texttt{satsuma}'s 111 timeouts is an instance the winner solved in the
-competition.
+competition. The rerun had the machine to itself, from 07:39 to 07:43
+on 29 November, with ten stage jobs at a time and no engine runs, a
+lighter load than the stages had in the paired run.
 
 \textbf{Soundness.} No answer disagrees with a result the organizers'
 selection file records, and no run ended without a verdict and with a
-nonzero exit code. The reports are
+nonzero exit code. The paired run's reports are
 \path{doc/competition/duo_main_track_2026_scored_5000_satsuma_vs_hydra_circuit_satsuma.md}
-and the two per-arm reports beside it.
+and the two per-arm reports beside it. The rerun's, with the
+certificate checks, are in \path{doc/competition/main_2026_scored_stages/}.
 
 \textbf{Reading.} On the list the competition used, the structural
-front-end is worth two answers and 54 PAR-2 points against the winner's
-pipeline, all of it the XOR stage on one family, for 0.7 points where
-it declines, and with the proof writer fixed every answer it gives is
-certified. The list has fewer of
-the families the stages read than the March selection had, 19 instances
-against 40, and the Cook prover's ten are easy for satsuma's symmetry
-breaking. Where the field beats the winner's pipeline, the largest gaps
-are algebraic families the stages do not yet read.
+front-end is worth three answers and 79 PAR-2 points against the
+winner's pipeline, all of it the XOR stage on two families, for 0.6
+points where it declines, and every answer it gives is certified. The
+list has fewer of the families the stages read than the March selection
+had, 20 instances against 40, and the Cook prover's ten are easy for
+satsuma's symmetry breaking. Where the field beats the winner's
+pipeline, the largest gaps are algebraic families the stages do not yet
+read.
 
 \section{Results on the March 2026 test selection}
 \label{sec:results}

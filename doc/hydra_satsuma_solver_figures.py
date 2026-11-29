@@ -15,8 +15,10 @@ cactus (solve time on x, cumulative solved on y, a dot per benchmark).
 The index named "official" below is the organizers' March 2026 test
 selection, not the list the 2026 main track was scored on (see
 doc/data/sc2026_selection_erratum_2026-11-27.md).  --scored reads the paired run on the scored list
-(doc/competition/*_main_track_2026_scored_5000_*.json) and the organizers'
-per-instance results (sc_results/2026/scores.csv).
+(doc/competition/*_main_track_2026_scored_5000_*.json), the rerun of
+hydra_circuit_satsuma's stages on it (doc/competition/main_2026_scored_stages/,
+whose row the paper reports) and the organizers' per-instance results
+(sc_results/2026/scores.csv).
 """
 import csv, json, sys
 from pathlib import Path
@@ -142,8 +144,12 @@ def scored():
     T = 5000
     sidx = [json.loads(l) for l in open(SCORED_IDX) if l.strip()]
     assert len(sidx) == 400 and len({r["hash"] for r in sidx}) == 400
-    here = {arm: by_hash(D / f"competition-benchmark_main_track_2026_scored_5000_{arm}.json")
-            for arm in ("satsuma", "hydra_circuit_satsuma")}
+    # satsuma from the paired run; hydra_circuit_satsuma from the stage rerun at and_i_try
+    # 4261f7c, which takes satsuma's engine results from the paired run on each hand-off
+    here = {"satsuma": by_hash(D / "competition-benchmark_main_track_2026_scored_5000_satsuma.json"),
+            "hydra_circuit_satsuma": by_hash(D / "main_2026_scored_stages" /
+                                             "competition-benchmark_main_track_2026_scored_5000_hydra_circuit_satsuma.json")}
+    paired = by_hash(D / "competition-benchmark_main_track_2026_scored_5000_hydra_circuit_satsuma.json")
     sc = list(csv.DictReader(open(SCORES)))
     assert {r["instanceid"] for r in sc} == {r["hash"] for r in sidx}
     win = {r["instanceid"]: r for r in sc if r["solverid"] == WINNER}
@@ -163,10 +169,12 @@ def scored():
         ok = [res[r["hash"]] for r in sidx if res[r["hash"]]["result"] in ("SAT", "UNSAT")]
         curves[arm] = line(f"{arm} (here, answers)", [x["time_s"] for x in ok],
                            sum(x["result"] == "SAT" for x in ok), sum(x["result"] == "UNSAT" for x in ok))
-        if arm == "hydra_circuit_satsuma":
-            ok = [x for x in ok if x["name"] not in NO_CERT]
-            line(f"{arm} (run's binary, with a certificate)", [x["time_s"] for x in ok],
-                 sum(x["result"] == "SAT" for x in ok), sum(x["result"] == "UNSAT" for x in ok))
+    ok = [paired[r["hash"]] for r in sidx if paired[r["hash"]]["result"] in ("SAT", "UNSAT")]
+    line("hydra_circuit_satsuma (the paired run's binary)", [x["time_s"] for x in ok],
+         sum(x["result"] == "SAT" for x in ok), sum(x["result"] == "UNSAT" for x in ok))
+    ok = [x for x in ok if x["name"] not in NO_CERT]
+    line("  the same, with a certificate", [x["time_s"] for x in ok],
+         sum(x["result"] == "SAT" for x in ok), sum(x["result"] == "UNSAT" for x in ok))
     w = [win[r["hash"]] for r in sidx if float(win[r["hash"]]["score"]) < 2 * T]
     curves["winner"] = line("winner in the competition (verified)", [float(x["runtime"]) for x in w],
                             sum(x["status"].startswith("sat") for x in w), sum(x["status"].startswith("unsat") for x in w))

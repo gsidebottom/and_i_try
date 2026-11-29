@@ -9,6 +9,10 @@ the instances every backend has finished: solved, PAR-2, the instances only
 one of them solved, the time ratio.
 
     tools/gbd/duo.py start --index I.jsonl --dir RUN [--cores 8] [--no-verify]
+        [--sat-bin PATH]             # a pinned binary; its sha256 goes into config.json
+        [--keep-certs]               # keep each decided answer's proof or model in certs/
+        [--copy-results RUN0:BACKEND]  # BACKEND's rows and logs from the finished RUN0
+        [--report-dir D]             # where the final reports go (default doc/competition/)
     tools/gbd/duo.py status [--dir RUN] [--running]
     tools/gbd/duo.py cores N [--now]       # --now: stop the newest jobs above N
     tools/gbd/duo.py budget [--vm GB] [--host GB]   # memory budgets, read by a running scheduler too
@@ -355,7 +359,8 @@ class Scheduler:
         j.err = self.run / "logs" / f"{tag}.err"
         j.out = self.run / "logs" / f"{tag}.out"
         j.proof = Path(f"/tmp/pbproof-{j.h}-{j.backend}.pbp")
-        cmd = [str(SAT_BIN), "-b", j.backend, "-t", str(self.cfg["timeout"]), "--proof", str(j.proof)]
+        cmd = [str(self.cfg.get("sat_bin") or SAT_BIN), "-b", j.backend, "-t", str(self.cfg["timeout"]),
+               "--proof", str(j.proof)]
         if not self.cfg.get("verify", True):
             cmd.append("--no-verify")
         if j.backend in self.reuse:
@@ -405,6 +410,27 @@ class Scheduler:
                 self.launch_sat(pick)
 
     # ---- finishing
+    def keep_cert(self, j: Job, result: str, stderr: str) -> dict:
+        """--keep-certs: move the certificate of a decided answer to certs/
+        before the temporary files go: the proof of an UNSAT, the model (the
+        job's stdout) of a SAT.  Checked afterwards by check_certs.py."""
+        d = self.run / "certs"
+        d.mkdir(exist_ok=True)
+        m = re.search(r"proof-format=(\w+)", stderr)
+        kept = dict(proof_format=m.group(1) if m else None)
+        try:
+            if result == "UNSAT" and j.proof is not None and j.proof.exists() and j.proof.stat().st_size > 0:
+                dst = d / f"{j.h}.{j.backend}.proof"
+                shutil.move(str(j.proof), dst)
+                kept["cert"] = str(dst)
+            elif result == "SAT" and j.out is not None and j.out.exists():
+                dst = d / f"{j.h}.{j.backend}.model"
+                shutil.copyfile(j.out, dst)
+                kept["cert"] = str(dst)
+        except OSError as e:
+            log_event(self.run, f"keep-certs: {self.recs[j.h]['name']} {j.backend}: {e}")
+        return kept
+
     def release(self, j: Job) -> None:
         self.running.remove(j)
         self.used_vm -= j.mem[0]
@@ -437,10 +463,14 @@ class Scheduler:
             stderr = j.err.read_text(errors="replace") if j.err.exists() else ""
             stdout = j.out.read_text(errors="replace") if j.out.exists() else ""
             o = read_outcome(stderr, stdout)
+            handoff = j.backend in self.reuse and "fall-through: stopping before the engine" in stderr
+            kept = {}
+            if self.cfg.get("keep_certs") and not handoff and o["result"] in ("SAT", "UNSAT"):
+                kept = self.keep_cert(j, o["result"], stderr)
             cleanup_tmp(j.proc.pid, j.proof)
             j.out.unlink(missing_ok=True)       # the model; the verdict is in the record
             rec = self.recs[j.h]
-            if j.backend in self.reuse and "fall-through: stopping before the engine" in stderr:
+            if handoff:
                 fr = dict(hash=j.h, backend=j.backend, source=self.reuse[j.backend],
                           prefix_s=handoff_s(stderr, self.cfg["timeout"]), rc=rc,
                           started=dt.datetime.fromtimestamp(j.started).isoformat(timespec="seconds"),
@@ -458,7 +488,7 @@ class Scheduler:
                 o["result"] = "ERROR"
             expected = (rec.get("status") or "").upper()
             row = dict(hash=j.h, name=rec["name"], family=rec.get("family"), backend=j.backend,
-                       **o, rc=rc, expected=expected or None,
+                       **o, **kept, rc=rc, expected=expected or None,
                        mismatch=bool(expected in ("SAT", "UNSAT") and o["result"] in ("SAT", "UNSAT")
                                      and o["result"] != expected),
                        started=dt.datetime.fromtimestamp(j.started).isoformat(timespec="seconds"),
@@ -885,7 +915,11 @@ def write_reports(run: Path, out_dir: Path) -> List[Path]:
     written: List[Path] = []
     meta_common = dict(index=cfg["index"], timeout_s=timeout, checks=cfg.get("verify", True),
                        duo_run=str(run), created=cfg["created"], sat_commit=cfg.get("sat_version"),
-                       complete=complete, generated=now_iso())
+                       sat_bin=cfg.get("sat_bin"), sat_sha256=cfg.get("sat_sha256"),
+                       copied=cfg.get("copied"), complete=complete, generated=now_iso())
+    provenance = ((f" Binary `{cfg['sat_bin']}` (sha256 {cfg['sat_sha256'][:16]})." if cfg.get("sat_bin") else "")
+                  + "".join(f" {cb}'s rows are copied from the run `{c['run']}` (sat at {c.get('sat_version')})."
+                            for cb, c in (cfg.get("copied") or {}).items()))
     # per backend, in the harness's format (doc/competition/competition-benchmarks-plot.py and the
     # comparison scripts read it)
     for b in backends:
@@ -904,7 +938,7 @@ def write_reports(run: Path, out_dir: Path) -> List[Path]:
         if not complete:
             L += [f"Partial: {n} of {total} instances done ({now_iso()[:16].replace('T', ' ')}).", ""]
         L += [f"From the duo run in `{run}`, alongside {', '.join(x for x in backends if x != b)}; "
-              f"checks {'on' if cfg.get('verify', True) else 'off'}; sat at {cfg.get('sat_version')}.", "",
+              f"checks {'on' if cfg.get('verify', True) else 'off'}; sat at {cfg.get('sat_version')}.{provenance}", "",
               "## Summary", "", "| Result | Count | % |", "|--------|-------|---|"]
         for k in ("SAT", "UNSAT", "TIMEOUT", "ERROR"):
             if cnt[k] or k != "ERROR":
@@ -927,7 +961,7 @@ def write_reports(run: Path, out_dir: Path) -> List[Path]:
     L = [f"# {' vs '.join(backends)} on {Path(cfg['index']).name}, {timeout} s", "",
          f"{n} of {total} instances done by both" + ("" if complete else f" (partial, {now_iso()[:16].replace('T', ' ')})")
          + f"; checks {'on' if cfg.get('verify', True) else 'off'}; sat at {cfg.get('sat_version')}; "
-         f"duo run `{run}`, started {cfg['created'][:16].replace('T', ' ')}.", ""]
+         f"duo run `{run}`, started {cfg['created'][:16].replace('T', ' ')}.{provenance}", ""]
     solved = {b: {h for h in both if res[(h, b)]["result"] in ("SAT", "UNSAT")} for b in backends}
     notes = cfg.get("notes", [])
     if cfg.get("reuse") or notes:
@@ -1040,7 +1074,8 @@ def write_reports(run: Path, out_dir: Path) -> List[Path]:
 
 def cmd_report(args) -> None:
     run = run_dir(args.dir)
-    out = Path(args.out_dir).resolve() if args.out_dir else REPO / "doc" / "competition"
+    rd = read_json(run / "config.json", {}).get("report_dir")
+    out = Path(args.out_dir).resolve() if args.out_dir else Path(rd) if rd else REPO / "doc" / "competition"
     for p in write_reports(run, out):
         print(p)
 
@@ -1061,6 +1096,34 @@ def scheduler_pid(run: Path) -> Optional[int]:
     if pid and _pid_alive(pid) and time.time() - st.get("heartbeat", 0) < 60:
         return pid
     return None
+
+
+def copy_results(src: Path, backend: str, run: Path, cfg: dict) -> str:
+    """--copy-results SRC:BACKEND, for a new run: BACKEND's finished rows of
+    the run SRC (same instances, same timeout) and their stderr logs, which
+    reuse mode reads for the source's own prefix.  Only the other backends
+    then run.  Returns the line for events.log."""
+    scfg = read_json(src / "config.json", None)
+    if scfg is None:
+        sys.exit(f"--copy-results: {src} has no config.json")
+    if backend not in scfg["backends"] or backend not in cfg["backends"]:
+        sys.exit(f"--copy-results: {backend} must be a backend of both runs")
+    if scfg["timeout"] != cfg["timeout"] or set(scfg["order"]) != set(cfg["order"]):
+        sys.exit(f"--copy-results: {src} has another timeout or another instance set")
+    rows = {h: r for (h, b), r in load_results(src).items() if b == backend}
+    missing = [h for h in cfg["order"] if h not in rows]
+    if missing:
+        sys.exit(f"--copy-results: {src} has no {backend} row for {len(missing)} instances")
+    (run / "logs").mkdir(exist_ok=True)
+    with open(run / "results.jsonl", "a") as f:
+        for h in cfg["order"]:
+            f.write(json.dumps(dict(rows[h], copied_from=str(src))) + "\n")
+            log = src / "logs" / f"{h}.{backend}.err"
+            if log.exists():
+                shutil.copyfile(log, run / "logs" / log.name)
+    cfg["copied"] = {backend: dict(run=str(src), sat_version=scfg.get("sat_version"),
+                                   sat_bin=scfg.get("sat_bin"))}
+    return f"copied {len(rows)} {backend} rows and logs from {src}"
 
 
 def cmd_start(args) -> None:
@@ -1095,12 +1158,30 @@ def cmd_start(args) -> None:
                    order_kind=args.order, seed=args.seed, created=now_iso(), order=order, records=recs,
                    sat_version=subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"],
                                               capture_output=True, text=True).stdout.strip())
+        if args.sat_bin:
+            import hashlib
+            b = Path(args.sat_bin).resolve()
+            if not b.is_file():
+                sys.exit(f"--sat-bin {b}: no such file")
+            cfg.update(sat_bin=str(b), sat_sha256=hashlib.sha256(b.read_bytes()).hexdigest())
+        if args.keep_certs:
+            cfg["keep_certs"] = True
+        if args.report_dir:
+            cfg["report_dir"] = str(Path(args.report_dir).resolve())
+        copied = None
+        if args.copy_results:
+            src_dir, _, bk = args.copy_results.rpartition(":")
+            copied = copy_results(Path(src_dir).resolve(), bk, run, cfg)
         write_json(run / "config.json", cfg)
         write_json(run / "control.json", dict(cores=args.cores, paused=False, drain=False, stop=False,
                                               now=False, mem_budget_vm=args.mem_budget_vm,
                                               mem_budget_host=args.mem_budget_host))
         log_event(run, f"created: {len(order)} instances, backends {cfg['backends']}, "
-                       f"timeout {args.timeout}, checks {'on' if cfg['verify'] else 'off'}, sat at {cfg['sat_version']}")
+                       f"timeout {args.timeout}, checks {'on' if cfg['verify'] else 'off'}, sat at {cfg['sat_version']}"
+                       + (f", binary {cfg['sat_bin']} (sha256 {cfg['sat_sha256'][:16]})" if cfg.get("sat_bin") else "")
+                       + (", certificates kept" if cfg.get("keep_certs") else ""))
+        if copied:
+            log_event(run, copied)
     else:
         set_control(run, stop=False)
         if args.cores_given:
@@ -1220,6 +1301,19 @@ def main() -> None:
     s.add_argument("--mem-budget-host", type=float, default=20.0)
     s.add_argument("--disk-brake-gb", type=float, default=50.0)
     s.add_argument("--sat-arg", action="append", default=[])
+    s.add_argument("--sat-bin", metavar="PATH",
+                   help="the solver binary to run (default: the repository's target/release/sat); "
+                        "its path and sha256 are recorded in config.json")
+    s.add_argument("--keep-certs", action="store_true",
+                   help="keep the proof of each UNSAT and the model of each SAT a job decides in RUN/certs/ "
+                        "(default: deleted); tools/gbd/check_certs.py checks them")
+    s.add_argument("--report-dir", metavar="DIR",
+                   help="where the scheduler writes the reports when the run ends (default: the "
+                        "repository's doc/competition/, whose file names carry only index, timeout and "
+                        "backend, so a second run on the same set overwrites the first's)")
+    s.add_argument("--copy-results", metavar="RUN0:BACKEND",
+                   help="new run only: take BACKEND's rows and logs from the finished run RUN0 (same "
+                        "instances, same timeout) instead of running it again")
     s.add_argument("--reuse", metavar="TARGET=SOURCE",
                    help="TARGET runs only its own stages (sat --stop-at-fallthrough); when it hands the "
                         "formula on, its result is SOURCE's on the identical formula, its time its own "

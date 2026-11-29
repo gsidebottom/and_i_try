@@ -1,0 +1,28 @@
+[package]
+name = "certcheck"
+version = "0.1.0"
+edition = "2021"
+description = "LINP and ESIM certificate checkers, verified with Verus"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "linp_check_rs"
+path = "src/bin/linp_check_rs.rs"
+
+[[bin]]
+name = "esim_check_rs"
+path = "src/bin/esim_check_rs.rs"
+
+# The versions of the Verus release the code is verified with,
+# 0.2026.11.22.1ce6a59.  A cargo build uses them with the proofs erased.
+[dependencies]
+vstd = "=0.0.0-2026-11-22-0344"
+verus_builtin = "=0.0.0-2026-11-22-0344"
+verus_builtin_macros = "=0.0.0-2026-11-22-0344"
+
+[profile.release]
+opt-level = 3

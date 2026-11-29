@@ -55,6 +55,9 @@ libc = "0.2.186"
 num-bigint = "0.4"
 num-integer = "0.1"
 num-traits = "0.2"
+# The LINP and ESIM checkers verified with Verus (verus/); the solver checks its
+# own certificates with them.
+certcheck = { path = "verus" }
 
 [build-dependencies]
 # Builds the vendored CaDiCaL 3.0.1 (see /build.rs).  `parallel` matters:

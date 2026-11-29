@@ -1,16 +1,14 @@
 // Copyright (c) 2026 Greg Sidebottom. Released under Apache 2.0.
 //
-//! `esim_check_rs FORMULA.cnf CERTIFICATE`: the ESIM checker in Rust,
-//! verified with Verus.
+//! The ESIM checker, verified with Verus.
 //!
-//! It accepts the certificates `proof/EsimCheck.lean` accepts, and its
-//! checker `check` is verified to satisfy
+//! [`check`] accepts the certificates `proof/EsimCheck.lean` accepts, and is
+//! verified to satisfy
 //!
 //!     ensures r ==> unsatisfiable(cnf_view(f@))
 //!
-//! with the formula semantics of `cnf.rs`.  Prints `s VERIFIED UNSAT` and
-//! exits 0 when the certificate checks, prints `s NOT VERIFIED` and exits 1
-//! when it does not, and exits 2 on a file it cannot read.
+//! with the formula semantics of [`crate::cnf`].  [`check_static`] is its
+//! first part, the tests that need no sweep.
 //!
 //! An ESIM certificate names
 //!
@@ -30,14 +28,14 @@
 //! of the formula would fix an input pattern; the gates would reproduce the
 //! model's values; and the model would make that check clause false.
 //!
-//! Trusted: Verus, Z3, rustc, and `parse_cnf` in `cnf.rs`.  The certificate
-//! reader below is not: the theorem holds for every certificate, so a
-//! misread certificate can only fail to check.
+//! The certificate reader [`parse_esim`] is not verified and not trusted:
+//! the theorem holds for every certificate, so a misread certificate can
+//! only fail to check.
 
-mod cnf;
-
-use cnf::*;
+use crate::cnf::*;
+#[allow(unused_imports)] // used by the proofs, erased in a cargo build
 use vstd::arithmetic::div_mod::*;
+#[allow(unused_imports)] // used by the proofs, erased in a cargo build
 use vstd::arithmetic::power2::*;
 use vstd::prelude::*;
 
@@ -611,7 +609,7 @@ fn lit_val_exec(cv: &Vec<Option<bool>>, m: i32) -> (r: Option<bool>)
 
 /// Each constant is forced by its clause: every other literal of the clause
 /// is false by the constants before it.
-fn check_consts(f: &Vec<Vec<i32>>, cv: &mut Vec<Option<bool>>, consts: &Vec<Const>) -> (ok: bool)
+fn check_consts(f: &[Vec<i32>], cv: &mut Vec<Option<bool>>, consts: &Vec<Const>) -> (ok: bool)
     requires
         forall|a: Assignment| satisfies(a, cnf_view(f@)) ==> #[trigger] const_ok(a, cv@),
     ensures
@@ -788,7 +786,7 @@ proof fn lemma_combo_bits(va: bool, vb: bool, vc: bool, vd: bool)
 
 /// Under each of the sixteen assignments of the arguments, one of the gate's
 /// clauses forces its output to the gate function's value.
-fn gate_ok_exec(f: &Vec<Vec<i32>>, cv: &Vec<Option<bool>>, g: &Gate) -> (r: bool)
+fn gate_ok_exec(f: &[Vec<i32>], cv: &Vec<Option<bool>>, g: &Gate) -> (r: bool)
     ensures
         r ==> gate_ok(f@, cv@, *g),
 {
@@ -957,7 +955,7 @@ fn is_marked(d: &Vec<bool>, v: usize) -> (r: bool)
 }
 
 /// The gates are justified and read only variables that have a value by then.
-fn check_gates(f: &Vec<Vec<i32>>, cv: &Vec<Option<bool>>, d: &mut Vec<bool>, gates: &Vec<Gate>) -> (ok: bool)
+fn check_gates(f: &[Vec<i32>], cv: &Vec<Option<bool>>, d: &mut Vec<bool>, gates: &Vec<Gate>) -> (ok: bool)
     ensures
         final(d)@.len() == old(d)@.len(),
         ok ==> final(d)@ == marks_gates(old(d)@, gates@, gates.len() as nat),
@@ -1002,7 +1000,7 @@ pub open spec fn checks_ok(f: Seq<Vec<i32>>, m: Seq<bool>, checks: Seq<usize>) -
         0 <= q < checks.len() ==> 1 <= #[trigger] checks[q] <= f.len() && lits_marked(m, f[checks[q] - 1]@)
 }
 
-fn check_checks(f: &Vec<Vec<i32>>, d: &Vec<bool>, checks: &Vec<usize>) -> (ok: bool)
+fn check_checks(f: &[Vec<i32>], d: &Vec<bool>, checks: &Vec<usize>) -> (ok: bool)
     ensures
         ok ==> checks_ok(f@, d@, checks@),
 {
@@ -1438,7 +1436,8 @@ proof fn lemma_and_or_not(x: u64, y: u64, j: u64)
 }
 
 /// The patterns of word `t` of the block under which some check clause is false.
-fn any_false_at(f: &Vec<Vec<i32>>, checks: &Vec<usize>, s: &Vec<u64>, wn: usize, nv1: usize, t: usize) -> (af: u64)
+#[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
+fn any_false_at(f: &[Vec<i32>], checks: &Vec<usize>, s: &Vec<u64>, wn: usize, nv1: usize, t: usize) -> (af: u64)
     requires
         s@.len() == nv1 * wn,
         t < wn,
@@ -1623,6 +1622,7 @@ pub open spec fn holds_gates(s: Seq<u64>, cv: Seq<Option<bool>>, c: Cert, wn: na
 }
 
 /// Back to the base words.
+#[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
 fn restore(s: &mut Vec<u64>, cv: &Vec<Option<bool>>, dirty: &Vec<usize>, wn: usize, nv1: usize)
     requires
         old(s)@.len() == nv1 * wn,
@@ -1702,6 +1702,7 @@ fn restore(s: &mut Vec<u64>, cv: &Vec<Option<bool>>, dirty: &Vec<usize>, wn: usi
 }
 
 /// The input words of block `bi`.
+#[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
 fn block_inputs(
     s: &mut Vec<u64>,
     c: &Cert,
@@ -1856,6 +1857,7 @@ pub open spec fn gates_pre(c: Cert, nv1: nat) -> bool {
 }
 
 /// The gate words of block `bi`.
+#[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
 fn block_gates(
     s: &mut Vec<u64>,
     c: &Cert,
@@ -2075,8 +2077,9 @@ fn block_gates(
 }
 
 /// The checks on every pattern of block `bi`.
+#[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
 fn block_checks(
-    f: &Vec<Vec<i32>>,
+    f: &[Vec<i32>],
     c: &Cert,
     cv: &Vec<Option<bool>>,
     s: &Vec<u64>,
@@ -2212,7 +2215,8 @@ fn block_checks(
 }
 
 /// Every input pattern makes some check clause false.
-fn sweep(f: &Vec<Vec<i32>>, cv: &Vec<Option<bool>>, c: &Cert) -> (ok: bool)
+#[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
+fn sweep(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (ok: bool)
     requires
         sweep_pre(f@, cv@, *c),
         c.inputs.len() <= 62,
@@ -2693,13 +2697,33 @@ proof fn lemma_esim_sound(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, dm: 
     }
 }
 
-/// The checker.  `true` means the formula is unsatisfiable.
-pub fn check(f: &Vec<Vec<i32>>, c: &Cert) -> (r: bool)
+/// The marks after the inputs and the gates.
+pub open spec fn final_marks(cv: Seq<Option<bool>>, c: Cert) -> Seq<bool> {
+    marks_gates(marks_inputs(marks0(cv), c.inputs@, c.inputs.len() as nat), c.gates@, c.gates.len() as nat)
+}
+
+/// What the checks before the sweep establish, `cv` the table of constants.
+pub open spec fn static_facts(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert) -> bool {
+    &&& c.inputs.len() <= 62
+    &&& forall|a: Assignment| satisfies(a, cnf_view(f)) ==> #[trigger] const_ok(a, cv)
+    &&& forall|i: int|
+        0 <= i < c.gates.len() ==> #[trigger] gate_step_ok(
+            f,
+            cv,
+            marks_gates(marks_inputs(marks0(cv), c.inputs@, c.inputs.len() as nat), c.gates@, i as nat),
+            c.gates@[i],
+        )
+    &&& checks_ok(f, final_marks(cv, c), c.checks@)
+    &&& sweep_pre(f, cv, c)
+}
+
+/// The checks that need no sweep; the table of constants when they pass.
+fn prepare(f: &[Vec<i32>], c: &Cert) -> (res: Option<Vec<Option<bool>>>)
     ensures
-        r ==> unsatisfiable(cnf_view(f@)),
+        res is Some ==> static_facts(f@, res->Some_0@, *c),
 {
     if c.nv >= usize::MAX - 1 || c.inputs.len() > 62 {
-        return false;
+        return None;
     }
     let mut cv: Vec<Option<bool>> = Vec::new();
     while cv.len() < c.nv + 1
@@ -2715,7 +2739,7 @@ pub fn check(f: &Vec<Vec<i32>>, c: &Cert) -> (r: bool)
         assert forall|a: Assignment| satisfies(a, cnf_view(f@)) implies #[trigger] const_ok(a, cv@) by {}
     }
     if !check_consts(f, &mut cv, &c.consts) {
-        return false;
+        return None;
     }
     let mut d: Vec<bool> = Vec::new();
     let mut v: usize = 0;
@@ -2734,14 +2758,14 @@ pub fn check(f: &Vec<Vec<i32>>, c: &Cert) -> (r: bool)
     }
     let ghost d0 = d@;
     if !mark_inputs(&mut d, &c.inputs) {
-        return false;
+        return None;
     }
     let ghost d1 = d@;
     if !check_gates(f, &cv, &mut d, &c.gates) {
-        return false;
+        return None;
     }
     if !check_checks(f, &d, &c.checks) {
-        return false;
+        return None;
     }
     proof {
         lemma_marks_inputs_len(d0, c.inputs@, c.inputs.len() as nat);
@@ -2759,14 +2783,50 @@ pub fn check(f: &Vec<Vec<i32>>, c: &Cert) -> (r: bool)
             lemma_marks_gates_len(d1, c.gates@, c.gates.len() as nat);
             assert(lits_marked(d@, f@[c.checks@[q] - 1]@));
         }
+        assert(sweep_pre(f@, cv@, *c));
+        assert(d@ == final_marks(cv@, *c));
     }
-    if !sweep(f, &cv, c) {
-        return false;
+    Some(cv)
+}
+
+/// The checker's tests that need no sweep, the first part of [`check`]:
+/// each constant is forced by its clause, each gate is justified by its
+/// clauses and reads only variables that have a value by then, and each
+/// check clause is over such variables.  It does not show the formula
+/// unsatisfiable; the solver runs it on a certificate before it holds it.
+#[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
+pub fn check_static(f: &[Vec<i32>], c: &Cert) -> (r: bool)
+    ensures
+        r ==> exists|cv: Seq<Option<bool>>| static_facts(f@, cv, *c),
+{
+    match prepare(f, c) {
+        Some(cv) => {
+            proof {
+                assert(static_facts(f@, cv@, *c));
+            }
+            true
+        },
+        None => false,
     }
-    proof {
-        lemma_esim_sound(f@, cv@, *c, d@);
+}
+
+/// The checker.  `true` means the formula is unsatisfiable.
+pub fn check(f: &[Vec<i32>], c: &Cert) -> (r: bool)
+    ensures
+        r ==> unsatisfiable(cnf_view(f@)),
+{
+    match prepare(f, c) {
+        None => false,
+        Some(cv) => {
+            if !sweep(f, &cv, c) {
+                return false;
+            }
+            proof {
+                lemma_esim_sound(f@, cv@, *c, final_marks(cv@, *c));
+            }
+            true
+        },
     }
-    true
 }
 
 } // verus!
@@ -2804,7 +2864,8 @@ fn clause_list(ws: &[&str]) -> Result<Vec<usize>, String> {
     ws.iter().map(|w| index(w)).collect()
 }
 
-fn parse_esim(text: &str) -> Result<Cert, String> {
+/// Read an ESIM certificate.
+pub fn parse_esim(text: &str) -> Result<Cert, String> {
     let lines: Vec<&str> = text
         .split('\n')
         .map(|l| l.trim_matches(|c: char| c.is_ascii_whitespace()))
@@ -2906,47 +2967,4 @@ fn parse_esim(text: &str) -> Result<Cert, String> {
         return Err("the header's counts do not match the lines".to_string());
     }
     Ok(Cert { nv, consts, inputs, gates, checks })
-}
-
-fn main() {
-    let args: Vec<String> = std::env::args().collect();
-    if args.len() != 3 {
-        eprintln!("usage: esim_check_rs FORMULA.cnf CERTIFICATE");
-        std::process::exit(2);
-    }
-    let read = |path: &str| match std::fs::read_to_string(path) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("{path}: {e}");
-            std::process::exit(2);
-        }
-    };
-    let (cnf_text, cert_text) = (read(&args[1]), read(&args[2]));
-    match (parse_cnf(&cnf_text), parse_esim(&cert_text)) {
-        (Ok(f), Ok(c)) => {
-            println!(
-                "c esim_check_rs: {} clauses, {} inputs, {} constants, {} gates, {} checks",
-                f.len(),
-                c.inputs.len(),
-                c.consts.len(),
-                c.gates.len(),
-                c.checks.len()
-            );
-            if check(&f, &c) {
-                println!("s VERIFIED UNSAT");
-                std::process::exit(0);
-            } else {
-                println!("s NOT VERIFIED");
-                std::process::exit(1);
-            }
-        }
-        (Err(e), _) => {
-            eprintln!("formula: {e}");
-            std::process::exit(2);
-        }
-        (_, Err(e)) => {
-            eprintln!("certificate: {e}");
-            std::process::exit(2);
-        }
-    }
 }

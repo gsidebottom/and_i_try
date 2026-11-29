@@ -394,10 +394,12 @@ rejected: a changed multiplier, a changed right-hand side, a wrong, missing,
 extra or swapped hint, a certificate for another formula, a variable with no
 true literal, and a file with the old SATLIB end marker.
 
-The solver has its own copy of the check in Rust, `hydra_star::linp::check`,
-and runs it before it answers UNSAT. That copy is not the verified one. The
-proof found one place where it was looser than the Lean checker: it took `0`
-and `-0` for a complementary pair. That is fixed and tested.
+Before it answers UNSAT the solver checks its certificate with
+`hydra_star::linp::check`, which since 29 November runs the LINP checker
+verified with Verus (below) on the certificate's text. Until then it was
+the solver's own unverified copy of the check. The Lean proof found one
+place where that copy was looser than the Lean checker: it took `0` and
+`-0` for a complementary pair.
 
 ### VeriPB proofs for linmod
 
@@ -530,41 +532,56 @@ A certificate is linear in the clauses it cites: 32 KB for a miter of 1,004
 gates. Checking costs the sweep again, at about 1.5 ns for each 64 patterns
 of each gate.
 
-The solver has its own copy of the checks that do not need the sweep,
-`EsimCert::check_static`, and runs it before it holds a certificate.
+Before it holds a certificate the solver runs the checks that need no
+sweep, `EsimCert::check_static`, which since 29 November runs those of the
+ESIM checker verified with Verus (below) on the certificate's text.
 
 ### The checkers in Rust, verified with Verus
 
-`verus/linp_check.rs` and `verus/esim_check.rs` are the same two checkers
-written in Rust and verified with Verus 0.2026.11.22. They read the same
-certificates as the Lean checkers and print the same verdict lines. In each,
-the function `check` is verified to satisfy
+`verus/` is a cargo package, `certcheck`: the same two checkers written in
+Rust and verified with Verus 0.2026.11.22, in `verus/src/linp.rs` and
+`verus/src/esim.rs`, with the command-line checkers `linp_check_rs` and
+`esim_check_rs` in `verus/src/bin/`. They read the same certificates as the
+Lean checkers and print the same verdict lines. In each module, the function
+`check` is verified to satisfy
 
 ```rust
 ensures r ==> unsatisfiable(cnf_view(f@))
 ```
 
-where `verus/cnf.rs` defines literals, clauses, models and unsatisfiability
-as `proof/SatCert/Cnf.lean` does. Verus proves the Rust itself, and rustc
-compiles the same functions, so nothing stands between the code that was
-proved and the code that runs.
+where `verus/src/cnf.rs` defines literals, clauses, models and
+unsatisfiability as `proof/SatCert/Cnf.lean` does. Verus proves the Rust
+itself, and rustc compiles the same functions, so nothing stands between the
+code that was proved and the code that runs.
+
+The solver depends on the package and calls the verified functions on the
+text of its own certificates, read back by the checkers' own readers:
+`certcheck::linp::check` before linmod answers UNSAT, and
+`certcheck::esim::check_static`, the part of `certcheck::esim::check`
+before the sweep, before sim holds a certificate. A cargo build compiles the
+package from the same source with the proofs erased: the `verus!` macro of
+the crate `verus_builtin_macros` drops specifications and proofs when Verus
+is not the compiler. The crates `vstd`, `verus_builtin` and
+`verus_builtin_macros` come from crates.io at the versions of the Verus
+release, and the build works with the stable toolchain.
 
 ```bash
 sh verus/build.sh
 ```
 
-The build verifies with `--no-cheating`, which makes Verus reject `assume`,
-`admit`, `external_body` and assumed specifications anywhere in the verified
-code: 62 obligations for LINP in 1.7 s and 133 for ESIM in 4 s. It needs
+The script verifies the package with `--no-cheating`, which makes Verus
+reject `assume`, `admit`, `external_body` and assumed specifications
+anywhere in the verified code: 193 obligations in 4 s. Verification needs
 the Verus release named in the script and the Rust toolchain it pins,
-1.100.0.
+1.100.0. Then it builds the two binaries with cargo into
+`verus/target/release/`.
 
 ```bash
-sh proof/Linp/examples/check.sh "$PWD/verus/target/linp_check_rs"
+sh proof/Linp/examples/check.sh "$PWD/verus/target/release/linp_check_rs"
 ```
 
 ```bash
-sh proof/Esim/examples/check.sh "$PWD/verus/target/esim_check_rs"
+sh proof/Esim/examples/check.sh "$PWD/verus/target/release/esim_check_rs"
 ```
 
 Both give the expected verdict on every example: 13 for LINP, 22 for ESIM.
@@ -574,8 +591,10 @@ What is trusted is not the same as for the Lean checkers:
 - Verus's translation of Rust into verification conditions, Z3's answers,
   rustc, and the specifications vstd assumes for the standard library.
   Lean's kernel re-checks every proof step; Verus keeps no proof object.
-- The DIMACS reader `parse_cnf` in `verus/cnf.rs`, as in Lean. It also
-  rejects literals outside the range of `i32`.
+- The `verus!` macro's erasure of proofs in a cargo build.
+- The DIMACS reader `parse_cnf` in `verus/src/cnf.rs`, as in Lean. It also
+  rejects literals outside the range of `i32`. In the solver the formula is
+  the one its own reader returned.
 - Not the certificate readers: the theorems hold for every certificate.
 
 The readers reject numbers above 2^64, and the ESIM checker rejects more
@@ -603,20 +622,20 @@ Cross-checks against the Lean checkers:
 - ESIM: the same verdicts on the solver's certificates below.
 
 The certificates are the solver's, from the scans. Each checker ran alone on
-the machine, the Rust checker on one thread, the Lean checker with its 64
-tasks on all 14 cores, so its CPU seconds mix performance and efficiency
-cores.
+the machine: the Rust checker as cargo builds it, on one thread, and the
+Lean checker with its 64 tasks on all 14 cores, so its CPU seconds mix
+performance and efficiency cores.
 
 | instance | inputs | gates: 2, 3, 4 arguments | Rust: CPU = wall | Lean: wall | Lean: CPU | peak memory, Rust / Lean |
 |---|---|---|---|---|---|---|
-| bwoawm_28_5 | 32 | 2,915, 0, 0 | 204 s | 82 s | 1,014 s | 5 / 74 MB |
+| bwoawm_28_5 | 32 | 2,915, 0, 0 | 152 s | 82 s | 1,014 s | 5 / 74 MB |
 | bwobdm_28_56 | 32 | 2,467, 0, 0 | 127 s | 70 s | 854 s | 5 / 64 MB |
-| sbdp4_136_2 | 33 | 1,233, 319, 170 | 236 s | 106 s | 1,317 s | 4 / 49 MB |
+| sbdp4_136_2 | 33 | 1,233, 319, 170 | 232 s | 106 s | 1,317 s | 4 / 49 MB |
 | mdp-32-12-unsat | 32 | 94, 802, 0 | 99 s | 35 s | 432 s | 3 / 32 MB |
-| mdp-32-14-unsat | 33 | 96, 793, 0 | 197 s | 68 s | 859 s | 3 / 33 MB |
+| mdp-32-14-unsat | 33 | 96, 793, 0 | 198 s | 68 s | 859 s | 3 / 33 MB |
 
-The Rust checker uses 4.4 to 6.7 times less processor time, about 1 ns for
-each 64 patterns of a gate of two arguments. The Lean checker finishes
+The Rust checker uses 4.3 to 6.7 times less processor time, about 0.8 ns
+for each 64 patterns of a gate of two arguments. The Lean checker finishes
 sooner on the wall clock because it runs on every core. The Rust sweep is
 sequential; threads and vector instructions are what is left.
 
@@ -642,9 +661,10 @@ the four other DIMACS readers of this repository, with a test.
 | `proof/SatCert/` | formulas, unsatisfiability and the DIMACS reader, shared by the checkers |
 | `proof/Linp/` | the LINP checker in Lean, its soundness proof, examples |
 | `proof/Esim/` | the ESIM checker in Lean, its soundness proof, examples |
-| `verus/cnf.rs` | formulas and unsatisfiability in Verus, and the DIMACS reader of the Rust checkers |
-| `verus/linp_check.rs`, `verus/esim_check.rs` | the LINP and ESIM checkers in Rust, verified with Verus |
-| `verus/build.sh` | verifies both with `--no-cheating` and builds `verus/target/linp_check_rs` and `esim_check_rs` |
+| `verus/src/cnf.rs` | formulas and unsatisfiability in Verus, and the DIMACS reader of the Rust checkers |
+| `verus/src/linp.rs`, `verus/src/esim.rs` | the LINP and ESIM checkers in Rust, verified with Verus; the solver calls them |
+| `verus/src/bin/` | the command-line checkers `linp_check_rs` and `esim_check_rs` |
+| `verus/build.sh` | verifies the package with `--no-cheating` and builds the binaries into `verus/target/release/` |
 | `tools/gbd/star_scan.py` | tactics-only scan of a benchmark list with independent checks |
 | `tools/gbd/run_benchmark.py`, `duo.py` | the benchmark harness and the paired scheduler: they know the backend `hydra_star_satsuma` and check `linp` and `esim` proofs with the Lean checkers |
 | `tools/prototypes/linp2pbp.py` | LINP to VeriPB |

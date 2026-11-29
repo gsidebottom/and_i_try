@@ -1,16 +1,13 @@
 // Copyright (c) 2026 Greg Sidebottom. Released under Apache 2.0.
 //
-//! `linp_check_rs FORMULA.cnf CERTIFICATE`: the LINP checker in Rust,
-//! verified with Verus.
+//! The LINP checker, verified with Verus.
 //!
-//! It accepts the certificates `proof/LinpCheck.lean` accepts, and its
-//! checker `check` is verified to satisfy
+//! [`check`] accepts the certificates `proof/LinpCheck.lean` accepts, and is
+//! verified to satisfy
 //!
 //!     ensures r ==> unsatisfiable(cnf_view(f@))
 //!
-//! with the formula semantics of `cnf.rs`.  Prints `s VERIFIED UNSAT` and
-//! exits 0 when the certificate checks, prints `s NOT VERIFIED` and exits 1
-//! when it does not, and exits 2 on a file it cannot read.
+//! with the formula semantics of [`crate::cnf`].
 //!
 //! A LINP certificate names
 //!
@@ -25,14 +22,14 @@
 //! 3. a multiplier per equation such that the multiplied equations sum to
 //!    `0 = c (mod p)` with `c` not `0`.
 //!
-//! Trusted: Verus, Z3, rustc, and `parse_cnf` in `cnf.rs`.  The certificate
-//! reader below is not: the theorem holds for every certificate, so a
-//! misread certificate can only fail to check.
+//! The certificate reader [`parse_cert`] is not verified and not trusted:
+//! the theorem holds for every certificate, so a misread certificate can
+//! only fail to check.
 
-mod cnf;
-
-use cnf::*;
+use crate::cnf::*;
+#[allow(unused_imports)] // used by the proofs, erased in a cargo build
 use vstd::arithmetic::div_mod::*;
+#[allow(unused_imports)] // used by the proofs, erased in a cargo build
 use vstd::arithmetic::mul::*;
 use vstd::prelude::*;
 
@@ -252,7 +249,7 @@ fn contains(lits: &Vec<i32>, x: i64) -> (r: bool)
 
 /// A field variable has `p` literals, and one of them is true in every
 /// model: by a clause of the formula inside them, or by a complementary pair.
-fn check_var(f: &Vec<Vec<i32>>, p: u64, v: &FieldVar) -> (r: bool)
+fn check_var(f: &[Vec<i32>], p: u64, v: &FieldVar) -> (r: bool)
     ensures
         r ==> var_ok(f@, p as nat, *v),
 {
@@ -505,7 +502,7 @@ fn forbids_exec(vars: &Vec<FieldVar>, terms: &Vec<Term>, t: &Vec<u64>, c: &Vec<i
 /// violates the equation consumes the next hint, which must name a clause
 /// that forbids it.
 fn walk(
-    f: &Vec<Vec<i32>>,
+    f: &[Vec<i32>],
     vars: &Vec<FieldVar>,
     p: u64,
     e: &Equation,
@@ -630,7 +627,7 @@ fn walk(
 
 /// An equation's variables exist and every violating tuple is forbidden by a
 /// clause, the hints used up exactly.
-fn check_eq(f: &Vec<Vec<i32>>, vars: &Vec<FieldVar>, p: u64, e: &Equation) -> (r: bool)
+fn check_eq(f: &[Vec<i32>], vars: &Vec<FieldVar>, p: u64, e: &Equation) -> (r: bool)
     requires
         p >= 2,
     ensures
@@ -1102,7 +1099,7 @@ proof fn lemma_linp_sound(f: Seq<Vec<i32>>, c: Cert, acc: Seq<u64>, r: u64)
 }
 
 /// The checker.  `true` means the formula is unsatisfiable.
-pub fn check(f: &Vec<Vec<i32>>, c: &Cert) -> (r: bool)
+pub fn check(f: &[Vec<i32>], c: &Cert) -> (r: bool)
     ensures
         r ==> unsatisfiable(cnf_view(f@)),
 {
@@ -1176,7 +1173,8 @@ fn index(w: &str) -> Result<usize, String> {
     nat(w).and_then(|n| usize::try_from(n).map_err(|_| format!("too large: {w}")))
 }
 
-fn parse_cert(text: &str) -> Result<Cert, String> {
+/// Read a LINP certificate.
+pub fn parse_cert(text: &str) -> Result<Cert, String> {
     let lines: Vec<&str> = text
         .split('\n')
         .map(|l| l.trim_matches(|c: char| c.is_ascii_whitespace()))
@@ -1241,46 +1239,4 @@ fn parse_cert(text: &str) -> Result<Cert, String> {
         return Err("the header's counts do not match the lines".to_string());
     }
     Ok(Cert { p, vars, eqs })
-}
-
-fn main() {
-    let args: Vec<String> = std::env::args().collect();
-    if args.len() != 3 {
-        eprintln!("usage: linp_check_rs FORMULA.cnf CERTIFICATE");
-        std::process::exit(2);
-    }
-    let read = |path: &str| match std::fs::read_to_string(path) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("{path}: {e}");
-            std::process::exit(2);
-        }
-    };
-    let (cnf_text, cert_text) = (read(&args[1]), read(&args[2]));
-    match (parse_cnf(&cnf_text), parse_cert(&cert_text)) {
-        (Ok(f), Ok(c)) => {
-            if check(&f, &c) {
-                println!(
-                    "c linp_check_rs: {} clauses, modulus {}, {} field variables, {} equations",
-                    f.len(),
-                    c.p,
-                    c.vars.len(),
-                    c.eqs.len()
-                );
-                println!("s VERIFIED UNSAT");
-                std::process::exit(0);
-            } else {
-                println!("s NOT VERIFIED");
-                std::process::exit(1);
-            }
-        }
-        (Err(e), _) => {
-            eprintln!("formula: {e}");
-            std::process::exit(2);
-        }
-        (_, Err(e)) => {
-            eprintln!("certificate: {e}");
-            std::process::exit(2);
-        }
-    }
 }

@@ -42,9 +42,11 @@
 //! are all implied by its clauses), and `Exhausted` carries an ESIM
 //! certificate of that ([`EsimCert`]): the constants with the clauses that
 //! force them, the inputs, the gates in evaluation order with the clauses
-//! that justify them, and the clauses tested.  The checker `esim_check`
-//! (`proof/Esim`, proved sound in Lean) verifies the justifications and
-//! re-runs the sweep.
+//! that justify them, and the clauses tested.  The checkers `esim_check`
+//! (`proof/Esim`, proved sound in Lean) and `esim_check_rs` (`verus/`,
+//! verified with Verus) verify the justifications and re-run the sweep; the
+//! solver runs the Verus one's tests that need no sweep before it holds a
+//! certificate ([`EsimCert::check_static`]).
 
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
@@ -184,92 +186,24 @@ impl EsimCert {
         Ok(())
     }
 
-    /// The checker's tests that do not need the sweep, in the same order:
-    /// each constant is forced by its clause, each gate is justified by its
-    /// clauses under every assignment of its arguments and reads only
-    /// variables that have a value by then, and each check clause is over
-    /// such variables.  The solver runs this on its own certificate before
-    /// it answers; the verified checker is `esim_check`.
+    /// The checker's tests that need no sweep, by the checker verified with
+    /// Verus: `certcheck::esim::check_static` in `verus/src/esim.rs`, the
+    /// first part of its `check`, on the certificate's text as [`Self::write`]
+    /// writes it and the checker's own reader reads it back.  Each constant
+    /// is forced by its clause, each gate is justified by its clauses under
+    /// every assignment of its arguments and reads only variables that have
+    /// a value by then, and each check clause is over such variables.  The
+    /// solver runs it on its own certificate before it holds it.
     pub fn check_static(&self, clauses: &[Vec<i32>]) -> Result<(), String> {
-        let clause = |idx: u32| -> Result<&Vec<i32>, String> {
-            if idx == 0 || idx as usize > clauses.len() {
-                Err(format!("clause index {} out of range", idx))
-            } else {
-                Ok(&clauses[idx as usize - 1])
-            }
-        };
-        let mut cv: Vec<Option<bool>> = vec![None; self.nv + 1];
-        let lit_false = |cv: &Vec<Option<bool>>, m: i32| -> bool {
-            matches!(cv.get(m.unsigned_abs() as usize), Some(Some(b)) if *b != (m > 0))
-        };
-        for &(l, ci) in &self.consts {
-            let v = l.unsigned_abs() as usize;
-            if l == 0 || v > self.nv {
-                return Err(format!("constant {} is not a literal up to {}", l, self.nv));
-            }
-            if !clause(ci)?.iter().all(|&m| m == l || lit_false(&cv, m)) {
-                return Err(format!("clause {} does not force the constant {}", ci, l));
-            }
-            cv[v] = Some(l > 0);
+        let mut text = Vec::new();
+        self.write(&mut text).map_err(|e| format!("cannot write the certificate: {}", e))?;
+        let text = String::from_utf8(text).map_err(|e| format!("the certificate is not text: {}", e))?;
+        let c = certcheck::esim::parse_esim(&text)?;
+        if certcheck::esim::check_static(clauses, &c) {
+            Ok(())
+        } else {
+            Err("the verified ESIM checker rejects the certificate".into())
         }
-        let mut has: Vec<bool> = cv.iter().map(|o| o.is_some()).collect();
-        for &v in &self.inputs {
-            if v as usize > self.nv {
-                return Err(format!("input {} is beyond {}", v, self.nv));
-            }
-            has[v as usize] = true;
-        }
-        for (gi, g) in self.gates.iter().enumerate() {
-            // every gate as a table over (a, b, c, d), the short forms with
-            // the unused arguments repeating a, as the checker reads them
-            let table = |f: &dyn Fn(bool, bool, bool, bool) -> bool| -> u16 {
-                (0..16u16).filter(|&i| f(i & 1 == 1, i & 2 == 2, i & 4 == 4, i & 8 == 8)).fold(0, |t, i| t | 1 << i)
-            };
-            let (out, args, tt, cls): (u32, [u32; 4], u16, &Vec<u32>) = match g {
-                EsimGate::Xor { k, out, a, b, cls } => (*out, [*a, *b, *a, *a], table(&|x, y, _, _| x ^ y ^ *k), cls),
-                EsimGate::Buf { k, out, a, cls } => (*out, [*a, *a, *a, *a], table(&|x, _, _, _| x ^ *k), cls),
-                EsimGate::And { out, a, b, cls } => {
-                    let (no, na, nb) = (*out < 0, *a < 0, *b < 0);
-                    let a = a.unsigned_abs();
-                    (out.unsigned_abs(), [a, b.unsigned_abs(), a, a], table(&|x, y, _, _| ((x ^ na) & (y ^ nb)) ^ no), cls)
-                }
-                EsimGate::Lut { tt, out, a, b, c, cls } => (*out, [*a, *b, *c, *a], *tt as u16 | (*tt as u16) << 8, cls),
-                EsimGate::Lut4 { tt, out, a, b, c, d, cls } => (*out, [*a, *b, *c, *d], *tt, cls),
-            };
-            let known = |v: u32| has.get(v as usize).copied().unwrap_or(false);
-            if out as usize > self.nv || !args.iter().all(|&v| known(v)) {
-                return Err(format!("gate {} reads a variable with no value yet, or writes beyond {}", gi + 1, self.nv));
-            }
-            for i in 0..16u16 {
-                let vals = [i & 1 == 1, i & 2 == 2, i & 4 == 4, i & 8 == 8];
-                let want = tt >> i & 1 == 1;
-                let mut justified = false;
-                for &ci in cls {
-                    let ok = clause(ci)?.iter().all(|&m| {
-                        let (v, pos) = (m.unsigned_abs(), m > 0);
-                        (v == out && pos == want)
-                            || match args.iter().position(|&x| x == v) {
-                                Some(j) => pos != vals[j],
-                                None => lit_false(&cv, m),
-                            }
-                    });
-                    if ok {
-                        justified = true;
-                        break;
-                    }
-                }
-                if !justified {
-                    return Err(format!("gate {}: no clause forces its output when its arguments are {:?}", gi + 1, vals));
-                }
-            }
-            has[out as usize] = true;
-        }
-        for &ci in &self.checks {
-            if !clause(ci)?.iter().all(|&m| m != 0 && has.get(m.unsigned_abs() as usize).copied().unwrap_or(false)) {
-                return Err(format!("check clause {} has a variable with no value", ci));
-            }
-        }
-        Ok(())
     }
 }
 

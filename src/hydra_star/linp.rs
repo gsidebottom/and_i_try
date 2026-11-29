@@ -23,10 +23,10 @@
 //! (a literal of it that is true); by (2) these values satisfy every
 //! equation; by (3) no values do.  The modulus need not be prime.
 //!
-//! The same statement is proved in Lean for the checker `linp_check`:
-//! `Linp.check_sound` in `proof/Linp/Sound.lean`.  [`check`] below is the
-//! solver's own test of a certificate before it claims UNSAT; it makes the
-//! same checks in the same order and is not the verified one.
+//! The same statement is proved in Lean for the checker `linp_check`,
+//! `Linp.check_sound` in `proof/Linp/Sound.lean`, and in Verus for
+//! `certcheck::linp::check` in `verus/src/linp.rs`.  [`check`] below, the
+//! solver's test of a certificate before it claims UNSAT, runs the Verus one.
 //!
 //! Text format (one item per line, clause indices 1-based in file order):
 //!
@@ -143,93 +143,21 @@ impl Certificate {
     }
 }
 
-/// Check a certificate against the clauses (file order).  `Ok(())` means the
-/// CNF is unsatisfiable.  The checks are the ones of the module comment and
-/// of the Lean checker, in the same order.
+/// Check a certificate against the clauses (file order) with the checker
+/// verified with Verus, `certcheck::linp::check` in `verus/src/linp.rs`, on
+/// the certificate's text as [`Certificate::write`] writes it and the
+/// checker's own reader reads it back.  `Ok(())` means the CNF is
+/// unsatisfiable: the checker is verified to return `true` only then.
 pub fn check(clauses: &[Vec<i32>], cert: &Certificate) -> Result<(), String> {
-    let p = cert.p as u64;
-    if p < 2 {
-        return Err("modulus below 2".into());
+    let mut text = Vec::new();
+    cert.write(&mut text).map_err(|e| format!("cannot write the certificate: {}", e))?;
+    let text = String::from_utf8(text).map_err(|e| format!("the certificate is not text: {}", e))?;
+    let c = certcheck::linp::parse_cert(&text)?;
+    if certcheck::linp::check(clauses, &c) {
+        Ok(())
+    } else {
+        Err("the verified LINP checker rejects the certificate".into())
     }
-    let clause = |idx: u32| -> Result<&Vec<i32>, String> {
-        if idx == 0 || idx as usize > clauses.len() {
-            Err(format!("clause index {} out of range", idx))
-        } else {
-            Ok(&clauses[idx as usize - 1])
-        }
-    };
-    // 1. field variables
-    for (i, v) in cert.vars.iter().enumerate() {
-        if v.lits.len() as u64 != p {
-            return Err(format!("field variable {} has {} literals, modulus is {}", i + 1, v.lits.len(), p));
-        }
-        if v.alo == 0 {
-            // 0 is not a literal: `0` and `-0` are not a complementary pair
-            let complementary = v.lits.iter().any(|&a| a != 0 && a != i32::MIN && v.lits.contains(&-a));
-            if !complementary {
-                return Err(format!("field variable {}: no at-least-one clause and no complementary pair", i + 1));
-            }
-        } else {
-            let c = clause(v.alo)?;
-            if !c.iter().all(|l| v.lits.contains(l)) {
-                return Err(format!("field variable {}: clause {} has a literal outside the variable", i + 1, v.alo));
-            }
-        }
-    }
-    // 2. equations
-    let mut acc = vec![0u64; cert.vars.len()];
-    let mut rhs_sum = 0u64;
-    for (ei, e) in cert.eqs.iter().enumerate() {
-        let k = e.terms.len();
-        for &(v, _) in &e.terms {
-            if v as usize >= cert.vars.len() {
-                return Err(format!("equation {}: field variable {} does not exist", ei + 1, v + 1));
-            }
-        }
-        let mut hint = e.hints.iter();
-        let mut tuple = vec![0u64; k];
-        'tuples: loop {
-            let lhs: u64 = e.terms.iter().zip(&tuple).map(|(&(_, c), &a)| (c as u64 % p) * a).sum::<u64>() % p;
-            if lhs != e.rhs as u64 % p {
-                let h = *hint.next().ok_or_else(|| format!("equation {}: too few hints", ei + 1))?;
-                let c = clause(h)?;
-                let forbidden = |l: i32| l != i32::MIN
-                    && e.terms.iter().zip(&tuple).any(|(&(v, _), &a)| cert.vars[v as usize].lits[a as usize] == -l);
-                if !c.iter().all(|&l| forbidden(l)) {
-                    return Err(format!("equation {}: clause {} does not forbid the tuple {:?}", ei + 1, h, tuple));
-                }
-            }
-            // next tuple, the last position least significant
-            let mut i = k;
-            loop {
-                if i == 0 {
-                    break 'tuples;
-                }
-                i -= 1;
-                tuple[i] += 1;
-                if tuple[i] < p {
-                    break;
-                }
-                tuple[i] = 0;
-            }
-        }
-        if hint.next().is_some() {
-            return Err(format!("equation {}: more hints than violating tuples", ei + 1));
-        }
-        // 3. the linear combination
-        let m = e.mult as u64 % p;
-        for &(v, c) in &e.terms {
-            acc[v as usize] = (acc[v as usize] + m * (c as u64 % p)) % p;
-        }
-        rhs_sum = (rhs_sum + m * (e.rhs as u64 % p)) % p;
-    }
-    if let Some(i) = acc.iter().position(|&a| a != 0) {
-        return Err(format!("the combination leaves field variable {} with coefficient {}", i + 1, acc[i]));
-    }
-    if rhs_sum == 0 {
-        return Err("the combination's right-hand side is 0: no contradiction".into());
-    }
-    Ok(())
 }
 
 #[cfg(test)]

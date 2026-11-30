@@ -189,8 +189,14 @@ pub fn run_new_tactics(nvars: usize, clauses: &[Vec<i32>], profile: &Profile, ta
                 log("sim: internal: the model does not satisfy the formula; no verdict");
             }
             sim::Sim::Exhausted { stats, cert } => {
-                let what = format!("sim: {} XOR and {} AND/OR gates, {} cells, {} inputs: no input pattern satisfies the {} constraints ({:.1}s, {} thread(s))",
-                                   stats.xor_gates, stats.and_gates, stats.cells, stats.inputs, stats.constraints, stats.seconds, opt.sim.threads.max(1));
+                // where going from block to block saved work, how much
+                let ops = if stats.work < stats.full_work {
+                    format!(", {:.3e} of {:.3e} word operations", stats.work, stats.full_work)
+                } else {
+                    String::new()
+                };
+                let what = format!("sim: {} XOR and {} AND/OR gates, {} cells, {} inputs: no input pattern satisfies the {} constraints ({:.1}s, {} thread(s){})",
+                                   stats.xor_gates, stats.and_gates, stats.cells, stats.inputs, stats.constraints, stats.seconds, opt.sim.threads.max(1), ops);
                 if !opt.sim_unsat {
                     log(&format!("{} -- unsatisfiable; no verdict (--no-sim-unsat)", what));
                 } else {

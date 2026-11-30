@@ -35,6 +35,11 @@
 //!   substituted, and keeps the reading with fewer inputs, and on a tie the
 //!   one with fewer constraints.
 //!
+//! The sweep goes through the patterns a block at a time (see [`Sweep`]): a
+//! block is the patterns of a few inputs, 64 to a word, with the other
+//! inputs fixed.  Consecutive blocks differ in one of those other inputs,
+//! and only the gates that depend on it are evaluated again.
+//!
 //! A pattern that passes every constraint gives a model by evaluating the
 //! circuit once; the caller checks it against every clause, so a wrong
 //! recognition can cost time but cannot produce a wrong SAT.  When no
@@ -82,6 +87,12 @@ pub struct SimStats {
     pub substituted: bool,
     pub patterns: f64,
     pub tested: f64,
+    /// Word operations of the whole sweep: a gate or a constraint on one
+    /// word of patterns is one.
+    pub work: f64,
+    /// What `work` would be with every gate and constraint evaluated on
+    /// every block; the work limit is on this.
+    pub full_work: f64,
     pub seconds: f64,
 }
 
@@ -606,6 +617,396 @@ fn substitute(rels: &[Rel], rel_cls: &[Vec<u32>], fixed: &[i8]) -> (Vec<Rel>, Ve
     (out_rels, out_cls, plain)
 }
 
+/// The output of a step and the signals it reads.
+fn step_signals(st: &Step) -> (u32, [u32; 4], usize) {
+    match *st {
+        Step::Xor3 { out, a, b, .. } | Step::And { out, a, b, .. } => (out, [a, b, 0, 0], 2),
+        Step::Xor2 { out, a, .. } => (out, [a, 0, 0, 0], 1),
+        Step::Xor4 { out, a, b, c, .. } | Step::Lut { out, a, b, c, .. } => (out, [a, b, c, 0], 3),
+        Step::Lut4 { out, a, b, c, d, .. } => (out, [a, b, c, d], 4),
+    }
+}
+
+/// The inputs a check depends on: the union of `sup` over the signals it reads.
+fn check_support(ch: &Check, sup: &[u64]) -> u64 {
+    let of = |s: &u32| sup[*s as usize];
+    match ch {
+        Check::Lit { s, .. } => of(s),
+        Check::Clause(ls) => ls.iter().fold(0, |m, (s, _)| m | of(s)),
+        Check::Xor3 { a, b, c, .. } => of(a) | of(b) | of(c),
+        Check::Xor2 { a, b, .. } => of(a) | of(b),
+        Check::And { out, a, b, .. } => of(out) | of(a) | of(b),
+    }
+}
+
+/// One step on a block: its output's row from the rows it reads, `w` words a row.
+#[inline(always)]
+fn eval_step(st: &Step, luts: &[[u64; 8]], sig: &mut [u64], w: usize) {
+    match *st {
+        Step::Xor3 { out, a, b, k } => {
+            let (o, a, b) = (out as usize * w, a as usize * w, b as usize * w);
+            for x in 0..w {
+                sig[o + x] = sig[a + x] ^ sig[b + x] ^ k;
+            }
+        }
+        Step::Xor2 { out, a, k } => {
+            let (o, a) = (out as usize * w, a as usize * w);
+            for x in 0..w {
+                sig[o + x] = sig[a + x] ^ k;
+            }
+        }
+        Step::And { out, a, ka, b, kb, ko } => {
+            let (o, a, b) = (out as usize * w, a as usize * w, b as usize * w);
+            for x in 0..w {
+                sig[o + x] = ((sig[a + x] ^ ka) & (sig[b + x] ^ kb)) ^ ko;
+            }
+        }
+        Step::Xor4 { out, a, b, c, k } => {
+            let (o, a, b, c) = (out as usize * w, a as usize * w, b as usize * w, c as usize * w);
+            for x in 0..w {
+                sig[o + x] = sig[a + x] ^ sig[b + x] ^ sig[c + x] ^ k;
+            }
+        }
+        Step::Lut { out, a, b, c, e } => {
+            let (o, a, b, c) = (out as usize * w, a as usize * w, b as usize * w, c as usize * w);
+            for x in 0..w {
+                sig[o + x] = lut3_word(&e, sig[a + x], sig[b + x], sig[c + x]);
+            }
+        }
+        Step::Lut4 { out, a, b, c, d, t } => {
+            let (e0, e1) = (&luts[t as usize], &luts[t as usize + 1]);
+            let (o, a, b, c, d) = (out as usize * w, a as usize * w, b as usize * w, c as usize * w, d as usize * w);
+            for x in 0..w {
+                let (av, bv, cv) = (sig[a + x], sig[b + x], sig[c + x]);
+                let f0 = lut3_word(e0, av, bv, cv);
+                let f1 = lut3_word(e1, av, bv, cv);
+                sig[o + x] = f0 ^ (sig[d + x] & (f0 ^ f1));
+            }
+        }
+    }
+}
+
+/// One check on a block: `mask` keeps the patterns on which it holds.
+#[inline(always)]
+fn eval_check(ch: &Check, sig: &[u64], w: usize, mask: &mut [u64]) {
+    match ch {
+        Check::Lit { s, k } => {
+            let s = *s as usize * w;
+            for x in 0..w {
+                mask[x] &= sig[s + x] ^ k;
+            }
+        }
+        Check::Clause(ls) => {
+            for x in 0..w {
+                let mut any = 0u64;
+                for &(s, k) in ls {
+                    any |= sig[s as usize * w + x] ^ k;
+                }
+                mask[x] &= any;
+            }
+        }
+        Check::Xor3 { a, b, c, k } => {
+            let (a, b, c) = (*a as usize * w, *b as usize * w, *c as usize * w);
+            for x in 0..w {
+                mask[x] &= !(sig[a + x] ^ sig[b + x] ^ sig[c + x] ^ k);
+            }
+        }
+        Check::Xor2 { a, b, k } => {
+            let (a, b) = (*a as usize * w, *b as usize * w);
+            for x in 0..w {
+                mask[x] &= !(sig[a + x] ^ sig[b + x] ^ k);
+            }
+        }
+        Check::And { out, ko, a, ka, b, kb } => {
+            let (o, a, b) = (*out as usize * w, *a as usize * w, *b as usize * w);
+            for x in 0..w {
+                mask[x] &= !((sig[o + x] ^ ko) ^ ((sig[a + x] ^ ka) & (sig[b + x] ^ kb)));
+            }
+        }
+    }
+}
+
+/// The sweep's plan: where each input varies, and which steps and checks to
+/// evaluate when one of them changes.
+///
+/// A block is 2^`lw` words, the 64 * 2^`lw` patterns of 6 + `lw` inputs, the
+/// *block inputs*: six of them take their 64 patterns inside a word, the
+/// rest across the words.  A signal's row is its value on those patterns.
+/// The other inputs, the *outer* ones, are fixed in a block, and block `b`
+/// has them at the Gray code of `b`, `b ^ (b >> 1)`.  So block `b` differs
+/// from block `b - 1` in one outer input, number `b.trailing_zeros()`, and
+/// the rows that differ are those of the steps that depend on it: going to
+/// the next block evaluates those steps only, in their order.  Outer input
+/// c changes at one block in 2^(c + 1), so the outer inputs are numbered by
+/// how many steps and checks depend on them, fewest first, and the block
+/// inputs are the 6 + `lw` inputs with the most.
+///
+/// A check depends on outer inputs as a step does; its *level* is the
+/// lowest-numbered of them, or the number of outer inputs when it depends
+/// on none.  The checks are in groups by level, highest first, and a thread
+/// keeps for each group the patterns that pass its checks and those of the
+/// groups before it.  A change of outer input c leaves the groups above
+/// level c as they are.
+///
+/// The blocks are taken in chunks of 2^`chunk_bits`: a thread takes a chunk,
+/// sets every outer input and evaluates every step and check at its first
+/// block, and goes from block to block through the rest.  Each outer input
+/// that changes inside a chunk has its own copy of the steps that depend on
+/// it, so that a block reads its steps one after the other; through a list
+/// of indices into `steps` the sweep took a tenth more cycles on an
+/// efficiency core.  The chunks are shorter where the copies would take
+/// more than [`LIST_BYTES`].
+struct Sweep {
+    lw: usize,
+    /// Words in a block.
+    w: usize,
+    nsig: usize,
+    /// The patterns of a word that are input patterns: all 64, unless there are fewer than six inputs.
+    valid: u64,
+    /// (signal, value) of the constants.
+    consts: Vec<(u32, bool)>,
+    /// The signals of the block inputs: the first six vary inside a word.
+    block_inputs: Vec<u32>,
+    /// The signals of the outer inputs.
+    outer: Vec<u32>,
+    /// For each input, as the caller numbers them, where its value is in
+    /// (Gray code of the block, word, pattern in the word) as one number.
+    place: Vec<u32>,
+    /// The steps in an order to evaluate them in: first the `fixed` ones, which depend on no outer input.
+    steps: Vec<Step>,
+    luts: Vec<[u64; 8]>,
+    fixed: usize,
+    /// `by_input[c]`: the steps that depend on outer input c, in their order, for c below `chunk_bits`.
+    by_input: Vec<Vec<Step>>,
+    /// The checks, by group.
+    checks: Vec<Check>,
+    groups: Vec<std::ops::Range<usize>>,
+    /// The groups whose checks depend on no outer input: the first one, or none.
+    fixed_groups: usize,
+    /// `from[c]`: the first group at level c or below, for c below `chunk_bits`.
+    from: Vec<usize>,
+    chunk_bits: usize,
+}
+
+/// The most that a sweep's copies of steps, one list for each outer input
+/// that changes inside a chunk, may take.
+const LIST_BYTES: usize = 1 << 28;
+
+impl Sweep {
+    /// `inputs` and `consts` are signals; `steps` are in an order to evaluate
+    /// them in.  At most 64 inputs, and 6 + `lw` of them at least unless `lw`
+    /// is 0.  A chunk is 2^`max_chunk_bits` blocks, or fewer where the lists
+    /// of steps would come to more than `max_list_steps` steps in all.
+    #[allow(clippy::too_many_arguments)]
+    fn plan(nsig: usize, steps: Vec<Step>, luts: Vec<[u64; 8]>, checks: Vec<Check>, inputs: &[u32], consts: Vec<(u32, bool)>,
+            lw: usize, max_chunk_bits: usize, max_list_steps: usize) -> Sweep {
+        let n = inputs.len();
+        assert!(n <= 64 && (lw == 0 || 6 + lw <= n));
+        let nblock = n.min(6 + lw);
+        let m = n - nblock;
+        // the inputs each signal depends on, as a mask over `inputs`
+        let mut sup = vec![0u64; nsig];
+        for (j, &s) in inputs.iter().enumerate() {
+            sup[s as usize] = 1 << j;
+        }
+        let step_sup: Vec<u64> = steps.iter().map(|st| {
+            let (out, args, k) = step_signals(st);
+            let s = args[..k].iter().fold(0, |m, &a| m | sup[a as usize]);
+            sup[out as usize] = s;
+            s
+        }).collect();
+        let check_sup: Vec<u64> = checks.iter().map(|ch| check_support(ch, &sup)).collect();
+        let mut dependents = vec![0usize; n];
+        for &s in step_sup.iter().chain(&check_sup) {
+            let mut left = s;
+            while left != 0 {
+                dependents[left.trailing_zeros() as usize] += 1;
+                left &= left - 1;
+            }
+        }
+        let mut by_dependents: Vec<usize> = (0..n).collect();
+        by_dependents.sort_by_key(|&j| (dependents[j], j));
+        let mut block: Vec<usize> = by_dependents[m..].to_vec();
+        block.sort_unstable();
+        let mut place = vec![0u32; n];
+        let mut outer_bit = vec![0u64; n]; // an outer input's bit in the masks below; 0 for a block input
+        for (p, &j) in block.iter().enumerate() {
+            place[j] = p as u32;
+        }
+        for (c, &j) in by_dependents[..m].iter().enumerate() {
+            place[j] = (6 + lw + c) as u32;
+            outer_bit[j] = 1 << c;
+        }
+        let outer_mask = |s: u64| {
+            let (mut left, mut mask) = (s, 0u64);
+            while left != 0 {
+                mask |= outer_bit[left.trailing_zeros() as usize];
+                left &= left - 1;
+            }
+            mask
+        };
+        // A step reads only signals that depend on no more than it does, so
+        // the fixed steps can all go first.
+        let step_outer: Vec<u64> = step_sup.iter().map(|&s| outer_mask(s)).collect();
+        let fixed = step_outer.iter().filter(|&&o| o == 0).count();
+        let mut ordered: Vec<(u64, Step)> = Vec::with_capacity(steps.len());
+        for want_fixed in [true, false] {
+            ordered.extend(step_outer.iter().zip(&steps).filter(|&(&o, _)| (o == 0) == want_fixed).map(|(&o, &st)| (o, st)));
+        }
+        let mut by_input: Vec<Vec<Step>> = Vec::new();
+        let mut listed = 0usize;
+        while by_input.len() < max_chunk_bits.min(m) {
+            let c = by_input.len();
+            let list: Vec<Step> = ordered.iter().filter(|(o, _)| o >> c & 1 == 1).map(|&(_, st)| st).collect();
+            if listed + list.len() > max_list_steps {
+                break;
+            }
+            listed += list.len();
+            by_input.push(list);
+        }
+        let chunk_bits = by_input.len();
+        let mut leveled: Vec<(usize, Check)> = check_sup.iter().zip(checks).map(|(&s, ch)| {
+            let o = outer_mask(s);
+            (if o == 0 { m } else { o.trailing_zeros() as usize }, ch)
+        }).collect();
+        leveled.sort_by_key(|&(level, _)| std::cmp::Reverse(level));
+        let mut groups: Vec<std::ops::Range<usize>> = Vec::new();
+        let mut group_level: Vec<usize> = Vec::new();
+        for (i, &(level, _)) in leveled.iter().enumerate() {
+            if group_level.last() == Some(&level) {
+                groups.last_mut().unwrap().end = i + 1;
+            } else {
+                groups.push(i..i + 1);
+                group_level.push(level);
+            }
+        }
+        Sweep {
+            lw,
+            w: 1 << lw,
+            nsig,
+            valid: if n >= 6 { !0 } else { (1u64 << (1u32 << n)) - 1 },
+            consts,
+            block_inputs: block.iter().map(|&j| inputs[j]).collect(),
+            outer: by_dependents[..m].iter().map(|&j| inputs[j]).collect(),
+            place,
+            steps: ordered.into_iter().map(|(_, st)| st).collect(),
+            luts,
+            fixed,
+            by_input,
+            checks: leveled.into_iter().map(|(_, ch)| ch).collect(),
+            fixed_groups: group_level.iter().filter(|&&level| level == m).count(),
+            from: (0..chunk_bits).map(|c| group_level.iter().filter(|&&level| level > c).count()).collect(),
+            groups,
+            chunk_bits,
+        }
+    }
+
+    fn chunks(&self) -> u64 {
+        1u64 << (self.outer.len() - self.chunk_bits)
+    }
+
+    /// The word operations of the sweep by `threads` threads.
+    fn work(&self, threads: usize) -> f64 {
+        let checks_from = |g: usize| self.groups[g..].iter().map(|r| r.len()).sum::<usize>();
+        let once = self.fixed + self.checks.len() - checks_from(self.fixed_groups);
+        // the first block of a chunk, then one outer input at a time: input c at 2^(chunk_bits - 1 - c) blocks
+        let mut chunk = (self.steps.len() - self.fixed + checks_from(self.fixed_groups)) as f64;
+        for c in 0..self.chunk_bits {
+            chunk += (1u64 << (self.chunk_bits - 1 - c)) as f64 * (self.by_input[c].len() + checks_from(self.from[c])) as f64;
+        }
+        self.w as f64 * (threads as f64 * once as f64 + self.chunks() as f64 * chunk)
+    }
+
+    /// The input values at pattern `bit` of word `x` of block `blk`: bit j is input j's, as the caller numbers them.
+    fn inputs_at(&self, blk: u64, x: usize, bit: u32) -> u64 {
+        let at = ((blk ^ (blk >> 1)) << (6 + self.lw)) | ((x as u64) << 6) | bit as u64;
+        self.place.iter().enumerate().fold(0, |pat, (j, &q)| pat | (at >> q & 1) << j)
+    }
+}
+
+/// A thread's rows: every signal's values on the patterns of the block it is at.
+struct SweepState<'a> {
+    sw: &'a Sweep,
+    sig: Vec<u64>,
+    /// A row for each group and one more: row 0 is the input patterns, row
+    /// g + 1 the patterns of row g that pass the checks of group g.
+    pass: Vec<u64>,
+    /// The outer inputs' values, input c at bit c: the Gray code of the block.
+    gray: u64,
+}
+
+impl<'a> SweepState<'a> {
+    /// The constants, the block inputs, and the steps and checks that depend on no outer input.
+    fn new(sw: &'a Sweep) -> Self {
+        let w = sw.w;
+        let mut sig = vec![0u64; sw.nsig * w];
+        for &(s, b) in &sw.consts {
+            sig[s as usize * w..(s as usize + 1) * w].fill(if b { !0 } else { 0 });
+        }
+        for (p, &s) in sw.block_inputs.iter().enumerate() {
+            for x in 0..w {
+                sig[s as usize * w + x] = if p < 6 { LOW[p] } else if (x >> (p - 6)) & 1 == 1 { !0 } else { 0 };
+            }
+        }
+        let mut st = SweepState { sw, sig, pass: vec![sw.valid; (sw.groups.len() + 1) * w], gray: 0 };
+        for step in &sw.steps[..sw.fixed] {
+            eval_step(step, &sw.luts, &mut st.sig, w);
+        }
+        st.check(0, sw.fixed_groups);
+        st
+    }
+
+    /// The rows of groups `from..to`, each from the row before it.
+    fn check(&mut self, from: usize, to: usize) {
+        let (sw, w) = (self.sw, self.sw.w);
+        for g in from..to {
+            let (before, rest) = self.pass.split_at_mut((g + 1) * w);
+            let row = &mut rest[..w];
+            row.copy_from_slice(&before[g * w..]);
+            for ch in &sw.checks[sw.groups[g].clone()] {
+                eval_check(ch, &self.sig, w, row);
+            }
+        }
+    }
+
+    /// To block `blk` from any block: every outer input, and every step and check that depends on one.
+    fn start(&mut self, blk: u64) {
+        let (sw, w) = (self.sw, self.sw.w);
+        self.gray = blk ^ (blk >> 1);
+        for (c, &s) in sw.outer.iter().enumerate() {
+            let s = s as usize;
+            self.sig[s * w..(s + 1) * w].fill(if self.gray >> c & 1 == 1 { !0 } else { 0 });
+        }
+        for step in &sw.steps[sw.fixed..] {
+            eval_step(step, &sw.luts, &mut self.sig, w);
+        }
+        self.check(sw.fixed_groups, sw.groups.len());
+    }
+
+    /// To block `blk` from block `blk - 1` of the same chunk: the one outer
+    /// input that differs, and the steps and checks that depend on it.
+    /// False when no check does: the patterns that pass are those of the
+    /// block before.
+    fn step(&mut self, blk: u64) -> bool {
+        let (sw, w) = (self.sw, self.sw.w);
+        let c = blk.trailing_zeros() as usize;
+        self.gray ^= 1 << c;
+        debug_assert!(c < sw.chunk_bits && self.gray == blk ^ (blk >> 1));
+        let s = sw.outer[c] as usize;
+        self.sig[s * w..(s + 1) * w].fill(if self.gray >> c & 1 == 1 { !0 } else { 0 });
+        for step in &sw.by_input[c] {
+            eval_step(step, &sw.luts, &mut self.sig, w);
+        }
+        self.check(sw.from[c], sw.groups.len());
+        sw.from[c] < sw.groups.len()
+    }
+
+    /// The patterns of the block that pass every check, a word of 64 at a time.
+    fn passing(&self) -> &[u64] {
+        &self.pass[self.sw.groups.len() * self.sw.w..]
+    }
+}
+
 pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
     let t0 = Instant::now();
     let na = |s: &str| Sim::NotApplicable(s.to_string());
@@ -1028,142 +1429,72 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
     }
     let w = 1usize << lw;
     let nblocks: u64 = if n > 6 + lw { 1u64 << (n - 6 - lw) } else { 1 };
-    let valid: u64 = if n >= 6 { !0 } else { (1u64 << (1u32 << n)) - 1 };
     let work = nblocks as f64 * w as f64 * (steps.len() + checks.len()) as f64;
-    if work > opt.max_work {
+    // the sweep's plan keeps a set of inputs in a machine word
+    if work > opt.max_work || n > 64 {
         return na("too many input patterns for the work limit");
     }
+    let threads = opt.threads.max(1);
+    // Chunks of up to 2^10 blocks: the first block of a chunk costs every step,
+    // one block in 1024.  With several threads, 16 chunks a thread or more
+    // where there are that many blocks, so that the threads end together.
+    let spare = if threads > 1 { (16 * threads).next_power_of_two().trailing_zeros() as usize } else { 0 };
+    let chunk_bits = 10usize.min((n - n.min(6 + lw)).saturating_sub(spare));
+    let input_sig: Vec<u32> = inputs.iter().map(|&v| idx[v as usize]).collect();
+    let const_sig: Vec<(u32, bool)> = constants.iter().map(|&(v, b)| (idx[v as usize], b)).collect();
+    let sweep = Sweep::plan(nsig as usize, steps, luts, checks, &input_sig, const_sig, lw, chunk_bits,
+                            LIST_BYTES / std::mem::size_of::<Step>());
+    stats.full_work = work;
+    stats.work = sweep.work(threads);
+    let nchunks = sweep.chunks();
     let found = AtomicBool::new(false);
     let timed_out = AtomicBool::new(false);
     let answer = AtomicU64::new(0);
     let next = AtomicU64::new(0);
     let tested = AtomicU64::new(0);
-    let threads = opt.threads.max(1);
     std::thread::scope(|sc| {
         for _ in 0..threads {
-            let (steps, checks, inputs, constants, idx, luts) = (&steps, &checks, &inputs, &constants, &idx, &luts);
+            let sweep = &sweep;
             let (found, timed_out, answer, next, tested) = (&found, &timed_out, &answer, &next, &tested);
             let deadline = opt.deadline;
             sc.spawn(move || {
-                let ns = nsig as usize;
-                let mut sig = vec![0u64; ns * w];
-                let mut mask = vec![0u64; w];
-                for &(v, b) in constants.iter() {
-                    let s = idx[v as usize] as usize;
-                    sig[s * w..(s + 1) * w].fill(if b { !0 } else { 0 });
-                }
-                // the input bits that vary inside a block never change
-                for (j, &v) in inputs.iter().enumerate().take(6 + lw) {
-                    let s = idx[v as usize] as usize;
-                    for x in 0..w {
-                        sig[s * w + x] = if j < 6 { LOW[j] } else if (x >> (j - 6)) & 1 == 1 { !0 } else { 0 };
-                    }
-                }
-                loop {
-                    let blk = next.fetch_add(1, Ordering::Relaxed);
-                    if blk >= nblocks || found.load(Ordering::Relaxed) || timed_out.load(Ordering::Relaxed) {
+                let mut st = SweepState::new(sweep);
+                'chunks: loop {
+                    let chunk = next.fetch_add(1, Ordering::Relaxed);
+                    if chunk >= nchunks {
                         break;
                     }
-                    if let Some(d) = deadline {
-                        if blk & 0x3f == 0 && Instant::now() >= d {
-                            timed_out.store(true, Ordering::Relaxed);
-                            break;
+                    let first = chunk << sweep.chunk_bits;
+                    for blk in first..first + (1u64 << sweep.chunk_bits) {
+                        let mut stop = (blk == first || blk & 0x3f == 0) && (found.load(Ordering::Relaxed) || timed_out.load(Ordering::Relaxed));
+                        if let Some(d) = deadline {
+                            if !stop && blk & 0x3f == 0 && Instant::now() >= d {
+                                timed_out.store(true, Ordering::Relaxed);
+                                stop = true;
+                            }
                         }
-                    }
-                    for (j, &v) in inputs.iter().enumerate().skip(6 + lw) {
-                        let val = if (blk >> (j - 6 - lw)) & 1 == 1 { !0u64 } else { 0 };
-                        let s = idx[v as usize] as usize;
-                        sig[s * w..(s + 1) * w].fill(val);
-                    }
-                    for st in steps.iter() {
-                        match *st {
-                            Step::Xor3 { out, a, b, k } => {
-                                let (o, a, b) = (out as usize * w, a as usize * w, b as usize * w);
-                                for x in 0..w {
-                                    sig[o + x] = sig[a + x] ^ sig[b + x] ^ k;
-                                }
-                            }
-                            Step::Xor2 { out, a, k } => {
-                                let (o, a) = (out as usize * w, a as usize * w);
-                                for x in 0..w {
-                                    sig[o + x] = sig[a + x] ^ k;
-                                }
-                            }
-                            Step::And { out, a, ka, b, kb, ko } => {
-                                let (o, a, b) = (out as usize * w, a as usize * w, b as usize * w);
-                                for x in 0..w {
-                                    sig[o + x] = ((sig[a + x] ^ ka) & (sig[b + x] ^ kb)) ^ ko;
-                                }
-                            }
-                            Step::Xor4 { out, a, b, c, k } => {
-                                let (o, a, b, c) = (out as usize * w, a as usize * w, b as usize * w, c as usize * w);
-                                for x in 0..w {
-                                    sig[o + x] = sig[a + x] ^ sig[b + x] ^ sig[c + x] ^ k;
-                                }
-                            }
-                            Step::Lut { out, a, b, c, e } => {
-                                let (o, a, b, c) = (out as usize * w, a as usize * w, b as usize * w, c as usize * w);
-                                for x in 0..w {
-                                    sig[o + x] = lut3_word(&e, sig[a + x], sig[b + x], sig[c + x]);
-                                }
-                            }
-                            Step::Lut4 { out, a, b, c, d, t } => {
-                                let (e0, e1) = (&luts[t as usize], &luts[t as usize + 1]);
-                                let (o, a, b, c, d) = (out as usize * w, a as usize * w, b as usize * w, c as usize * w, d as usize * w);
-                                for x in 0..w {
-                                    let (av, bv, cv) = (sig[a + x], sig[b + x], sig[c + x]);
-                                    let f0 = lut3_word(e0, av, bv, cv);
-                                    let f1 = lut3_word(e1, av, bv, cv);
-                                    sig[o + x] = f0 ^ (sig[d + x] & (f0 ^ f1));
+                        if !stop {
+                            let look = if blk == first {
+                                st.start(blk);
+                                true
+                            } else {
+                                st.step(blk)
+                            };
+                            if look {
+                                let pass = st.passing();
+                                if let Some(x) = pass.iter().position(|&m| m != 0) {
+                                    answer.store(sweep.inputs_at(blk, x, pass[x].trailing_zeros()), Ordering::Relaxed);
+                                    found.store(true, Ordering::Relaxed);
+                                    stop = true;
                                 }
                             }
                         }
-                    }
-                    mask.fill(valid);
-                    for ch in checks.iter() {
-                        match ch {
-                            Check::Lit { s, k } => {
-                                let s = *s as usize * w;
-                                for x in 0..w {
-                                    mask[x] &= sig[s + x] ^ k;
-                                }
-                            }
-                            Check::Clause(ls) => {
-                                for x in 0..w {
-                                    let mut any = 0u64;
-                                    for &(s, k) in ls {
-                                        any |= sig[s as usize * w + x] ^ k;
-                                    }
-                                    mask[x] &= any;
-                                }
-                            }
-                            Check::Xor3 { a, b, c, k } => {
-                                let (a, b, c) = (*a as usize * w, *b as usize * w, *c as usize * w);
-                                for x in 0..w {
-                                    mask[x] &= !(sig[a + x] ^ sig[b + x] ^ sig[c + x] ^ k);
-                                }
-                            }
-                            Check::Xor2 { a, b, k } => {
-                                let (a, b) = (*a as usize * w, *b as usize * w);
-                                for x in 0..w {
-                                    mask[x] &= !(sig[a + x] ^ sig[b + x] ^ k);
-                                }
-                            }
-                            Check::And { out, ko, a, ka, b, kb } => {
-                                let (o, a, b) = (*out as usize * w, *a as usize * w, *b as usize * w);
-                                for x in 0..w {
-                                    mask[x] &= !((sig[o + x] ^ ko) ^ ((sig[a + x] ^ ka) & (sig[b + x] ^ kb)));
-                                }
-                            }
+                        if stop {
+                            tested.fetch_add(blk - first, Ordering::Relaxed);
+                            break 'chunks;
                         }
                     }
-                    if let Some(x) = mask.iter().position(|&m| m != 0) {
-                        let pat = (blk << (6 + lw)) | ((x as u64) << 6) | mask[x].trailing_zeros() as u64;
-                        answer.store(pat, Ordering::Relaxed);
-                        found.store(true, Ordering::Relaxed);
-                        break;
-                    }
-                    tested.fetch_add(1, Ordering::Relaxed);
+                    tested.fetch_add(1u64 << sweep.chunk_bits, Ordering::Relaxed);
                 }
             });
         }
@@ -1544,5 +1875,338 @@ mod tests {
         let (nv, cls) = circuit(&[(19, true)]);
         let opt = SimOptions { max_inputs: 5, ..SimOptions::default() };
         assert!(matches!(solve(nv, &cls, &opt), Sim::NotApplicable(_)));
+    }
+
+    /// xorshift64: the same circuits on every run.
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+        fn below(&mut self, n: usize) -> usize {
+            ((self.next() >> 11) % n as u64) as usize
+        }
+        fn flag(&mut self) -> u64 {
+            if self.next() >> 17 & 1 == 1 { !0 } else { 0 }
+        }
+    }
+
+    /// The parts of a sweep over signals in a random order: `n` inputs, a
+    /// constant false and a constant true, `g` steps of every kind that read
+    /// signals before them (half of the time one of the last few, half of
+    /// the time any, so that some steps depend on few inputs and some on
+    /// many), and `c` checks of every kind.
+    struct Parts {
+        nsig: usize,
+        steps: Vec<Step>,
+        luts: Vec<[u64; 8]>,
+        checks: Vec<Check>,
+        inputs: Vec<u32>,
+        consts: Vec<(u32, bool)>,
+    }
+
+    fn random_parts(rng: &mut Rng, n: usize, g: usize, c: usize) -> Parts {
+        let nsig = n + 2 + g;
+        let mut name: Vec<u32> = (0..nsig as u32).collect(); // the signal of the i-th thing made
+        for i in (1..nsig).rev() {
+            name.swap(i, rng.below(i + 1));
+        }
+        let inputs = name[..n].to_vec();
+        let consts = vec![(name[n], false), (name[n + 1], true)];
+        let mut steps = Vec::new();
+        let mut luts = Vec::new();
+        for i in n + 2..nsig {
+            let arg = |rng: &mut Rng| name[if rng.below(2) == 0 { i - 1 - rng.below(i.min(6)) } else { rng.below(i) }];
+            let (out, a, b, c, d) = (name[i], arg(rng), arg(rng), arg(rng), arg(rng));
+            steps.push(match rng.below(6) {
+                0 => Step::Xor3 { out, a, b, k: rng.flag() },
+                1 => Step::Xor2 { out, a, k: rng.flag() },
+                2 => Step::And { out, a, ka: rng.flag(), b, kb: rng.flag(), ko: rng.flag() },
+                3 => Step::Xor4 { out, a, b, c, k: rng.flag() },
+                4 => Step::Lut { out, a, b, c, e: lut_words(rng.next() as u8) },
+                _ => {
+                    luts.push(lut_words(rng.next() as u8));
+                    luts.push(lut_words(rng.next() as u8));
+                    Step::Lut4 { out, a, b, c, d, t: luts.len() as u32 - 2 }
+                }
+            });
+        }
+        let mut checks = Vec::new();
+        for _ in 0..c {
+            let s = |rng: &mut Rng| name[rng.below(nsig)];
+            checks.push(match rng.below(6) {
+                0 => Check::Lit { s: s(rng), k: rng.flag() },
+                1 => Check::Xor3 { a: s(rng), b: s(rng), c: s(rng), k: rng.flag() },
+                2 => Check::Xor2 { a: s(rng), b: s(rng), k: rng.flag() },
+                3 => Check::And { out: s(rng), ko: rng.flag(), a: s(rng), ka: rng.flag(), b: s(rng), kb: rng.flag() },
+                _ => Check::Clause((0..2 + rng.below(4)).map(|_| (s(rng), rng.flag())).collect()),
+            });
+        }
+        Parts { nsig, steps, luts, checks, inputs, consts }
+    }
+
+    impl Parts {
+        fn sweep(&self, lw: usize, max_chunk_bits: usize, max_list_steps: usize) -> Sweep {
+            Sweep::plan(self.nsig, self.steps.clone(), self.luts.clone(), self.checks.clone(), &self.inputs, self.consts.clone(), lw,
+                        max_chunk_bits, max_list_steps)
+        }
+
+        /// Every signal's value at the inputs `pat` (input j at bit j), one step at a time.
+        fn values(&self, pat: u64) -> Vec<bool> {
+            let mut v = vec![false; self.nsig];
+            for (j, &s) in self.inputs.iter().enumerate() {
+                v[s as usize] = pat >> j & 1 == 1;
+            }
+            for &(s, b) in &self.consts {
+                v[s as usize] = b;
+            }
+            // entry i of a table from its selection-tree words
+            let entry = |e: &[u64; 8], i: usize| (if i % 2 == 0 { e[i] } else { e[i - 1] ^ e[i] }) != 0;
+            for st in &self.steps {
+                let at = |s: u32| v[s as usize];
+                let (out, x) = match *st {
+                    Step::Xor3 { out, a, b, k } => (out, at(a) ^ at(b) ^ (k != 0)),
+                    Step::Xor2 { out, a, k } => (out, at(a) ^ (k != 0)),
+                    Step::And { out, a, ka, b, kb, ko } => (out, ((at(a) ^ (ka != 0)) & (at(b) ^ (kb != 0))) ^ (ko != 0)),
+                    Step::Xor4 { out, a, b, c, k } => (out, at(a) ^ at(b) ^ at(c) ^ (k != 0)),
+                    Step::Lut { out, a, b, c, e } => (out, entry(&e, at(a) as usize + 2 * at(b) as usize + 4 * at(c) as usize)),
+                    Step::Lut4 { out, a, b, c, d, t } => {
+                        (out, entry(&self.luts[t as usize + at(d) as usize], at(a) as usize + 2 * at(b) as usize + 4 * at(c) as usize))
+                    }
+                };
+                v[out as usize] = x;
+            }
+            v
+        }
+
+        fn passes(&self, v: &[bool]) -> bool {
+            let at = |s: u32| v[s as usize];
+            self.checks.iter().all(|ch| match ch {
+                Check::Lit { s, k } => at(*s) ^ (*k != 0),
+                Check::Clause(ls) => ls.iter().any(|&(s, k)| at(s) ^ (k != 0)),
+                Check::Xor3 { a, b, c, k } => !(at(*a) ^ at(*b) ^ at(*c) ^ (*k != 0)),
+                Check::Xor2 { a, b, k } => !(at(*a) ^ at(*b) ^ (*k != 0)),
+                Check::And { out, ko, a, ka, b, kb } => (at(*out) ^ (*ko != 0)) == ((at(*a) ^ (*ka != 0)) & (at(*b) ^ (*kb != 0))),
+            })
+        }
+    }
+
+    #[test]
+    fn a_block_has_every_signal_at_its_patterns() {
+        let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
+        for trial in 0..60 {
+            let n = [0, 1, 3, 5, 6, 7, 8, 9, 10, 11][trial % 10];
+            let (g, c) = (20 + rng.below(40), rng.below(6));
+            let parts = random_parts(&mut rng, n, g, c);
+            for lw in 0..=3 {
+                if lw > 0 && 6 + lw > n {
+                    continue;
+                }
+                let sw = parts.sweep(lw, 10, usize::MAX);
+                assert_eq!(sw.block_inputs.len() + sw.outer.len(), n);
+                let mut st = SweepState::new(&sw);
+                let mut seen = vec![false; 1 << n];
+                let mut passing = 0;
+                for blk in 0..1u64 << sw.outer.len() {
+                    st.start(blk);
+                    for x in 0..sw.w {
+                        for bit in 0..64u32 {
+                            let pass = st.passing()[x] >> bit & 1 == 1;
+                            if sw.valid >> bit & 1 == 0 {
+                                assert!(!pass, "a pattern that is not an input pattern passes");
+                                continue;
+                            }
+                            // each input pattern is at one place
+                            let pat = sw.inputs_at(blk, x, bit);
+                            assert!(!std::mem::replace(&mut seen[pat as usize], true));
+                            let v = parts.values(pat);
+                            for s in 0..parts.nsig {
+                                assert_eq!(st.sig[s * sw.w + x] >> bit & 1 == 1, v[s], "trial {trial} lw {lw} block {blk} signal {s}");
+                            }
+                            assert_eq!(pass, parts.passes(&v), "trial {trial} lw {lw} block {blk}");
+                            passing += pass as usize;
+                        }
+                    }
+                }
+                assert!(seen.iter().all(|&b| b));
+                // with no checks every pattern passes
+                assert!(c > 0 || passing == 1 << n);
+            }
+        }
+    }
+
+    #[test]
+    fn going_to_the_next_block_gives_what_starting_at_it_does() {
+        let mut rng = Rng(0xD1B5_4A32_D192_ED03);
+        let (mut saved, mut cut_short) = (0, 0);
+        for trial in 0..48 {
+            let n = 7 + trial % 6;
+            let (g, c) = (30 + rng.below(60), 1 + rng.below(8));
+            let parts = random_parts(&mut rng, n, g, c);
+            for lw in 0..=2 {
+                if 6 + lw >= n {
+                    continue;
+                }
+                // chunks of every length, and at the end chunks cut short by a limit on the lists of steps
+                let whole = parts.sweep(lw, 10, usize::MAX);
+                let lists: Vec<usize> = whole.by_input.iter().map(|l| l.len()).collect();
+                let limit = lists.iter().sum::<usize>() * 2 / 3;
+                for (max_chunk_bits, max_list_steps) in [(0, usize::MAX), (1, usize::MAX), (2, usize::MAX), (3, usize::MAX), (10, usize::MAX), (10, limit)] {
+                    let sw = parts.sweep(lw, max_chunk_bits, max_list_steps);
+                    let (blocks, chunk) = (1u64 << sw.outer.len(), 1u64 << sw.chunk_bits);
+                    if max_list_steps == usize::MAX {
+                        assert_eq!(sw.chunk_bits, max_chunk_bits.min(sw.outer.len()));
+                    } else {
+                        // as many lists as fit under the limit, and no more
+                        assert_eq!(sw.chunk_bits, (0..=lists.len()).rev().find(|&k| lists[..k].iter().sum::<usize>() <= limit).unwrap());
+                        cut_short += (sw.chunk_bits < whole.chunk_bits) as usize;
+                    }
+                    assert_eq!(sw.chunks() * chunk, blocks);
+                    // the chunks in an order of their own, as threads take them
+                    let mut chunks: Vec<u64> = (0..sw.chunks()).collect();
+                    for i in (1..chunks.len()).rev() {
+                        chunks.swap(i, rng.below(i + 1));
+                    }
+                    let mut st = SweepState::new(&sw);
+                    let fresh = SweepState::new(&sw);
+                    let once: usize = sw.fixed + sw.groups[..sw.fixed_groups].iter().map(|r| r.len()).sum::<usize>();
+                    let mut evaluated = once;
+                    for &r in &chunks {
+                        for blk in r * chunk..(r + 1) * chunk {
+                            let before = st.passing().to_vec();
+                            let look = if blk == r * chunk {
+                                st.start(blk);
+                                evaluated += sw.steps.len() + sw.checks.len() - once;
+                                true
+                            } else {
+                                let c = blk.trailing_zeros() as usize;
+                                evaluated += sw.by_input[c].len() + sw.groups[sw.from[c]..].iter().map(|r| r.len()).sum::<usize>();
+                                st.step(blk)
+                            };
+                            let mut direct = SweepState { sw: &sw, sig: fresh.sig.clone(), pass: fresh.pass.clone(), gray: 0 };
+                            direct.start(blk);
+                            assert_eq!(st.gray, direct.gray);
+                            assert!(st.sig == direct.sig, "trial {trial} lw {lw} chunks of {chunk}: block {blk}");
+                            assert!(st.pass == direct.pass, "trial {trial} lw {lw} chunks of {chunk}: block {blk}");
+                            assert!(look || st.passing() == &before[..]);
+                        }
+                    }
+                    // the work is what was evaluated, and no more than every step and check on every block
+                    assert_eq!(sw.work(1), (evaluated * sw.w) as f64);
+                    let full = blocks as usize * (sw.steps.len() + sw.checks.len());
+                    assert!(evaluated <= full);
+                    saved += (max_chunk_bits == 10 && evaluated < full) as usize;
+                }
+            }
+        }
+        assert!(saved > 20, "going from block to block saves work on most of these circuits");
+        assert!(cut_short > 20, "the limit on the lists of steps shortens the chunks of most of them");
+    }
+
+    /// A formula with one model, on 18 inputs x and more than 4,096 variables,
+    /// so that a block is 16 words and eight inputs are outer: t = x_a ^ x_b
+    /// for every pair, u = t & x_c for every pair and other input, v = u ^ u'
+    /// for neighbours and z = v ^ v' for neighbours.  Each x_i is forced to bit i of `target`
+    /// by 32 clauses of six literals: it, with every choice of signs on five
+    /// other inputs.  Unit propagation and the gate reader make nothing of
+    /// those.  A variable in `flip` is forced the other way as well.
+    /// Returns the formula and its model without the flips.
+    fn planted(target: u32, flip: &[i32]) -> (usize, Vec<Vec<i32>>, Vec<bool>) {
+        let n = 18usize;
+        let mut val: Vec<bool> = (0..n).map(|i| target >> i & 1 == 1).collect();
+        let mut cls: Vec<Vec<i32>> = Vec::new();
+        let x = |i: usize| (i % n) as i32 + 1;
+        let mut us: Vec<i32> = Vec::new();
+        for a in 0..n {
+            for b in a + 1..n {
+                let t = val.len() as i32 + 1;
+                cls.extend(xor3(t, x(a), x(b)));
+                val.push(val[a] ^ val[b]);
+                for c in (0..n).filter(|&c| c != a && c != b) {
+                    let u = val.len() as i32 + 1;
+                    cls.extend(and2(u, t, x(c)));
+                    val.push(val[t as usize - 1] & val[c]);
+                    us.push(u);
+                }
+            }
+        }
+        for _ in 0..2 {
+            let mut next: Vec<i32> = Vec::new();
+            for pair in us.chunks_exact(2) {
+                let v = val.len() as i32 + 1;
+                cls.extend(xor3(v, pair[0], pair[1]));
+                val.push(val[pair[0] as usize - 1] ^ val[pair[1] as usize - 1]);
+                next.push(v);
+            }
+            us = next;
+        }
+        let mut force = |l: i32, from: usize| {
+            for signs in 0..32u32 {
+                let mut c = vec![l];
+                c.extend((0..5).map(|k| if signs >> k & 1 == 1 { -x(from + k) } else { x(from + k) }));
+                cls.push(c);
+            }
+        };
+        for i in 0..n {
+            force(if val[i] { x(i) } else { -x(i) }, i + 1);
+        }
+        for &v in flip {
+            let i = v as usize - 1;
+            force(if val[i] { -v } else { v }, i + 1);
+        }
+        (val.len(), cls, val)
+    }
+
+    #[test]
+    fn finds_the_one_model_wherever_it_is() {
+        let mut rng = Rng(0xA076_1D64_78BD_642F);
+        let mut targets: Vec<u32> = vec![0, (1 << 18) - 1, 1, 1 << 17, 0x2AAAA, 0x15555];
+        targets.extend((0..4).map(|_| rng.below(1 << 18) as u32));
+        for (i, &target) in targets.iter().enumerate() {
+            let (nv, cls, want) = planted(target, &[]);
+            assert!(nv > 4096 && model_satisfies(&want, &cls));
+            let opt = SimOptions { threads: 1 + 2 * (i % 2), ..SimOptions::default() };
+            match solve(nv, &cls, &opt) {
+                Sim::Sat { model, stats } => {
+                    assert_eq!(stats.inputs, 18);
+                    assert!(model == want, "target {target:#x}");
+                    // it is a sweep of more than one block, and of fewer word operations than
+                    // every gate on every block
+                    assert!(stats.work < stats.full_work);
+                }
+                _ => panic!("expected SAT"),
+            }
+        }
+    }
+
+    #[test]
+    fn the_checker_agrees_when_no_pattern_passes() {
+        // an input forced both ways: no model
+        let (nv, cls, _) = planted(0x1_2F85, &[7]);
+        for threads in [1, 3] {
+            match solve(nv, &cls, &SimOptions { threads, ..SimOptions::default() }) {
+                Sim::Exhausted { stats, cert } => {
+                    assert_eq!(stats.inputs, 18);
+                    assert_eq!(stats.tested, stats.patterns);
+                    let mut text = Vec::new();
+                    cert.write(&mut text).unwrap();
+                    let parsed = certcheck::esim::parse_esim(std::str::from_utf8(&text).unwrap()).unwrap();
+                    // the verified checker's own sweep
+                    assert!(certcheck::esim::check(&cls, &parsed));
+                }
+                _ => panic!("expected exhaustion"),
+            }
+        }
+        // Without the last clause, which forces variable 7 the other way where variables 8
+        // to 12 are true, as they are here, the model is back.
+        let (nv, mut cls, want) = planted(0x1_2F85, &[7]);
+        cls.pop();
+        match solve(nv, &cls, &SimOptions::default()) {
+            Sim::Sat { model, .. } => assert!(model == want),
+            _ => panic!("expected SAT"),
+        }
     }
 }

@@ -125,9 +125,13 @@ pattern can be tried.
   substituted, and keeps the reading with fewer inputs, and on a tie the one
   with fewer constraints.
 - Unit clauses and clauses in no gate, of any length, are constraints.
-- The sweep may cost up to about a fifth of the time limit; a circuit that
-  needs more is left to the engine.
+- The sweep may cost up to 10^12 word operations on one thread at a
+  5000 s limit, 5 to 6 minutes at the rate measured on a performance core;
+  a circuit that needs more is left to the engine.
 - The sweep evaluates 64 patterns a word in blocks that fit the cache.
+
+`doc/hydra_star_satsuma_solver.pdf`, section 3.2, follows the tactic on
+worked examples, with figures and the measured cost of the sweep.
 
 A pattern that passes every constraint gives a model, and the solver checks
 the model against every clause before it answers SAT. So a wrong recognition
@@ -674,10 +678,11 @@ the four other DIMACS readers of this repository, with a test.
 1. A scan of all 400 instances once the paired run has released the
    performance cores, for coverage, wrong answers and the overhead on
    formulas no tactic decides, and timings on those cores.
-2. The sweep's budget. The tactic sweeps only when the work fits in about a
-   fifth of the time limit. With one thread, as the competition runs it,
-   `mdp-36-10-unsat` (2^36 patterns) and the larger datapath instances do
-   not fit. Where the engine has little chance, a sweep that takes most of
+2. The sweep's budget. The tactic sweeps only when the work is within
+   10^12 word operations a thread, 5 to 6 minutes on a performance core.
+   With one thread, as the competition runs it, `mdp-36-10-unsat` (2^36
+   patterns) and the two `quad_res` instances of the scored list do not
+   fit. Where the engine has little chance, a sweep that takes most of
    the time limit is still the better bet; this is a choice of policy.
 3. Decoding for the syndrome-decoding instances, whose parities are encoded
    with sorting networks.

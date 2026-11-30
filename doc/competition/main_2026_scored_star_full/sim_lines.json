@@ -1,0 +1,830 @@
+{
+"instances": {
+"011984fd82d62d609e776fbf5de75440": {
+"line": "does not apply (1827 undefined variables, over the input limit of 40, 191.0ms)",
+"vars": 2320
+},
+"01d6fa8efd18ebfecd06af408958477b": {
+"line": "96 XOR and 0 AND/OR gates, 529 cells, 25 inputs, 0 constants, 362 constraints: model at pattern 2.382e7 of 3.355e7 (0.4s, 1 thread(s)); the model is the certificate",
+"vars": 625
+},
+"02a46668243d6dabab4cf74d3811f6b6": {
+"line": "does not apply (6261 undefined variables, over the input limit of 40, 407.6ms)",
+"vars": 9612
+},
+"0359596347daa117da50950748bc06d1": {
+"line": "does not apply (13854 undefined variables, over the input limit of 40, 2186.8ms)",
+"vars": 18420
+},
+"03e49a528251af9a7b7e1ca03c33b162": {
+"line": "does not apply (no gates, 605.2ms)",
+"vars": 25095
+},
+"042cdc726a92bf0a2195b3b426f35bce": {
+"line": "does not apply (6760 undefined variables, over the input limit of 40, 260.4ms)",
+"vars": 139160
+},
+"08cf53ca00dce11f5bfc02121c9bcd33": {
+"line": "does not apply (no gates, 10.4ms)",
+"vars": 527
+},
+"0922feab75c35d04d9b8df69013a6df0": {
+"line": "does not apply (550 undefined variables, over the input limit of 40, 11.3ms)",
+"vars": 600
+},
+"09637d3bd641b4d733666a862e8918ea": {
+"line": "does not apply (11302 undefined variables, over the input limit of 40, 1518.4ms)",
+"vars": 12662
+},
+"09e0775d2b51c49ec1ec4d214ee7c8c8": {
+"line": "does not apply (no gates, 520.5ms)",
+"vars": 342
+},
+"0aea4286a11d91ee8fa356d5db046373": {
+"line": "28584 XOR and 40797 AND/OR gates, 0 cells, 16 inputs: no input pattern satisfies the 129 constraints (0.3s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 69397,
+"gates": 69381
+},
+"0be1e12a8e7282d1a4e389bb90f6dbc7": {
+"line": "does not apply (no gates, 38.6ms)",
+"vars": 1200
+},
+"0cab9100cdd8505069301d658d085899": {
+"line": "does not apply (580 undefined variables, over the input limit of 40, 102.2ms)",
+"vars": 7502
+},
+"0e06895600b5cd0b6fadb87e17bf8145": {
+"line": "does not apply (no gates, 568.2ms)",
+"vars": 380
+},
+"0efcbd10294eb001b16b4d126923372f": {
+"line": "88 XOR and 0 AND/OR gates, 441 cells, 23 inputs: no input pattern satisfies the 330 constraints (0.2s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 529
+},
+"1236c1406a2749b8022b5196e93de589": {
+"line": "does not apply (no gates, 265.7ms)",
+"vars": 272
+},
+"123c397f55eeae78c45e8d973b8e9dce": {
+"line": "does not apply (760 undefined variables, over the input limit of 40, 85.0ms)",
+"vars": 1430
+},
+"12535b3264a9c88bac14522171b497ef": {
+"line": "893 XOR and 1800 AND/OR gates, 0 cells, 32 inputs: no input pattern satisfies the 2 constraints (65.3s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 2726,
+"gates": 2693
+},
+"129162378e8ad29b5485a9c53feee4b7": {
+"line": "does not apply (184 undefined variables, over the input limit of 40, 41.4ms)",
+"vars": 12168
+},
+"12cd0c3196589ac8105653cbfe613fc6": {
+"line": "does not apply (4136 undefined variables, over the input limit of 40, 695.1ms)",
+"vars": 5096
+},
+"147ae051ca727d5b2af87223b2299fbe": {
+"line": "does not apply (6261 undefined variables, over the input limit of 40, 357.6ms)",
+"vars": 9612
+},
+"166e1e5a9f63fcf94ddae8533fa2a090": {
+"line": "does not apply (63 undefined variables, over the input limit of 40, 2.3ms)",
+"vars": 851
+},
+"1680176921bab3f01c4f7c33791c8c23": {
+"line": "does not apply (no gates, 686.2ms)",
+"vars": 29489
+},
+"16ca57f2cdffd5b0260fc771017e1f04": {
+"line": "does not apply (too many input patterns for the work limit, 27.2ms)",
+"vars": 1250
+},
+"1707c4c24e66b2cfe6c03955b638bebf": {
+"line": "1611 XOR and 630 AND/OR gates, 0 cells, 32 inputs, 0 constants, 32 constraints: model at pattern 1.284e8 of 4.295e9 (1.2s, 1 thread(s)); the model is the certificate",
+"vars": 2273
+},
+"1bb9fe12b4fb50e98903ee87a51d6472": {
+"line": "does not apply (90 undefined variables, over the input limit of 40, 347.1ms)",
+"vars": 11680
+},
+"1c0fe2ac410f3942e374ea72ec005d76": {
+"line": "does not apply (no gates, 605.0ms)",
+"vars": 74466
+},
+"1eea3d913d346b900252d77fc0cb25c8": {
+"line": "2624 XOR and 448 AND/OR gates, 0 cells, 32 inputs, 791 constants, 509 constraints: model at pattern 1.831e9 of 4.295e9 (46.7s, 1 thread(s)); the model is the certificate",
+"vars": 3176
+},
+"20ae1404784ed226a1e3e4c9b2d61a41": {
+"line": "791 XOR and 2090 AND/OR gates, 0 cells, 32 inputs: no input pattern satisfies the 2 constraints (59.9s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 2914,
+"gates": 2881
+},
+"211b0708454f7901054f5f92f525972e": {
+"line": "316 XOR and 634 AND/OR gates, 0 cells, 28 inputs: no input pattern satisfies the 2 constraints (0.9s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 979,
+"gates": 950
+},
+"231f3a169120d3cda9f8feea88a20d85": {
+"line": "1363 XOR and 378 AND/OR gates, 0 cells, 32 inputs, 0 constants, 32 constraints: model at pattern 2.493e9 of 4.295e9 (19.6s, 1 thread(s)); the model is the certificate",
+"vars": 1773
+},
+"23daec2c71ce3c1e346e6042f3dc42eb": {
+"line": "491 XOR and 63 AND/OR gates, 392 cells, 33 inputs: no input pattern satisfies the 8 constraints (48.0s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 979,
+"gates": 946
+},
+"2563ea83d8508d635cc034d80014cd72": {
+"line": "does not apply (6261 undefined variables, over the input limit of 40, 343.7ms)",
+"vars": 9612
+},
+"262a226a47330987f038128579967405": {
+"line": "does not apply (no gates, 102.8ms)",
+"vars": 10977
+},
+"27495ba0093076d2e39a9b218e521ee2": {
+"line": "302 XOR and 144 AND/OR gates, 167 cells, 28 inputs: no input pattern satisfies the 8 constraints (0.8s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 644,
+"gates": 613
+},
+"276c46723eeb15ec37be224fbbd67574": {
+"line": "does not apply (8088 undefined variables, over the input limit of 40, 375.9ms)",
+"vars": 13409
+},
+"284dec9d0d0404c8b80d8bd8064e4c68": {
+"line": "does not apply (no gates, 51.4ms)",
+"vars": 2731
+},
+"28dcc4119e1bbb5fbd3fdd8f4140f28d": {
+"line": "2077 XOR and 0 AND/OR gates, 0 cells, 25 inputs, 600 constants, 25 constraints: model at pattern 2.122e6 of 3.355e7 (0.0s, 1 thread(s)); the model is the certificate",
+"vars": 2702
+},
+"29a27e97790bda6c34808f631dd0418e": {
+"line": "does not apply (50 undefined variables, over the input limit of 40, 0.4ms)",
+"vars": 450
+},
+"2a38c5d48846ee1c35c4c40938082a16": {
+"line": "866 XOR and 366 AND/OR gates, 490 cells, 33 inputs: no input pattern satisfies the 6 constraints (75.7s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 1757,
+"gates": 1722
+},
+"2b35377a7b95f24449a3b607b61fff05": {
+"line": "does not apply (114 undefined variables, over the input limit of 40, 35.8ms)",
+"vars": 28489
+},
+"2b7e863462991fd008f9898eca63ebf4": {
+"line": "does not apply (244432 undefined variables, over the input limit of 40, 6089.1ms)",
+"vars": 248213
+},
+"2b8cac8e1f5cad04696004e7fbf5cf2e": {
+"line": "does not apply (no gates, 391.8ms)",
+"vars": 289
+},
+"2bbc3327d89b59591b89b5d5a486f037": {
+"line": "does not apply (2946 undefined variables, over the input limit of 40, 113.2ms)",
+"vars": 4288
+},
+"2c4491c50d4df86e7c1838083cedc703": {
+"line": "does not apply (7189 undefined variables, over the input limit of 40, 412.9ms)",
+"vars": 11020
+},
+"2ca47af4ab7a817725138b8b66e9af7f": {
+"line": "does not apply (461 undefined variables, over the input limit of 40, 79.7ms)",
+"vars": 540
+},
+"2d261a19d2754d92da3ddff04fda23c8": {
+"line": "does not apply (no gates, 1326.0ms)",
+"vars": 484
+},
+"2fcd8533eba981967292f1b6e41f7433": {
+"line": "2592 XOR and 640 AND/OR gates, 0 cells, 32 inputs, 352 constants, 64 constraints: model at pattern 3.925e9 of 4.295e9 (53.3s, 1 thread(s)); the model is the certificate",
+"vars": 3328
+},
+"3005623c4df6f5056a41a26d0f173e70": {
+"line": "does not apply (6005 undefined variables, over the input limit of 40, 2213.2ms)",
+"vars": 19830
+},
+"32e344a5ab3af245f982678d2b751c6d": {
+"line": "1899 XOR and 0 AND/OR gates, 0 cells, 24 inputs: no input pattern satisfies the 24 constraints (0.1s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 2475
+},
+"3367ba4c01fe07b385980a14211f250e": {
+"line": "does not apply (6139 undefined variables, over the input limit of 40, 291.3ms)",
+"vars": 36809
+},
+"337ee3de87f824f99508e65faa6e1a0b": {
+"line": "does not apply (6768 undefined variables, over the input limit of 40, 742.8ms)",
+"vars": 11244
+},
+"33c8aca6a52d10e040da959439834d6a": {
+"line": "does not apply (no gates, 274.4ms)",
+"vars": 41734
+},
+"372021735d9e46002b862aa2a038a818": {
+"line": "does not apply (8870 undefined variables, over the input limit of 40, 1238.1ms)",
+"vars": 12159
+},
+"37fa67bd34cc613f3fc6954cdee943c1": {
+"line": "does not apply (no gates, 349.5ms)",
+"vars": 52675
+},
+"3a8409393cc1ebae1444a079d216f221": {
+"line": "does not apply (no gates, 258.8ms)",
+"vars": 23815
+},
+"3a9dfcbcb56689f1118fd7a2150c3c0c": {
+"line": "does not apply (no gates, 854.5ms)",
+"vars": 400
+},
+"3c51a565526faa922fb298a2658440e9": {
+"line": "363 XOR and 701 AND/OR gates, 6 cells, 28 inputs: no input pattern satisfies the 2 constraints (1.1s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 1099,
+"gates": 1070
+},
+"3e7d8073c795d263ed862db64cf9f0fb": {
+"line": "608 XOR and 1724 AND/OR gates, 0 cells, 32 inputs: no input pattern satisfies the 2 constraints (54.1s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 2365,
+"gates": 2332
+},
+"3e912cd2a499b8f956246b866e2f9f64": {
+"line": "does not apply (433 undefined variables, over the input limit of 40, 18.0ms)",
+"vars": 1854
+},
+"416e33a8463911546e4cd87d282a7e1e": {
+"line": "does not apply (295 undefined variables, over the input limit of 40, 135.1ms)",
+"vars": 600
+},
+"425c81fc3af7f5124b6282583d80df11": {
+"line": "498 XOR and 63 AND/OR gates, 392 cells, 32 inputs: no input pattern satisfies the 1 constraints (21.3s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 985,
+"gates": 953
+},
+"43c298c756cac6d547a0457c2da7e468": {
+"line": "1363 XOR and 378 AND/OR gates, 0 cells, 32 inputs, 0 constants, 32 constraints: model at pattern 1.464e9 of 4.295e9 (9.2s, 1 thread(s)); the model is the certificate",
+"vars": 1773
+},
+"44452f4bac1e77157bbc900c5cc0756d": {
+"line": "does not apply (6261 undefined variables, over the input limit of 40, 363.8ms)",
+"vars": 9612
+},
+"44b7d2c8d08574002ac959e6d1ef30ae": {
+"line": "does not apply (7189 undefined variables, over the input limit of 40, 416.5ms)",
+"vars": 11020
+},
+"45a09efb026036ff4b8d19024a7563a9": {
+"line": "does not apply (121 undefined variables, over the input limit of 40, 57.7ms)",
+"vars": 12257
+},
+"46dc5e955b1fb541678d0634389353ac": {
+"line": "does not apply (no gates, 1576.9ms)",
+"vars": 506
+},
+"47173e8ab499159d3aa301b0101fe170": {
+"line": "does not apply (no gates, 397.7ms)",
+"vars": 19384
+},
+"48432767076e402d2accbf2da7260885": {
+"line": "does not apply (no gates, 412.3ms)",
+"vars": 15470
+},
+"4989239fbeb6eb40fc0b664d9ba92636": {
+"line": "does not apply (53 undefined variables, over the input limit of 40, 176.2ms)",
+"vars": 126976
+},
+"4aab4f954196d3277d9ca7b17c52acca": {
+"line": "does not apply (no gates, 94.1ms)",
+"vars": 675
+},
+"4e64ffc14db014d5591f40865376c32a": {
+"line": "does not apply (71 undefined variables, over the input limit of 40, 2431.5ms)",
+"vars": 141429
+},
+"4f09ef861ee74e50dc101765e1ce27fb": {
+"line": "does not apply (217 undefined variables, over the input limit of 40, 43.5ms)",
+"vars": 2856
+},
+"510df610f94d5d57073a2c3b694dac4c": {
+"line": "does not apply (31122 undefined variables, over the input limit of 40, 2374.9ms)",
+"vars": 31141
+},
+"515511be3905018ae7e6eb7ba7064d72": {
+"line": "does not apply (no gates, 747.0ms)",
+"vars": 100726
+},
+"53d23b2b464a5c041114eb1f00cc4b81": {
+"line": "does not apply (7920 undefined variables, over the input limit of 40, 121.4ms)",
+"vars": 24552
+},
+"53e8a231196dfdf1baebfa2f29646f14": {
+"line": "does not apply (6139 undefined variables, over the input limit of 40, 215.3ms)",
+"vars": 36809
+},
+"546a73eef02dda3719018050b09e9392": {
+"line": "does not apply (no gates, 376.2ms)",
+"vars": 18054
+},
+"553b056f2651fdc182ca74174aa8ea10": {
+"line": "does not apply (no gates, 1546.9ms)",
+"vars": 529
+},
+"5ab5ac8d66c7e375037f12a536baf721": {
+"line": "866 XOR and 367 AND/OR gates, 489 cells, 33 inputs: no input pattern satisfies the 6 constraints (71.1s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 1757,
+"gates": 1722
+},
+"5cae5c0629ce1c724746af890410cfc1": {
+"line": "does not apply (6200 undefined variables, over the input limit of 40, 1590.3ms)",
+"vars": 17543
+},
+"5ce7d137442bd97a321a883c425e4634": {
+"line": "does not apply (29846 undefined variables, over the input limit of 40, 2008.0ms)",
+"vars": 29863
+},
+"5d02aa18eac7304c705577f1cce07784": {
+"line": "does not apply (14253 undefined variables, over the input limit of 40, 1703.6ms)",
+"vars": 24822
+},
+"5d06225b27017e9a703f10cb577cf3bf": {
+"line": "does not apply (no gates, 104.9ms)",
+"vars": 625
+},
+"5ee05ef0bcb42cb12bd698978c05178c": {
+"line": "does not apply (no gates, 14.3ms)",
+"vars": 201
+},
+"5f729f069a233fa88dfb470bbee7c924": {
+"line": "does not apply (7189 undefined variables, over the input limit of 40, 390.7ms)",
+"vars": 11020
+},
+"5f81a94799858590a2bc96db917bf894": {
+"line": "656 XOR and 1876 AND/OR gates, 0 cells, 32 inputs: no input pattern satisfies the 2 constraints (63.1s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 2565,
+"gates": 2532
+},
+"5fb5e437292532efe687ac6f74a9cb76": {
+"line": "does not apply (no gates, 590.9ms)",
+"vars": 84270
+},
+"61fee64c8fc7f05b97a2bc14c0c2bf41": {
+"line": "1176 XOR and 125 AND/OR gates, 0 cells, 32 inputs, 0 constants, 247 constraints: model at pattern 6.070e8 of 4.295e9 (5.6s, 1 thread(s)); the model is the certificate",
+"vars": 1333
+},
+"62060247cd0ad566a828c30571c2c774": {
+"line": "342 XOR and 1029 AND/OR gates, 0 cells, 20 inputs: no input pattern satisfies the 1 constraints (0.0s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 3641,
+"gates": 1371
+},
+"654241eda3e1283f4b139192d1db055a": {
+"line": "does not apply (no gates, 950.3ms)",
+"vars": 108087
+},
+"65ee6b49612eccb7d213e4d950f23677": {
+"line": "84 XOR and 0 AND/OR gates, 400 cells, 22 inputs, 0 constants, 314 constraints: model at pattern 1.065e6 of 4.194e6 (0.0s, 1 thread(s)); the model is the certificate",
+"vars": 484
+},
+"667341ee8c1dea3db613db317e2b2c33": {
+"line": "1750 XOR and 0 AND/OR gates, 0 cells, 23 inputs: no input pattern satisfies the 23 constraints (0.1s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 2279
+},
+"6793abe982f9d5f9646f6657e13ecc39": {
+"line": "does not apply (33180 undefined variables, over the input limit of 40, 2213.2ms)",
+"vars": 33201
+},
+"6ad453d6174581d982c4e75e37a38d79": {
+"line": "294 XOR and 710 AND/OR gates, 0 cells, 28 inputs: no input pattern satisfies the 2 constraints (1.1s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 1033,
+"gates": 1004
+},
+"6add7e416c1126607afeb2666af330ac": {
+"line": "does not apply (1680 undefined variables, over the input limit of 40, 31.2ms)",
+"vars": 2240
+},
+"6d815089fb4095208754622b4c44a8f7": {
+"line": "does not apply (67 undefined variables, over the input limit of 40, 31.1ms)",
+"vars": 5892
+},
+"75429ff7acb5acb597abe01aa745c2a6": {
+"line": "250 XOR and 0 AND/OR gates, 0 cells, 30 inputs, 0 constants, 30 constraints: model at pattern 4.738e7 of 1.074e9 (0.1s, 1 thread(s)); the model is the certificate",
+"vars": 250
+},
+"75b23436a531bbc4004f43009cb4546e": {
+"line": "does not apply (no gates, 1225.0ms)",
+"vars": 462
+},
+"776ff89b72b0f6290d69af6f95e13182": {
+"line": "does not apply (16631 undefined variables, over the input limit of 40, 1896.3ms)",
+"vars": 28362
+},
+"7ac164a9d153f0a2d9bf54a98d429636": {
+"line": "826 XOR and 2089 AND/OR gates, 0 cells, 32 inputs: no input pattern satisfies the 2 constraints (64.2s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 2948,
+"gates": 2915
+},
+"7cbc3ce2052ba7c5b501f75af58ab3c4": {
+"line": "2848 XOR and 704 AND/OR gates, 0 cells, 32 inputs, 352 constants, 64 constraints: model at pattern 2.493e9 of 4.295e9 (38.7s, 1 thread(s)); the model is the certificate",
+"vars": 3648
+},
+"7db30d12cb06f0dc2f30abff80d96d6a": {
+"line": "does not apply (88 undefined variables, over the input limit of 40, 1.4ms)",
+"vars": 1023
+},
+"7e21850936d6127540157afaaf912c02": {
+"line": "does not apply (no gates, 152.4ms)",
+"vars": 18601
+},
+"7efc1b160fb755fb1e8b6bcc70bbeb90": {
+"line": "does not apply (no gates, 740.4ms)",
+"vars": 96955
+},
+"7fa502dfce37c37c1cafd50b3fba263f": {
+"line": "does not apply (no gates, 363.7ms)",
+"vars": 53487
+},
+"808d66b11c602eb1d5728f3f8e90aaef": {
+"line": "does not apply (7189 undefined variables, over the input limit of 40, 402.1ms)",
+"vars": 11020
+},
+"80b163b706e0a16702173ec27f3d1331": {
+"line": "92 XOR and 0 AND/OR gates, 484 cells, 24 inputs: no input pattern satisfies the 346 constraints (0.3s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 576
+},
+"8117a2ac08e1acf52f660663efe2a5ca": {
+"line": "does not apply (no gates, 21.7ms)",
+"vars": 322
+},
+"824cd6f379c23cc863e501e397092cb9": {
+"line": "does not apply (380 undefined variables, over the input limit of 40, 61.2ms)",
+"vars": 4367
+},
+"8390dca257561c53bf4eb6e158a2285f": {
+"line": "0 XOR and 30478 AND/OR gates, 0 cells, 24 inputs, 1 constants, 13 constraints: model at pattern 7.975e6 of 1.678e7 (3.7s, 1 thread(s)); the model is the certificate",
+"vars": 30503
+},
+"87dbc3302b82c09e19c55059fb943191": {
+"line": "does not apply (no gates, 553.6ms)",
+"vars": 361
+},
+"8990b3506e948e87b005d103d1ce6eb8": {
+"line": "does not apply (409 undefined variables, over the input limit of 40, 46.4ms)",
+"vars": 3972
+},
+"8caa9b4b72b5f1782fe4554980978cbc": {
+"line": "does not apply (7185 undefined variables, over the input limit of 40, 461.8ms)",
+"vars": 11020
+},
+"8d0d8518a438d93428257d9a38863c3c": {
+"line": "does not apply (6733 undefined variables, over the input limit of 40, 727.9ms)",
+"vars": 13211
+},
+"8d2b018a5f8855b6ba1868a3ffff9d2f": {
+"line": "1673 XOR and 1260 AND/OR gates, 0 cells, 32 inputs, 0 constants, 32 constraints: model at pattern 4.116e9 of 4.295e9 (55.9s, 1 thread(s)); the model is the certificate",
+"vars": 2965
+},
+"8d2dfc50c1759dc11a6564d5c368c6df": {
+"line": "does not apply (no gates, 5192.2ms)",
+"vars": 18718
+},
+"8da88a43b4ac226f614dd82d4519d8c6": {
+"line": "1021 XOR and 1021 AND/OR gates, 837 cells, 29 inputs, 67 constants, 352 constraints: model at pattern 2.686e7 of 5.369e8 (0.6s, 1 thread(s)); the model is the certificate",
+"vars": 2878
+},
+"8e5da99e8323af36e983a99b4df03b92": {
+"line": "681 XOR and 1786 AND/OR gates, 0 cells, 32 inputs: no input pattern satisfies the 2 constraints (53.5s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 2500,
+"gates": 2467
+},
+"8f5bca645bd8738eb74c2e1dc284774a": {
+"line": "does not apply (2880 undefined variables, over the input limit of 40, 598.9ms)",
+"vars": 16632
+},
+"90937ed75ba0560158d8fe45f303868a": {
+"line": "does not apply (216 undefined variables, over the input limit of 40, 40.5ms)",
+"vars": 8497
+},
+"91860f79f079fede859034c7d76a98a2": {
+"line": "does not apply (29166 undefined variables, over the input limit of 40, 1773.1ms)",
+"vars": 29183
+},
+"91e0db01b254eb78f6643328045bfeb9": {
+"line": "does not apply (no gates, 22.7ms)",
+"vars": 1841
+},
+"932e2329dd1efeafe7151a0ebf3a343f": {
+"line": "847 XOR and 1874 AND/OR gates, 0 cells, 32 inputs: no input pattern satisfies the 2 constraints (67.3s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 2754,
+"gates": 2721
+},
+"93983a1211a506a87907c7e2ffa4e818": {
+"line": "does not apply (6140 undefined variables, over the input limit of 40, 221.7ms)",
+"vars": 36809
+},
+"95f346a183b890307596310fd33b4836": {
+"line": "does not apply (too many input patterns for the work limit, 42.8ms)",
+"vars": 6557
+},
+"991aec61a2751602d6d7b3e838035610": {
+"line": "860 XOR and 1883 AND/OR gates, 0 cells, 32 inputs: no input pattern satisfies the 2 constraints (54.2s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 2776,
+"gates": 2743
+},
+"996bd6326ca560055b6fe916708dfdaa": {
+"line": "does not apply (no gates, 5.4ms)",
+"vars": 320
+},
+"9a4837429c656a71283b8d5bb41c05a7": {
+"line": "does not apply (7189 undefined variables, over the input limit of 40, 442.2ms)",
+"vars": 11020
+},
+"9aa85c5c114245c182ed6afbe3d8daed": {
+"line": "does not apply (no gates, 253.8ms)",
+"vars": 12452
+},
+"9d20bb1bd01838d70177ffd3aa284aeb": {
+"line": "does not apply (256 undefined variables, over the input limit of 40, 346.2ms)",
+"vars": 296051
+},
+"9ef9243ff051b32795890fccd6c3f6b2": {
+"line": "does not apply (4310 undefined variables, over the input limit of 40, 280.8ms)",
+"vars": 43977
+},
+"a08c17f9a3888841cf7bbc75a807ff7e": {
+"line": "1487 XOR and 882 AND/OR gates, 0 cells, 32 inputs, 0 constants, 32 constraints: model at pattern 4.346e8 of 4.295e9 (4.2s, 1 thread(s)); the model is the certificate",
+"vars": 2401
+},
+"a08d0fcc98fe0ce9c53b2fd0c69ccc4b": {
+"line": "721 XOR and 2328 AND/OR gates, 0 cells, 32 inputs: no input pattern satisfies the 2 constraints (73.4s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 3082,
+"gates": 3049
+},
+"a110c13186ef5785df8da4bfa2ce9a6d": {
+"line": "1580 XOR and 1260 AND/OR gates, 0 cells, 32 inputs, 0 constants, 32 constraints: model at pattern 4.792e8 of 4.295e9 (6.8s, 1 thread(s)); the model is the certificate",
+"vars": 2872
+},
+"a42230be4432b010789b6f97b090343c": {
+"line": "does not apply (444 undefined variables, over the input limit of 40, 405.6ms)",
+"vars": 70863
+},
+"a45aefde8bb26edb9634004146d0de89": {
+"line": "does not apply (759 undefined variables, over the input limit of 40, 21.9ms)",
+"vars": 1186
+},
+"a4eec7a5fef59547129822f6b513d54c": {
+"line": "does not apply (6261 undefined variables, over the input limit of 40, 341.5ms)",
+"vars": 9612
+},
+"a4f816482e853dfad9a685ac1459e66d": {
+"line": "790 XOR and 2103 AND/OR gates, 0 cells, 32 inputs: no input pattern satisfies the 2 constraints (70.7s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 2926,
+"gates": 2893
+},
+"a5dc08b83ff806ac2c2c8cc23053fb07": {
+"line": "does not apply (no gates, 563.4ms)",
+"vars": 72456
+},
+"a60a138325ac9c88ab293ec0c801a95c": {
+"line": "1611 XOR and 1008 AND/OR gates, 0 cells, 32 inputs, 0 constants, 32 constraints: model at pattern 3.086e9 of 4.295e9 (38.6s, 1 thread(s)); the model is the certificate",
+"vars": 2651
+},
+"a78606fdfd6cf6ee8358bd35fa833be6": {
+"line": "does not apply (46397 undefined variables, over the input limit of 40, 5616.6ms)",
+"vars": 73616
+},
+"a80a252b748882980d9a80ddea8c5cff": {
+"line": "735 XOR and 2269 AND/OR gates, 0 cells, 32 inputs: no input pattern satisfies the 2 constraints (61.5s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 3037,
+"gates": 3004
+},
+"a8dcaf436bda091dad9ca1ff58de7287": {
+"line": "does not apply (53 undefined variables, over the input limit of 40, 149.4ms)",
+"vars": 158783
+},
+"a9856534b6ca67123d58dd5fd9c9a1b2": {
+"line": "does not apply (no gates, 319.3ms)",
+"vars": 48796
+},
+"aa0eadb6c4935468fd6954e23a550504": {
+"line": "does not apply (6261 undefined variables, over the input limit of 40, 348.8ms)",
+"vars": 9612
+},
+"ad2247443454da1fbd4543dd1fa5b57c": {
+"line": "does not apply (no gates, 453.2ms)",
+"vars": 19484
+},
+"ad5b80bb4d1b60bee12163df25846801": {
+"line": "1456 XOR and 378 AND/OR gates, 0 cells, 32 inputs, 0 constants, 32 constraints: model at pattern 1.479e9 of 4.295e9 (10.1s, 1 thread(s)); the model is the certificate",
+"vars": 1866
+},
+"ae48df6541d190c096b1e5ba22d1b534": {
+"line": "does not apply (884 undefined variables, over the input limit of 40, 89.9ms)",
+"vars": 6664
+},
+"b023ea0eb9adbd9182c01d7e2d443289": {
+"line": "does not apply (no gates, 55.8ms)",
+"vars": 400
+},
+"b0abaa97c4663edc2048d86de3e2b226": {
+"line": "does not apply (no gates, 326.5ms)",
+"vars": 16520
+},
+"b1c44904cf06682f973b60c8282f45e8": {
+"line": "does not apply (no gates, 81.2ms)",
+"vars": 647
+},
+"b2047f327e213b5f14adb8c75ee514fb": {
+"line": "does not apply (35097 undefined variables, over the input limit of 40, 2306.5ms)",
+"vars": 35119
+},
+"b358bf7111086fd6d60b11c2f01465b8": {
+"line": "does not apply (no gates, 841.7ms)",
+"vars": 63882
+},
+"b3c587501567db72e6e66c6930cf15ed": {
+"line": "does not apply (1520 undefined variables, over the input limit of 40, 577.8ms)",
+"vars": 3306
+},
+"b438fa464c20a19fdb7788a3f0016f32": {
+"line": "does not apply (180 undefined variables, over the input limit of 40, 16.8ms)",
+"vars": 3220
+},
+"b76b9699c2deb74dd9b4a99a05179acd": {
+"line": "does not apply (329 undefined variables, over the input limit of 40, 15.5ms)",
+"vars": 2295
+},
+"b9a626da76f235aab854c6ef516b9240": {
+"line": "does not apply (1329 undefined variables, over the input limit of 40, 123.4ms)",
+"vars": 21734
+},
+"ba7732774961fdf7508a998a41bd5366": {
+"line": "819 XOR and 1659 AND/OR gates, 0 cells, 20 inputs: no input pattern satisfies the 24 constraints (0.0s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 2520,
+"gates": 2454
+},
+"c14f0c610d59a9d5e8cec328485b916f": {
+"line": "does not apply (no gates, 5.5ms)",
+"vars": 322
+},
+"c261941bfec8b89d75fee1a66a839169": {
+"line": "does not apply (789 undefined variables, over the input limit of 40, 48.3ms)",
+"vars": 13176
+},
+"c615d49f357813514966186ab834be28": {
+"line": "does not apply (748 undefined variables, over the input limit of 40, 119.4ms)",
+"vars": 56108
+},
+"c62a1855a4db8ae0b4bd625455332a4c": {
+"line": "does not apply (7189 undefined variables, over the input limit of 40, 412.2ms)",
+"vars": 11020
+},
+"c6487f6dfcc1438eccca1876a33d9a9c": {
+"line": "does not apply (no gates, 264.9ms)",
+"vars": 25025
+},
+"c7449e5bc5ef75a69f8a454c13d371de": {
+"line": "813 XOR and 2080 AND/OR gates, 0 cells, 32 inputs: no input pattern satisfies the 2 constraints (72.4s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 2926,
+"gates": 2893
+},
+"ca7f7824a958b98512a0c96d73251f8b": {
+"line": "1704 XOR and 1008 AND/OR gates, 0 cells, 32 inputs, 0 constants, 32 constraints: model at pattern 1.233e9 of 4.295e9 (15.5s, 1 thread(s)); the model is the certificate",
+"vars": 2744
+},
+"cc436db9fe0278663ce376e068069815": {
+"line": "does not apply (512 undefined variables, over the input limit of 40, 317.0ms)",
+"vars": 249327
+},
+"d0b5d1dc96a5bf33d2c65106c3b179a8": {
+"line": "does not apply (no gates, 86.1ms)",
+"vars": 568
+},
+"d10b8bcd1bb5977c5ffe2d1859e4335f": {
+"line": "1673 XOR and 1260 AND/OR gates, 0 cells, 32 inputs, 0 constants, 32 constraints: model at pattern 1.886e9 of 4.295e9 (25.0s, 1 thread(s)); the model is the certificate",
+"vars": 2965
+},
+"d418605014fdeb1236bfa720ac460c62": {
+"line": "1425 XOR and 630 AND/OR gates, 0 cells, 32 inputs, 0 constants, 32 constraints: model at pattern 1.382e8 of 4.295e9 (1.3s, 1 thread(s)); the model is the certificate",
+"vars": 2087
+},
+"d5949f26c5c5128ef2d4ac4d3b432cc2": {
+"line": "does not apply (28573 undefined variables, over the input limit of 40, 3744.3ms)",
+"vars": 48400
+},
+"d8225a58e2ca7c2fb93c533f406c02d5": {
+"line": "does not apply (23693 undefined variables, over the input limit of 40, 3036.3ms)",
+"vars": 56511
+},
+"d9fe50de72fb34ea94518c32d8f3077c": {
+"line": "does not apply (321 undefined variables, over the input limit of 40, 22.3ms)",
+"vars": 2262
+},
+"da6fae94ae1b1cedcced7169df02a762": {
+"line": "does not apply (6261 undefined variables, over the input limit of 40, 315.8ms)",
+"vars": 9612
+},
+"db15a85651e0d941a11bf8640625edd8": {
+"line": "503 XOR and 63 AND/OR gates, 440 cells, 32 inputs, 0 constants, 1 constraints: model at pattern 1.976e9 of 4.295e9 (9.4s, 1 thread(s)); the model is the certificate",
+"vars": 1038
+},
+"dc7817dfa2817916b266c1cfacd2ee66": {
+"line": "does not apply (6877 undefined variables, over the input limit of 40, 370.4ms)",
+"vars": 14650
+},
+"dd062c307e10ebbb0d5641709ff26a7e": {
+"line": "does not apply (no gates, 392.0ms)",
+"vars": 54037
+},
+"dd5d530ac8bf0019412d023488b075eb": {
+"line": "does not apply (2802 undefined variables, over the input limit of 40, 264.3ms)",
+"vars": 4220
+},
+"ddf6fff9ebbbe9ec2a02f70b3316db6d": {
+"line": "does not apply (2952 undefined variables, over the input limit of 40, 104.6ms)",
+"vars": 5244
+},
+"de3440b67769e7af00e58ec9cce9847b": {
+"line": "does not apply (no gates, 773.7ms)",
+"vars": 102341
+},
+"de8c42d50f1dbf43a731f1916dc6bf01": {
+"line": "817 XOR and 2090 AND/OR gates, 8 cells, 32 inputs: no input pattern satisfies the 2 constraints (64.7s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 2948,
+"gates": 2915
+},
+"e305def35c314eec8266087e89a9ab46": {
+"line": "does not apply (no gates, 381.9ms)",
+"vars": 306
+},
+"e4d1892db27b721b88e5ee7e5987649f": {
+"line": "does not apply (too many input patterns for the work limit, 38.3ms)",
+"vars": 7582
+},
+"e5066e18b03451d92863160ed8166bdf": {
+"line": "does not apply (7189 undefined variables, over the input limit of 40, 408.8ms)",
+"vars": 11020
+},
+"e55a49d8065d65650f24c0f3ecef30b6": {
+"line": "does not apply (no gates, 3481.7ms)",
+"vars": 23931
+},
+"e67d733d9938c565d6359002333611ff": {
+"line": "does not apply (463 undefined variables, over the input limit of 40, 191.4ms)",
+"vars": 1000
+},
+"e685a5d96e1ee9e051f191eca84b0d88": {
+"line": "866 XOR and 367 AND/OR gates, 489 cells, 33 inputs: no input pattern satisfies the 6 constraints (80.9s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 1757,
+"gates": 1722
+},
+"e8ccbfaa2762cd0fc22b0ab05bacf529": {
+"line": "does not apply (no gates, 394.4ms)",
+"vars": 324
+},
+"ebc40cf47836100655aea44ef1ed46da": {
+"line": "does not apply (529 undefined variables, over the input limit of 40, 165.0ms)",
+"vars": 26541
+},
+"f1d1a4fee20e2907c33465a88d1e24f2": {
+"line": "does not apply (102395 undefined variables, over the input limit of 40, 4383.4ms)",
+"vars": 133566
+},
+"f604f43d1f5525f3dab4090190adbc66": {
+"line": "does not apply (7189 undefined variables, over the input limit of 40, 414.0ms)",
+"vars": 11020
+},
+"f8443057c188f6c9cfb711ff3d4aa6ff": {
+"line": "does not apply (2040 undefined variables, over the input limit of 40, 40.8ms)",
+"vars": 2720
+},
+"fa3e27fb7209620b792d5c75a75d669b": {
+"line": "does not apply (40731 undefined variables, over the input limit of 40, 1032.4ms)",
+"vars": 40979
+},
+"fac2035ba83ac2d0c2d67509d3f82b94": {
+"line": "825 XOR and 1775 AND/OR gates, 144 cells, 32 inputs: no input pattern satisfies the 2 constraints (55.9s, 1 thread(s)): unsatisfiable; the ESIM certificate is held while the other tactics try",
+"vars": 2777,
+"gates": 2744
+},
+"faf4561dc9f61c71b926d7d0aec7fb4a": {
+"line": "does not apply (256 undefined variables, over the input limit of 40, 237.0ms)",
+"vars": 188473
+},
+"fbf3b9f8a03a1efedae3da04622fe96e": {
+"line": "does not apply (369 undefined variables, over the input limit of 40, 110.4ms)",
+"vars": 4322
+},
+"fca71c20202ef404349136c3a00465eb": {
+"line": "does not apply (2308 undefined variables, over the input limit of 40, 309.9ms)",
+"vars": 2420
+},
+"fd1e0ce3662b9b25d23eb01c6e53a425": {
+"line": "does not apply (no gates, 995.6ms)",
+"vars": 441
+},
+"fed1f1b55b33c7e0f8356832d571b0bf": {
+"line": "does not apply (no gates, 900.6ms)",
+"vars": 420
+}
+},
+"mdp_32_12_cells": [
+392,
+392
+]
+}

@@ -14,7 +14,9 @@ external checks of every stage answer (certs.jsonl of the run).
 
 The time each tactic took on the instances it handed on is read from the
 run's logs in sat_benchmarks/runs/main_2026_scored_star_full/logs when they
-are there, and kept in stage_times.json beside the copied results.
+are there, and kept in stage_times.json beside the copied results.  The
+numbers of section 3.2 on what sim did in the run come from sim's log line
+for each instance, kept the same way in sim_lines.json.
 """
 import csv
 import json
@@ -167,6 +169,86 @@ for tac, xs in sorted(per.items(), key=lambda x: -sum(x[1])):
     print(f"  {tac:16} {len(xs):4d} instances, {sum(xs):6.1f} s in all, median {st.median(xs) * 1000:7.1f} ms, max {max(xs):5.2f} s")
 pbig = sorted(hand, key=lambda h: -(star[h]["prefix_s"] or 0))[:4]
 print("  the largest: " + ", ".join(f"{star[h]['name'][:36]} {star[h]['prefix_s']:.1f} s" for h in pbig))
+
+# sim on the run (section 3.2): what the tactic did on each instance it
+# read, from its log line.  The lines are read from the run's logs when they
+# are there, with the variable count of the profile and the gate count of
+# each kept ESIM certificate, and kept in sim_lines.json.  The cells of
+# mdp-32-12-unsat are counted from its certificate and the benchmark file.
+sfile = STAR / "sim_lines.json"
+CERTS = LOGS.parent / "certs"
+MDP = Path("/Users/greg/projects/sat_benchmarks/425c81fc3af7f5124b6282583d80df11-mdp-32-12-unsat.cnf.xz")
+if LOGS.exists():
+    inst = {}
+    for h in H:
+        p = LOGS / f"{h}.hydra_star_satsuma.err"
+        text = p.read_text(errors="replace") if p.exists() else ""
+        m = re.search(r"c \S+: sim: ([^\n]*)", text)
+        if not m:
+            continue
+        inst[h] = {"line": m.group(1), "vars": int(re.search(r"profile: (\d+) vars", text).group(1))}
+        c = CERTS / f"{h}.hydra_star_satsuma.proof"
+        head = c.open().readline().split() if c.exists() else []
+        if head[:1] == ["esim"]:
+            inst[h]["gates"] = int(head[5])
+    cells = None
+    mcert = CERTS / (MDP.name.split("-")[0] + ".hydra_star_satsuma.proof")
+    if MDP.exists() and mcert.exists():
+        import lzma
+        with lzma.open(MDP, "rt") as f:
+            cl = [[int(x) for x in ln.split()[:-1]] for ln in f if ln[:1] not in ("c", "p") and ln.strip()]
+        cells = [0, 0]  # `g t 208` lines; those citing exactly the four clauses of z = w and (not u or v)
+        for ln in open(mcert):
+            w = ln.split()
+            if w[:3] == ["g", "t", "208"]:
+                z, u, v, x = map(int, w[3:7])
+                cells[0] += 1
+                cells[1] += (sorted(sorted(cl[int(i) - 1]) for i in w[7:])
+                             == sorted(sorted(c) for c in ([-u, v, -z], [x, -z], [u, -x, z], [-v, -x, z])))
+    sfile.write_text(json.dumps({"instances": inst, "mdp_32_12_cells": cells}, indent=0) + "\n")
+if sfile.exists():
+    sj = json.loads(sfile.read_text())
+    sim = sj["instances"]
+    kinds = {"no gates": [], "over the input limit": [], "over the work limit": [], "model": [], "exhausted": []}
+    for h, e in sim.items():
+        ln = e["line"]
+        k = ("no gates" if "(no gates" in ln else "over the input limit" if "over the input limit" in ln else
+             "over the work limit" if "for the work limit" in ln else "model" if "model at pattern" in ln else "exhausted")
+        assert k != "exhausted" or "no input pattern" in ln, ln
+        kinds[k].append(h)
+    print(f"\n== sim: read the clauses of {len(sim)} instances: " + ", ".join(f"{k} {len(v)}" for k, v in kinds.items()))
+    dsec = [float(re.search(r"([0-9.]+)ms\)", sim[h]["line"]).group(1)) / 1000
+            for k in ("no gates", "over the input limit", "over the work limit") for h in kinds[k]]
+    dhand = sum(1 for k in ("no gates", "over the input limit", "over the work limit") for h in kinds[k] if h in hand)
+    und = sorted(int(re.match(r"does not apply \((\d+) undefined", sim[h]["line"]).group(1)) for h in kinds["over the input limit"])
+    print(f"  declines: {len(dsec)}, {sum(dsec):.1f} s in all, median {st.median(dsec):.2f} s, max {max(dsec):.2f} s; "
+          f"{dhand} of them hand-offs; over the input limit: {und[0]} to {und[-1]} undefined variables")
+    other = [star[h]["name"][:28] for h in kinds["exhausted"] if star[h].get("prover") != "sim"]
+    print(f"  exhausted and then answered by another stage: {len(other)} {other}")
+    frac = sorted(float(a) / float(b) for a, b in
+                  (re.search(r"model at pattern (\S+) of (\S+)", sim[h]["line"]).groups() for h in kinds["model"]))
+    print(f"  the {len(frac)} sweeps that ended at a model stopped after {frac[0]:.1%} to {frac[-1]:.1%} of the patterns")
+    print("  exhausted sweeps of 20 s or more: instance, inputs, variables, gates, constraints, word operations, s, per s, words a block")
+    rates = []
+    for h in sorted(kinds["exhausted"], key=lambda h: star[h]["name"]):
+        e = sim[h]
+        n, cons, secs = re.search(r"(\d+) inputs: no input pattern satisfies the (\d+) constraints \(([0-9.]+)s", e["line"]).groups()
+        n, cons, secs = int(n), int(cons), float(secs)
+        if secs < 20 or "gates" not in e:
+            continue
+        ops = 2 ** (n - 6) * (e["gates"] + cons)
+        lw = 0  # the block size, as sim.rs picks it
+        while lw < 10 and (e["vars"] << (lw + 4)) <= (1 << 20) and 6 + lw < n:
+            lw += 1
+        rates.append(ops / secs)
+        print(f"    {star[h]['name'][:36]:36} {n:2d} {e['vars']:5d} {e['gates']:5d} {cons:2d} {ops:.3e} {secs:5.1f} {ops / secs:.2e} {1 << lw:4d}")
+    print(f"  {len(rates)} sweeps: {min(rates):.2e} to {max(rates):.2e} word operations per second; "
+          f"1e12 word operations take {1e12 / max(rates):.0f} to {1e12 / min(rates):.0f} s")
+    print("  the work limit of 1e12 word operations admits, by inputs: "
+          + ", ".join(f"{n}: {int(1e12 // 2 ** (n - 6)):,}" for n in (28, 30, 32, 34, 36, 38, 40)) + " gates and constraints")
+    if sj.get("mdp_32_12_cells"):
+        a, b = sj["mdp_32_12_cells"]
+        print(f"  mdp-32-12-unsat: {a} gates with table 208 in its certificate, {b} of them cite exactly the four clauses of z = w and (not u or v)")
 
 # the 2026 rules: ESIM and LINP are not accepted.  With --no-sim-unsat sim
 # sweeps and then hands on: the sweep's time plus satsuma's.

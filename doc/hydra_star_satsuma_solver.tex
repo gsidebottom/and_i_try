@@ -3,9 +3,11 @@
 % stages and the satsuma-iter+kissat fall-through.
 % Build: tectonic doc/hydra_star_satsuma_solver.tex
 % Numbers and figure: doc/hydra_star_satsuma_solver_figures.py --cactus
+% Worked examples of sec:sim: doc/hydra_star_satsuma_solver_examples.py
 % Written 2026-11-29 from the run main_2026_scored_star_full
 % (doc/competition/main_2026_scored_star_full/); the certification section
-% (sec:certs) added the same day when the last checks finished.
+% (sec:certs) added the same day when the last checks finished.  The sim
+% subsection (sec:sim) rewritten 2026-11-30 with worked examples and figures.
 \documentclass[10pt]{article}
 \usepackage[margin=2.4cm]{geometry}
 \usepackage{amsmath,amssymb}
@@ -15,6 +17,8 @@
 \usepackage{enumitem}
 \usepackage{microtype}
 \usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,decorations.pathreplacing}
 \usepackage[hidelinks]{hyperref}
 \urlstyle{same}
 \setlist{itemsep=2pt,topsep=3pt}
@@ -23,6 +27,53 @@
 \newcommand{\hs}{\texttt{hydra\_star\_satsuma}}
 \newcommand{\hcs}{\texttt{hydra\_circuit\_satsuma}}
 \newcommand{\sats}{\texttt{satsuma}}
+% Logic gates for the circuit figures of sec:sim.  A pic named G has the
+% coordinates G-a and G-b (arguments), G-o (output) and G-c (centre).
+\tikzset{
+  wire/.style={line width=0.5pt},
+  gateline/.style={line width=0.6pt, line join=round},
+  gatefill/.style={fill=white},
+  dot/.style={circle, fill, inner sep=0pt, minimum size=2.6pt},
+  peel/.style={circle, draw, line width=0.4pt, inner sep=0.7pt, font=\scriptsize},
+  pics/and gate/.style={code={
+    \draw[gateline, gatefill] (0,-0.4) -- (0.45,-0.4)
+      arc[start angle=-90, end angle=90, radius=0.4] -- (0,0.4) -- cycle;
+    \coordinate (-a) at (0,0.2);
+    \coordinate (-b) at (0,-0.2);
+    \coordinate (-o) at (0.85,0);
+    \coordinate (-c) at (0.44,0);
+  }},
+  pics/or gate/.style={code={
+    \draw[gateline, gatefill] (0,-0.4) .. controls (0.35,-0.4) and (0.65,-0.3) .. (0.9,0)
+      .. controls (0.65,0.3) and (0.35,0.4) .. (0,0.4)
+      .. controls (0.16,0.15) and (0.16,-0.15) .. cycle;
+    \coordinate (-a) at (0.09,0.2);
+    \coordinate (-b) at (0.09,-0.2);
+    \coordinate (-o) at (0.9,0);
+    \coordinate (-c) at (0.46,0);
+  }},
+  pics/xor gate/.style={code={
+    \draw[gateline, gatefill] (0.11,-0.4) .. controls (0.46,-0.4) and (0.76,-0.3) .. (1.01,0)
+      .. controls (0.76,0.3) and (0.46,0.4) .. (0.11,0.4)
+      .. controls (0.27,0.15) and (0.27,-0.15) .. cycle;
+    \draw[gateline] (0,-0.4) .. controls (0.16,-0.15) and (0.16,0.15) .. (0,0.4);
+    \coordinate (-a) at (0.09,0.2);
+    \coordinate (-b) at (0.09,-0.2);
+    \coordinate (-o) at (1.01,0);
+    \coordinate (-c) at (0.57,0);
+  }},
+  pics/not gate/.style={code={
+    \draw[gateline, gatefill] (0,-0.3) -- (0.52,0) -- (0,0.3) -- cycle;
+    \draw[gateline, gatefill] (0.6,0) circle[radius=0.08];
+    \coordinate (-a) at (0,0);
+    \coordinate (-o) at (0.68,0);
+  }},
+  pics/buffer gate/.style={code={
+    \draw[gateline, gatefill] (0,-0.3) -- (0.52,0) -- (0,0.3) -- cycle;
+    \coordinate (-a) at (0,0);
+    \coordinate (-o) at (0.52,0);
+  }},
+}
 
 \title{\bfseries hydra\_star\_satsuma: Linear Algebra and Exhaustive\\
   Simulation in Front of the 2026 Winner}
@@ -125,25 +176,539 @@ admits it only when no clause has mixed polarity, no clause is a unit,
 and the positive clauses share one prime length.
 
 \subsection{sim}
+\label{sec:sim}
 
-sim reads gates off the clauses: complete XORs on two to four variables,
-AND/OR gates with their three clauses, and \emph{cells}, functions of up
-to four variables justified by clauses that force the output under every
-assignment of the arguments. Cardinality counters and the four-input
-gates of the datapath instances are cells. It orients the gates by
-peeling: a gate with a variable that occurs in no other remaining gate
-defines that variable. Variables no gate defines are inputs, unless unit
-propagation fixes them; unit clauses and clauses in no gate are
-constraints.
+A CNF that encodes a circuit has a variable for each wire, and the clauses
+of each gate make the gate's output a function of its arguments. A value
+for each input of the circuit then leaves one value for every other
+variable. So with $n$ inputs there are $2^n$ assignments to try, one for
+each input \emph{pattern}, and trying them all decides the formula. sim
+recovers the gates from the clauses, finds the inputs, and tries every
+pattern, 64 to a machine word. This subsection follows the tactic on a
+formula of 20 clauses and then gives each step in full.
 
-With $n \le 40$ inputs, the sweep evaluates the gates on all $2^n$
-patterns, 64 patterns to a 64-bit word. A pattern that passes every
-constraint is a model, checked against every clause before the answer.
-When none passes, the formula is unsatisfiable, and the gates, constants,
-inputs and constraints, each tied to clauses of the formula, are an ESIM
-certificate. The sweep may take up to about a fifth of the time limit,
-$10^{12}$ word operations at 5000\,s on one thread; a larger circuit goes
-to the engine without a sweep.
+\paragraph{A worked example.}
+Figure~\ref{fig:miter} compares two circuits on the inputs $a$, $b$ and
+$c$: $x = (a \land b) \lor (a \land c)$ and $y = a \land (b \lor c)$. The
+gate $d = x \oplus y$ is 1 on the patterns where the two differ, and a
+unit clause asks for $d = 1$. The two circuits compute the same function,
+so the formula is unsatisfiable. A formula of this kind is a \emph{miter}.
+The 21 equivalence checks that sim refutes on the scored list are miters
+with 28 to 33 inputs.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small]
+  \pic (P) at (2.6,3.4) {and gate};
+  \pic (Q) at (2.6,2.2) {and gate};
+  \pic (R) at (2.6,0.9) {or gate};
+  \pic (X) at (4.9,2.8) {or gate};
+  \pic (Y) at (4.9,0.5) {and gate};
+  \pic (D) at (7.1,1.65) {xor gate};
+  \node[left] at (0,3.6) {$a$};
+  \node[left] at (0,3.2) {$b$};
+  \node[left] at (0,2.0) {$c$};
+  \draw[wire] (0,3.6) -- (P-a);
+  \draw[wire] (0.9,3.6) node[dot]{} |- (Q-a);
+  \draw[wire] (0.9,2.4) node[dot]{} |- (Y-b);
+  \draw[wire] (0,3.2) -- (P-b);
+  \draw[wire] (1.3,3.2) node[dot]{} |- (R-a);
+  \draw[wire] (0,2.0) -- (Q-b);
+  \draw[wire] (1.7,2.0) node[dot]{} |- (R-b);
+  \draw[wire] (P-o) -- ++(0.55,0) |- (X-a);
+  \draw[wire] (Q-o) -- ++(0.55,0) |- (X-b);
+  \draw[wire] (R-o) -- ++(0.5,0) |- (Y-a);
+  \draw[wire] (X-o) -- ++(0.6,0) |- (D-a);
+  \draw[wire] (Y-o) -- ++(0.65,0) |- (D-b);
+  \draw[wire] (D-o) -- ++(0.8,0) node[right] {$d$, asked to be 1};
+  \node[above, inner sep=2pt] at ($(P-o)+(0.28,0)$) {$p$};
+  \node[above, inner sep=2pt] at ($(Q-o)+(0.28,0)$) {$q$};
+  \node[above, inner sep=2pt] at ($(R-o)+(0.25,0)$) {$r$};
+  \node[above, inner sep=2pt] at ($(X-o)+(0.3,0)$) {$x$};
+  \node[above, inner sep=2pt] at ($(Y-o)+(0.32,0)$) {$y$};
+  \node[peel] at (P-c) {6};
+  \node[peel] at (Q-c) {5};
+  \node[peel] at (R-c) {3};
+  \node[peel] at (X-c) {4};
+  \node[peel] at (Y-c) {2};
+  \node[peel] at (D-c) {1};
+\end{tikzpicture}
+
+\bigskip
+{\small
+\begin{tabular}{llr}
+\toprule
+gate & its clauses & numbers \\
+\midrule
+$p = a \land b$ & $(p \lor \lnot a \lor \lnot b)$, $(\lnot p \lor a)$, $(\lnot p \lor b)$ & 1--3 \\
+$q = a \land c$ & $(q \lor \lnot a \lor \lnot c)$, $(\lnot q \lor a)$, $(\lnot q \lor c)$ & 4--6 \\
+$x = p \lor q$ & $(\lnot x \lor p \lor q)$, $(x \lor \lnot p)$, $(x \lor \lnot q)$ & 7--9 \\
+$r = b \lor c$ & $(\lnot r \lor b \lor c)$, $(r \lor \lnot b)$, $(r \lor \lnot c)$ & 10--12 \\
+$y = a \land r$ & $(y \lor \lnot a \lor \lnot r)$, $(\lnot y \lor a)$, $(\lnot y \lor r)$ & 13--15 \\
+$d = x \oplus y$ & $(\lnot d \lor x \lor y)$, $(d \lor \lnot x \lor y)$,
+   $(d \lor x \lor \lnot y)$, $(\lnot d \lor \lnot x \lor \lnot y)$ & 16--19 \\
+$d$ is true & $(d)$ & 20 \\
+\bottomrule
+\end{tabular}}
+\caption{The example \texttt{miter}. Top: two circuits for one function and an XOR
+of their outputs. The circled numbers give the order in which peeling
+removes the gates; evaluation runs in the reverse order. Bottom: the 20
+clauses of its CNF, where $a$, $b$, $c$, $p$, $q$, $x$, $r$, $y$, $d$ are the
+variables 1 to 9.}
+\label{fig:miter}
+\end{figure}
+
+The CNF writes each gate as three or four clauses, 20 in all, listed under
+the circuit in Figure~\ref{fig:miter}. The solver is given the 20 clauses and
+nothing else: not the gates, and not which variables are inputs. sim works
+as follows.
+
+\emph{Gates.} Clauses 16 to 19 are four clauses on the same three
+variables, each with an odd number of negations. They are false on exactly
+the four assignments with $x \oplus y \oplus d = 1$, so together they say
+$x \oplus y \oplus d = 0$: an XOR gate, with no variable marked as its
+output. Clause 1 has three literals, and clauses 2 and 3 pair the negation
+of its first literal with the negation of each of the other two: together
+they say $p = a \land b$. Clauses 7 to 9 have the same shape with every
+sign flipped, $\lnot x = \lnot p \land \lnot q$, which is $x = p \lor q$.
+The tactic reads one XOR gate and five AND/OR gates from clauses 1 to 19.
+
+\emph{Orientation.} The variable $d$ occurs in one gate only, the XOR, so
+the XOR defines it: $d = x \oplus y$. With that gate removed, $y$ occurs
+in one gate only, which defines it, and so on. The gates go in the order
+$d$, $y$, $r$, $x$, $q$, $p$, the circled numbers of
+Figure~\ref{fig:miter}, and are evaluated in the reverse order. No gate
+defines $a$, $b$ or $c$: these are the inputs. Clause 20 belongs to no
+gate: it is the one constraint.
+
+\emph{Sweep.} Three inputs give 8 patterns, numbered so that $a$ is bit 0
+of the pattern's number, $b$ bit 1 and $c$ bit 2. The tactic holds one
+machine word for each variable, and bit $i$ of the word is the variable's
+value under pattern $i$. A gate is then one operation on words, and it
+computes the gate's output under all 8 patterns at once:
+
+\begin{center}
+\small
+\begin{tabular}{llcc}
+\toprule
+variable & operation on words & value under patterns 0 to 7 & word, hexadecimal \\
+\midrule
+$a$ & input & \texttt{0 1 0 1 0 1 0 1} & \texttt{AA} \\
+$b$ & input & \texttt{0 0 1 1 0 0 1 1} & \texttt{CC} \\
+$c$ & input & \texttt{0 0 0 0 1 1 1 1} & \texttt{F0} \\
+$p$ & $a$ and $b$ & \texttt{0 0 0 1 0 0 0 1} & \texttt{88} \\
+$q$ & $a$ and $c$ & \texttt{0 0 0 0 0 1 0 1} & \texttt{A0} \\
+$x$ & $p$ or $q$ & \texttt{0 0 0 1 0 1 0 1} & \texttt{A8} \\
+$r$ & $b$ or $c$ & \texttt{0 0 1 1 1 1 1 1} & \texttt{FC} \\
+$y$ & $a$ and $r$ & \texttt{0 0 0 1 0 1 0 1} & \texttt{A8} \\
+$d$ & $x$ xor $y$ & \texttt{0 0 0 0 0 0 0 0} & \texttt{00} \\
+\midrule
+\multicolumn{4}{l}{\texttt{miter\_bug}, where $r = b \land c$:} \\
+$r$ & $b$ and $c$ & \texttt{0 0 0 0 0 0 1 1} & \texttt{C0} \\
+$y$ & $a$ and $r$ & \texttt{0 0 0 0 0 0 0 1} & \texttt{80} \\
+$d$ & $x$ xor $y$ & \texttt{0 0 0 1 0 1 0 0} & \texttt{28} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\emph{Answer.} The constraint asks for a pattern whose bit of $d$ is 1.
+The word of $d$ is 0, so no pattern passes and the formula has no model.
+The solver logs
+\begin{Code}
+c hydra_star_satsuma: sim: 1 XOR and 5 AND/OR gates, 0 cells, 3 inputs: no input pattern
+  satisfies the 1 constraints (0.0s, 1 thread(s)): unsatisfiable; the ESIM certificate is held
+  while the other tactics try
+\end{Code}
+and, as no later stage decides the formula, answers UNSAT with an ESIM
+certificate, which both checkers accept. The listing gives the certificate
+in its left column and explains each line in its right column.
+
+\begin{center}
+\small
+\begin{tabular}{ll}
+\toprule
+\texttt{esim 1 9 3 1 6 1} & format 1; 9 variables, 3 inputs, 1 constant, 6 gates, 1 check \\
+\texttt{k 9 20} & unit propagation makes $d$ true, by clause 20 \\
+\texttt{i 1 2 3} & the inputs $a$, $b$, $c$ \\
+\texttt{g a 4 1 2 1 2 3} & $p = a \land b$, justified by clauses 1, 2, 3 \\
+\texttt{g a 5 1 3 4 5 6} & $q = a \land c$ \\
+\texttt{g a -6 -4 -5 7 8 9} & $\lnot x = \lnot p \land \lnot q$, that is $x = p \lor q$ \\
+\texttt{g a -7 -2 -3 10 11 12} & $r = b \lor c$ \\
+\texttt{g a 8 1 7 13 14 15} & $y = a \land r$ \\
+\texttt{g x 0 9 6 8 16 17 18 19} & $d = x \oplus y \oplus 0$, justified by clauses 16 to 19 \\
+\texttt{t 20} & the check: clause 20, $(d)$, is to be false under every pattern \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\emph{A satisfiable variant.} The example \texttt{miter\_bug} gives the
+second circuit a bug: $r = b \land c$ in place of $b \lor c$. The last
+three rows of the table above give the words that change. The word of $d$
+is now \texttt{28}, with bits 3 and 5 set: the circuits differ on those
+two patterns. The sweep takes the lowest, pattern 3, which is $a = 1$,
+$b = 1$, $c = 0$, and evaluates the six gates on it once more. The result
+is the model
+\begin{Code}
+v 1 2 -3 4 -5 6 -7 -8 9 0
+\end{Code}
+which the solver tests against all 20 clauses before it answers SAT.
+
+\paragraph{The steps in full.}
+Figure~\ref{fig:simflow} shows the tactic as a whole. On the example
+every step succeeds. On other formulas the tactic can decline, and the
+formula then goes on to the later stages unchanged. In the run of
+\S\ref{sec:results} it declined at two places: where it read no gates,
+and where the circuit had too many inputs or too many patterns to sweep.
+The paragraphs below take the steps in order.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\footnotesize,
+    simbox/.style={draw, rounded corners=2pt, align=center, inner sep=4pt,
+                   minimum height=11mm, line width=0.5pt},
+    simnote/.style={align=center, inner sep=2pt},
+    arr/.style={-{Stealth[length=5pt]}, line width=0.5pt}]
+  \node[simnote] (cnf) {clauses};
+  \node[simbox, right=5mm of cnf] (read) {read gates\\and cells};
+  \node[simbox, right=6mm of read] (orient) {orient: order,\\inputs, constants,\\constraints};
+  \node[simbox, right=6mm of orient] (fit) {at most 40 inputs,\\within the\\work limit?};
+  \node[simbox, right=9mm of fit] (sweep) {sweep the\\$2^n$ patterns};
+  \node[simnote, anchor=west] (sat) at ($(sweep.east)+(0.8,0.6)$) {a pattern passes:\\model, SAT};
+  \node[simnote, anchor=west] (unsat) at ($(sweep.east)+(0.8,-0.6)$) {none passes:\\ESIM, UNSAT};
+  \node[simnote] (on) at ($(orient.south)+(0,-0.95)$) {the later stages, then the engine};
+  \draw[arr] (cnf) -- (read);
+  \draw[arr] (read) -- (orient);
+  \draw[arr] (orient) -- (fit);
+  \draw[arr] (fit) -- node[above, font=\scriptsize] {yes} (sweep);
+  \draw[arr] (sweep.east) -- (sat.west);
+  \draw[arr] (sweep.east) -- (unsat.west);
+  \draw[arr] (read.south) |- node[pos=0.25, left, font=\scriptsize] {no gates} (on.west);
+  \draw[arr] (fit.south) |- node[pos=0.25, right, font=\scriptsize] {no} (on.east);
+\end{tikzpicture}
+\caption{The sim tactic: its steps, its two answers, and where it
+declines.}
+\label{fig:simflow}
+\end{figure}
+
+\paragraph{Reading gates.}
+The profile admits sim on a formula with at most a million clauses, one of
+them of three literals, and enough short clauses for gates to define all
+but 40 of its variables; a gate takes a clause of three to five literals
+or two of two literals. The count is skipped where the formula has unit
+clauses, because unit propagation can fix any number of variables. The
+tactic then indexes the clauses of two to four literals by their variable
+sets and reads three kinds of gate.
+
+\begin{itemize}
+\item \emph{XOR.} A complete XOR on $k$ variables is $2^{k-1}$ clauses on
+  those variables, one for each sign pattern of one parity. With an odd
+  number of negations in each clause the variables sum to 0 modulo 2, and
+  with an even number to 1. The tactic reads complete XORs on three and
+  four variables. It also reads an XOR on three variables where one of the
+  four clauses is missing and the formula has a clause on two of the
+  missing clause's literals, which implies it; \texttt{two-trees-1023v}
+  has 165 of these. The shorter clause says more than the XOR, so it stays
+  a constraint as well. On two variables, $(a \lor \lnot b)$ and
+  $(\lnot a \lor b)$ say $a = b$, and $(a \lor b)$ and
+  $(\lnot a \lor \lnot b)$ say $a \ne b$.
+\item \emph{AND/OR.} A clause $(o \lor \lnot l_1 \lor \lnot l_2)$ with the
+  two clauses $(\lnot o \lor l_1)$ and $(\lnot o \lor l_2)$ says
+  $o = l_1 \land l_2$, where $o$, $l_1$ and $l_2$ are literals. With
+  negative literals this is an OR, a NAND, a NOR, or a gate with a negated
+  argument.
+\item \emph{Cells}, read from the clauses that the first two kinds leave.
+\end{itemize}
+
+\noindent A formula with no XOR on three or four variables, no AND/OR gate
+and no cell has no gates, and the tactic declines.
+
+\paragraph{Cells.}
+Encodings also contain functions that are neither XOR nor AND/OR, each
+written as a few clauses on its own variables. The counter of
+disagreements in \texttt{mdp-32-12-unsat} is 392 copies of the function
+$z = w \land (\lnot u \lor v)$, each written as
+\[
+  (\lnot u \lor v \lor \lnot z), \quad (w \lor \lnot z), \quad
+  (u \lor \lnot w \lor z), \quad (\lnot v \lor \lnot w \lor z).
+\]
+A set of variables, with the clauses that lie inside it, is a \emph{cell}
+when one of the variables is a function of the others: under every
+assignment of the others, some clause contains the variable and has all
+its other literals false, so that it forces the variable's value. The
+forced values are the function's truth table:
+
+\begin{center}
+\small
+\begin{tabular}{cccll}
+\toprule
+$u$ & $v$ & $w$ & a clause whose other literals are all false & it forces \\
+\midrule
+0 & 0 & 0 & $(w \lor \lnot z)$ & $z = 0$ \\
+1 & 0 & 0 & $(w \lor \lnot z)$ & $z = 0$ \\
+0 & 1 & 0 & $(w \lor \lnot z)$ & $z = 0$ \\
+1 & 1 & 0 & $(w \lor \lnot z)$ & $z = 0$ \\
+0 & 0 & 1 & $(u \lor \lnot w \lor z)$ & $z = 1$ \\
+1 & 0 & 1 & $(\lnot u \lor v \lor \lnot z)$ & $z = 0$ \\
+0 & 1 & 1 & $(u \lor \lnot w \lor z)$ & $z = 1$ \\
+1 & 1 & 1 & $(\lnot v \lor \lnot w \lor z)$ & $z = 1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Row $u + 2v + 4w$ of the table is bit $u + 2v + 4w$ of a number:
+$11010000_2 = 208$. The example \texttt{cell} is a miter of this cell
+against the two gates $t = \lnot u \lor v$ and $z' = w \land t$. sim
+refutes it, and its certificate has the line
+\texttt{g t 208 4 1 2 3 1 2 3 4}: variable 4 is the table 208 of the
+variables 1, 2 and 3, justified by clauses 1 to 4. The certificate of
+\texttt{mdp-32-12-unsat} has 392 such lines. No variable other than $z$
+is a function of the others here. With $z = 0$, $u = 1$ and $v = 0$, for
+instance, no clause forces $w$.
+
+The tactic looks for cells among the clauses of two to five literals that
+no XOR or AND/OR gate took. The candidate sets are the variable set of
+each such clause, and the unions of two or three of those sets that share
+a variable and have at most five variables together. Smaller sets go
+first, and a clause goes to one cell at most. A cell of five variables is
+a gate of four arguments, such as $x = a \land \mathrm{majority}(b, c, d)$;
+four of the datapath instances have 59 to 170 of them. A clause of a cell
+that the cell's function does not imply stays a constraint.
+
+\paragraph{Orientation.}
+A gate read from clauses is a relation among its variables. To evaluate
+the gates the tactic needs to know which variable each gate computes, and
+an order in which every argument is computed before it is read. The
+variable numbers give neither: an instance may number its variables in any
+order. An XOR can
+define any one of its variables from the others, an AND/OR gate only its
+output, and a cell any variable that is a function of the others.
+
+The tactic \emph{peels}. It takes a variable that occurs in one remaining
+gate only, where that gate can define it. The gate then defines the
+variable and is removed. No remaining gate reads that variable, so the
+removed gate is evaluated after all of them: the evaluation order is the
+reverse of the removal order. A circuit always has such a variable, the
+output of the last gate in a topological order, so a formula that is a
+circuit is peeled to the end, whatever its variables are called. The
+variables that no gate defines are the inputs.
+
+Where no variable qualifies and gates remain, every remaining variable
+occurs in two or more gates or cannot be defined by its gate; XORs that
+form a cycle are an example. The tactic then makes one gate a constraint,
+the one whose removal leaves the most variables with a single gate that
+can define them, and goes on peeling. In \texttt{two-trees-1023v} the
+1{,}022 XORs form cycles and peeling leaves 88 inputs, over the limit; the
+XOR stage solves that instance by elimination.
+
+\paragraph{Constants and pinned gates.}
+Unit propagation runs on the whole formula. If it finds a conflict, the
+tactic declines and leaves the refutation to the engine. A variable that
+unit propagation fixes and no gate defines is a \emph{constant}: it has
+one value through the sweep and is not an input.
+
+A unit clause on the output of a gate \emph{pins} the gate. As written,
+the gate computes its output, and the unit clause is a constraint that
+some patterns fail. With the constant substituted, the gate relates its
+arguments instead: an XOR with a known output makes one argument a
+function of the other, and an AND with an argument known true makes its
+output equal to its other argument. A gate read this way can define a
+variable that would otherwise be an input, and each input less halves the
+sweep. The tactic orients the gates twice, as written and with the
+constants substituted, and keeps the reading with fewer inputs, or on a
+tie the one that leaves fewer gates and clauses as constraints.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small]
+  % as written
+  \node[anchor=west] at (-0.3,2.35) {as written: inputs $a$, $b$, $c$};
+  \pic (T) at (1.0,1.2) {xor gate};
+  \pic (U) at (3.2,1.0) {and gate};
+  \pic (M) at (5.3,0.8) {xor gate};
+  \node[left] at (0,1.4) {$a$};
+  \node[left] at (0,1.0) {$b$};
+  \node[left] at (0,0.2) {$c$};
+  \draw[wire] (0,1.4) -- (T-a);
+  \draw[wire] (0,1.0) -- (T-b);
+  \draw[wire] (T-o) -- (U-a);
+  \draw[wire] (0,0.2) -- (2.6,0.2) |- (U-b);
+  \draw[wire] (2.6,0.2) node[dot]{} -- (4.7,0.2) |- (M-b);
+  \draw[wire] (U-o) -- (M-a);
+  \draw[wire] (M-o) -- ++(0.45,0) node[right] {$m = 1$};
+  \node[above, inner sep=2pt] at ($(T-o)+(0.6,0)$) {$t = 1$};
+  \node[above, inner sep=2pt] at ($(U-o)+(0.55,0)$) {$u$};
+  % with the constants substituted
+  \begin{scope}[xshift=9.2cm]
+    \node[anchor=west] at (-0.3,2.35) {with $t = 1$, $m = 1$ substituted: inputs $a$, $c$};
+    \pic (N) at (1.0,1.5) {not gate};
+    \pic (B) at (1.0,0.5) {buffer gate};
+    \begin{scope}[gatefill/.style={fill=black!15}]
+      \pic (C) at (3.4,0.3) {xor gate};
+    \end{scope}
+    \node[left] at (0,1.5) {$a$};
+    \node[left] at (0,0.5) {$c$};
+    \draw[wire] (0,1.5) -- (N-a);
+    \draw[wire] (N-o) -- ++(0.5,0) node[right] {$b$};
+    \draw[wire] (0,0.5) -- (B-a);
+    \draw[wire] (B-o) -- (C-a);
+    \draw[wire] (0.5,0.5) node[dot]{} |- (C-b);
+    \draw[wire] (C-o) -- ++(0.4,0) node[right] {must be 1};
+    \node[above, inner sep=2pt] at ($(B-o)+(0.8,0)$) {$u$};
+  \end{scope}
+\end{tikzpicture}
+\caption{The example \texttt{pinned}. Left: the gates as written, with the
+outputs $t$ and $m$ pinned true by unit clauses. Right: the reading sim
+keeps. The first XOR defines $b = \lnot a$, the AND defines $u = c$, and
+the second XOR, in grey, is the constraint $u \oplus c = 1$.}
+\label{fig:pinned}
+\end{figure}
+
+Figure~\ref{fig:pinned} is the example \texttt{pinned}:
+$t = a \oplus b$, $u = t \land c$ and $m = u \oplus c$, with unit clauses
+on $t$ and $m$. Where $a \oplus b = 1$, $u$ equals $c$, so
+$m = u \oplus c$ is 0 and the unit clause on $m$ fails. Unit propagation
+does not find that. As written the formula has three inputs, $a$, $b$
+and $c$; \texttt{pinned\_no\_units}, the same clauses without the two
+unit clauses, reads with these three. With $t = 1$ and $m = 1$ substituted, the first XOR reads
+$b = \lnot a$, the AND reads $u = c$, and the second XOR is the
+constraint $u \ne c$: two inputs, four patterns, and none passes. In the
+certificate, \texttt{g b 1 2 1 1 2 3 4} says that variable 2 is the
+negation of variable 1, by clauses 1 to 4, \texttt{g b 0 5 3 5 6 7} says
+that variable 5 equals variable 3, by clauses 5 to 7, and
+\texttt{t 8 9 10 11} lists the four clauses of the second XOR as checks.
+
+\texttt{par32-4} has 791 constants. As written it has 89 inputs, and with
+the constants substituted 32, within the limits below: sim finds its model
+in 47\,s.
+
+\paragraph{Constraints.}
+The constraints are what the formula says beyond the oriented gates: the
+unit clauses on variables that are not constants, the clauses that belong
+to no gate, the gates that peeling made constraints, the clauses of a cell
+that say more than its function, and the clauses that substitution leaves
+over. Every model of the formula passes all of them under its own input
+pattern.
+
+\paragraph{The sweep.}
+The sweep holds words of 64 bits for each variable: bit $i$ of a word is
+the variable's value under the $i$-th of 64 patterns. The first six inputs
+have the constant words \texttt{AAAA\ldots}, \texttt{CCCC\ldots},
+\texttt{F0F0\ldots}, \texttt{FF00\ldots}, \texttt{FFFF0000\ldots} and
+\texttt{FFFFFFFF00000000}, whose bits run through the 64 combinations of
+six values as the words \texttt{AA}, \texttt{CC}, \texttt{F0} of the
+example run through 8. Every other input is all zeros or all ones in a
+word. An XOR or AND/OR gate is at most four machine operations on whole
+words, and a cell is a tree of two-way selections between words, 7 for
+three arguments and 15 for four. The constraints are combined into one
+mask word, whose bit $i$ stays 1 while pattern $i$ passes. A mask that is
+not 0 ends the sweep.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small]
+  \draw[line width=0.5pt] (0,0) rectangle (6.6,0.6);
+  \draw[line width=0.5pt] (6.6,0) rectangle (9.6,0.6);
+  \draw[line width=0.5pt] (9.6,0) rectangle (12.6,0.6);
+  \node at (3.3,0.3) {block number};
+  \node at (8.1,0.3) {word in the block};
+  \node at (11.1,0.3) {bit in the word};
+  \node[above, font=\footnotesize] at (0.45,0.6) {bit $n - 1$};
+  \node[above, font=\footnotesize] at (12.25,0.6) {bit 0};
+  \draw[decorate, decoration={brace, amplitude=4pt, mirror}] (0.05,-0.1) --
+    node[below=5pt, align=center] {$n - 6 - \ell$ inputs,\\constant through a block} (6.55,-0.1);
+  \draw[decorate, decoration={brace, amplitude=4pt, mirror}] (6.65,-0.1) --
+    node[below=5pt, align=center] {$\ell$ inputs, each\\constant in a word} (9.55,-0.1);
+  \draw[decorate, decoration={brace, amplitude=4pt, mirror}] (9.65,-0.1) --
+    node[below=5pt, align=center] {6 inputs, the six\\constant words} (12.55,-0.1);
+\end{tikzpicture}
+\caption{The number of an input pattern, $n$ bits, one for each input. A
+block is $2^\ell$ words for each variable, $64 \times 2^\ell$ patterns.}
+\label{fig:blocks}
+\end{figure}
+
+Figure~\ref{fig:blocks} shows how the $2^n$ patterns are laid out. The low
+six bits of a pattern's number are its bit position in a word. The next
+$\ell$ bits choose a word in a \emph{block} of $2^\ell$ words, and the
+remaining bits number the blocks. The tactic evaluates one block at a
+time, each gate as a loop over the block's $2^\ell$ words, and takes the
+blocks in increasing order. It picks $\ell \le 10$ so that one block's
+words for all variables take at most 1\,MiB, to keep them in the
+processor's cache. \texttt{bwmdm\_28\_2} has 32 inputs and 3{,}082
+variables, so $\ell = 5$: a block is 32 words for each variable, 2{,}048
+patterns, and there are $2^{21}$ blocks. With \texttt{--sim-threads} $N$,
+$N$ threads take blocks from a shared counter; the run of
+\S\ref{sec:results} used one thread.
+
+\paragraph{Cost and limits.}
+A sweep of $n \ge 6$ inputs is $2^{n-6}$ words for each gate and each
+constraint. Count a gate or a constraint on one word as one word
+operation. \texttt{bwmdm\_28\_2}, with 32 inputs, 3{,}049 gates and 2
+constraints, then costs $2^{26} \times 3{,}051 = 2.0 \times 10^{11}$ word
+operations, and its sweep took 73\,s. The 19 exhausted sweeps of the run
+that took 20\,s or more ran at 2.7 to $3.4 \times 10^9$ word operations
+per second, on a performance core with ten jobs at a time. Each further
+input doubles the cost, and nothing about the circuit shortens it: an
+unsatisfiable formula costs the whole sweep. A satisfiable one stops at the first block with a model; the
+22 satisfiable sweeps of the run stopped after 3\% to 96\% of the
+patterns.
+
+Two limits apply before a sweep starts. The circuit may have at most 40
+inputs, and the sweep may cost at most $10^{12}$ word operations: on one
+thread and for a time limit of $T$ seconds the limit is
+$\min(2 \times 10^8\,T,\; 10^{12})$. At the measured rate $10^{12}$ word
+operations take 5 to 6 minutes. The work limit admits these circuits:
+
+\begin{center}
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+inputs & 28 & 30 & 32 & 34 & 36 & 38 & 40 \\
+\midrule
+gates and constraints, at most & 238{,}418 & 59{,}604 & 14{,}901 & 3{,}725 & 931 & 232 & 58 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent A circuit over either limit goes on without a sweep.
+\texttt{mdp-36-10-unsat} has 36 inputs and about 1{,}200 gates, so it is
+over the work limit on one thread. A sweep also stops 5\,s before the time
+limit.
+
+\paragraph{Answers.}
+A pattern that passes is a candidate model. The tactic evaluates the gates
+once more on that pattern alone, and the solver tests the result against
+every clause before it answers SAT. An error in the reading could
+therefore cost time and could not give a wrong SAT answer.
+
+When no pattern passes, the formula is unsatisfiable: its clauses imply
+every constant, gate and constraint, so a model would pass under its own
+input pattern. The constants, inputs, gates and constraints, each with
+the clauses that justify it, are an ESIM certificate
+(\S\ref{sec:certificates}), which lists the clauses of the constraints
+as its checks. Before the solver holds the certificate it
+runs the checker's tests that need no sweep on it. The answer is then
+held (\S\ref{sec:pipeline}): the later stages still try, and the solver
+answers UNSAT with the ESIM certificate where they decline.
+
+\paragraph{In the run of \S\ref{sec:results}.}
+sim read the clauses of 199 of the 400 instances; on the others the
+profile ruled it out or linmod answered first. It found no gates on 54. On
+90 it read gates and counted more than 40 inputs, from 50 to 244{,}432. On
+3 the circuit had at most 40 inputs and was over the work limit. It swept
+the other 52: 22 sweeps ended at a model and 30 exhausted the patterns.
+Four of the 30 are \texttt{lights-out} instances that the XOR stage then
+refuted with a VeriPB proof, which leaves the 26 ESIM refutations. The 147
+declines took 98.5\,s in all and 0.35\,s at the median; 143 of them are
+hand-offs (\S\ref{sec:overhead}).
+
+\paragraph{The examples.}
+The formulas \texttt{miter}, \texttt{miter\_bug}, \texttt{cell},
+\texttt{pinned} and \texttt{pinned\_no\_units} are in
+\path{doc/hydra_star_satsuma_solver_examples/}.
+The script \path{doc/hydra_star_satsuma_solver_examples.py} writes them,
+runs the solver on each with only sim switched on, and runs both ESIM
+checkers on each certificate; the log lines, models and certificates
+quoted above are its output.
 
 \section{Certificates}
 \label{sec:certificates}

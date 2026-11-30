@@ -7,7 +7,9 @@
 % Written 2026-11-29 from the run main_2026_scored_star_full
 % (doc/competition/main_2026_scored_star_full/); the certification section
 % (sec:certs) added the same day when the last checks finished.  The sim
-% subsection (sec:sim) rewritten 2026-11-30 with worked examples and figures.
+% subsection (sec:sim) rewritten 2026-11-30 with worked examples and figures,
+% and with the ESIM format in full: its lines, the checkers' tests, and
+% certificates that pass and that fail.
 \documentclass[10pt]{article}
 \usepackage[margin=2.4cm]{geometry}
 \usepackage{amsmath,amssymb}
@@ -685,10 +687,252 @@ every constant, gate and constraint, so a model would pass under its own
 input pattern. The constants, inputs, gates and constraints, each with
 the clauses that justify it, are an ESIM certificate
 (\S\ref{sec:certificates}), which lists the clauses of the constraints
-as its checks. Before the solver holds the certificate it
+as its checks; the next paragraphs give its format. Before the solver holds the certificate it
 runs the checker's tests that need no sweep on it. The answer is then
 held (\S\ref{sec:pipeline}): the later stages still try, and the solver
 answers UNSAT with the ESIM certificate where they decline.
+
+\paragraph{The ESIM format.}
+An ESIM certificate is a text file. Its first line is a header, and every
+other line is of one of four kinds, named by its first word: \texttt{k}
+states a constant, \texttt{i} names inputs, \texttt{g} states a gate, and
+\texttt{t} names check clauses. A gate line has five forms, named by its
+second word. These nine lines are the whole format:
+
+\begin{center}
+\small
+\begin{tabular}{@{}>{\footnotesize\ttfamily}l p{8.7cm}@{}}
+\toprule
+\multicolumn{1}{@{}l}{line} & what it states \\
+\midrule
+esim 1 <nv> <inputs> <constants> <gates> <checks> & the header: format 1; no variable is above \texttt{<nv>}; then the numbers of inputs, constants, gates and check clauses in the lines that follow \\
+k <literal> <clause> & a constant: the literal is true in every model, forced by the clause \\
+i <variable> ... & inputs: the variables whose patterns are tried \\
+g u <table> <out> <a> <b> <c> <d> <clause> ... & a gate: \texttt{<out>} is entry $a + 2b + 4c + 8d$ of the table, a number from 0 to 65535; the clauses justify it \\
+g t <table> <out> <a> <b> <c> <clause> ... & \texttt{<out>} is entry $a + 2b + 4c$ of the table, from 0 to 255 \\
+g x <k> <out> <a> <b> <clause> ... & \texttt{<out>} is $a \oplus b \oplus k$, where $k$ is 0 or 1 \\
+g b <k> <out> <a> <clause> ... & \texttt{<out>} is $a \oplus k$: a copy of $a$, or its negation \\
+g a <out> <a> <b> <clause> ... & \texttt{<out>} is $a \land b$, where all three are literals \\
+t <clause> ... & checks: clauses of which one is to be false under each pattern \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Variables and literals are DIMACS numbers. In a \texttt{g a}
+line a negative number is a negated variable, and a \texttt{k} line with a
+negative literal states a constant that is false, as \texttt{k -7 15} in
+the certificate of \texttt{cell}. A clause is named by its
+number in the formula's file, counting from 1. A line that starts with
+\texttt{c} is a comment, and empty lines are skipped. The four counts of
+the header must equal what the lines give. Inputs and check clauses may be
+spread over several \texttt{i} and \texttt{t} lines; the solver writes 16
+to a line. Lines of different kinds may be mixed. Within a kind the order
+has a meaning: the constants are in the order of propagation, the $j$-th
+input named, counting from 0, is bit $j$ of a pattern's number, and the
+gates are in the order of evaluation. Figure~\ref{fig:esim} shows a
+certificate with eight of the nine lines, each beside the part of the
+circuit it states. The ninth, \texttt{g b}, is in the certificate of
+\texttt{pinned} above.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small,
+    cellbox/.style={draw, line width=0.6pt, align=center, inner sep=3pt},
+    cline/.style={font=\footnotesize\ttfamily, inner sep=1.5pt}]
+  \node[cellbox, minimum width=2.6cm, minimum height=1.6cm] (X) at (3.9,3.0)
+    {$x = a \land{}$\\$\mathrm{majority}(b, c, d)$};
+  \node[cellbox, minimum width=2.6cm, minimum height=1.2cm] (M) at (3.9,1.1)
+    {$m = {}$\\$\mathrm{majority}(b, c, d)$};
+  \pic (Y) at (6.1,0.9) {and gate};
+  \pic (O) at (8.3,1.9) {xor gate};
+  \node[left] at (0,3.6) {$a$, 1};
+  \node[left] at (0,3.2) {$b$, 2};
+  \node[left] at (0,2.8) {$c$, 3};
+  \node[left] at (0,2.4) {$d$, 4};
+  \draw[wire] (0,3.6) -- (2.6,3.6);
+  \draw[wire] (0,3.2) -- (2.6,3.2);
+  \draw[wire] (0,2.8) -- (2.6,2.8);
+  \draw[wire] (0,2.4) -- (2.6,2.4);
+  \draw[wire] (0.9,3.6) node[dot]{} -- (0.9,-0.15) -- (5.4,-0.15) |- (Y-b);
+  \draw[wire] (1.9,3.2) node[dot]{} |- (2.6,1.5);
+  \draw[wire] (1.6,2.8) node[dot]{} |- (2.6,1.1);
+  \draw[wire] (1.3,2.4) node[dot]{} |- (2.6,0.7);
+  \draw[wire] (5.2,1.1) -- (Y-a);
+  \draw[wire] (5.2,3.0) -- (7.7,3.0) |- (O-a);
+  \draw[wire] (Y-o) -- (7.7,0.9) |- (O-b);
+  \draw[wire] (O-o) -- ++(0.6,0) node[right] {$o$, 8};
+  \node[above, inner sep=2pt] at (6.3,3.0) {$x$, 5};
+  \node[above, inner sep=2pt] at (5.65,1.1) {$m$, 6};
+  \node[above, inner sep=2pt] at (7.32,0.9) {$y$, 7};
+  \node[cline, anchor=south west] at (-0.75,3.95) {i 1 2 3 4};
+  \node[cline, anchor=south, yshift=1.5pt] at (X.north) {g u 43136 5 1 2 3 4 1 2 5 3 6 4 7};
+  \node[cline, anchor=south west, yshift=1.5pt] at (M.north west) {g t 232 6 2 3 4 8 11 9 12 10 13};
+  \node[cline, anchor=north west] at (5.7,0.42) {g a 7 1 6 14 15 16};
+  \node[cline, anchor=south west] at (7.9,2.45) {g x 0 8 5 7 17 18 19 20};
+  \node[cline, anchor=north west] at (9.85,1.65) {k 8 21};
+  \node[cline, anchor=north west] at (9.85,1.3) {t 21};
+\end{tikzpicture}
+\caption{The certificate of the example \texttt{maj}, which compares
+$x = a \land \mathrm{majority}(b, c, d)$, written as one cell of seven
+clauses, with the same function as two gates. Each line of the certificate
+is beside the part of the circuit it states; its header is
+\texttt{esim 1 8 4 1 4 1}. Clause 21 is the unit clause on $o$.}
+\label{fig:esim}
+\end{figure}
+
+\paragraph{What the checkers test.}
+Both checkers are run as \texttt{esim\_check FORMULA.cnf CERTIFICATE},
+the Verus one under the name \texttt{esim\_check\_rs}. They make the same
+five tests, in this order. A checker prints \texttt{s VERIFIED UNSAT} and
+exits with status 0 when all five pass, and prints
+\texttt{s NOT VERIFIED} and exits with status 1 otherwise.
+
+\begin{enumerate}[itemsep=2pt,topsep=3pt]
+\item \emph{Constants}, in the order of the \texttt{k} lines: every
+  literal of the cited clause, other than the constant's own literal, is
+  false by the constants before this line. The clause then forces that
+  literal in every model.
+\item \emph{Inputs}: each is a variable up to \texttt{<nv>}. The Verus
+  checker takes at most 62 of them.
+\item \emph{Gates}, in the order of the \texttt{g} lines: each argument is
+  a constant, an input, or the output of an earlier gate. And under each
+  of the 16 assignments of $a$, $b$, $c$ and $d$, some cited clause forces
+  the output to the table's entry: every literal of that clause is the
+  output's literal with the entry's sign, or a literal on an argument that
+  the assignment makes false, or a literal that the constants make false.
+\item \emph{Checks}: every variable of a check clause is a constant, an
+  input, or the output of a gate.
+\item \emph{The sweep}: for each of the $2^n$ patterns the checker gives
+  the constants their values and input $j$ bit $j$ of the pattern's
+  number, evaluates the gates in order, and requires a check clause with
+  every literal false.
+\end{enumerate}
+
+\noindent Take test 3 on the line \texttt{g a 4 1 2 1 2 3} of
+\texttt{miter}, $p = a \land b$. Under $a = 1$, $b = 1$ the entry is 1,
+and clause 1, $(p \lor \lnot a \lor \lnot b)$, forces it: $\lnot a$ and
+$\lnot b$ are false, and $p$ is the output's literal with the entry's
+sign. Under the other assignments the entry is 0, and clause 2 or clause 3
+forces it. The table in the paragraph on cells is this test on the line
+\texttt{g t 208 4 1 2 3 1 2 3 4}. A variable may be a constant and the
+output of a gate at once, as $d$ is in \texttt{miter}; the sweep then uses
+the gate's value.
+
+The five tests show the formula unsatisfiable. Suppose it had a model. The
+model's values on the inputs are one of the patterns. Under that pattern
+the checker's values are the model's: the constants by test 1, the inputs
+by the choice of the pattern, and the output of each gate in turn by
+test 3. Test 5 finds a check clause false under that pattern, and by
+test 4 all its variables have the model's values. So the model makes a
+clause of the formula false, which a model does not. The soundness
+theorems of \S\ref{sec:certificates} are this argument, proved in Lean and
+in Verus.
+
+\paragraph{Tables and short forms.}
+A table is a number. Its bit $e$ is the gate's output at entry $e$, and
+entry $e = a + 2b + 4c + 8d$ is the assignment of the arguments whose
+values are the binary digits of $e$. Figure~\ref{fig:table} shows the
+table of the first gate of \texttt{maj}.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=0.66cm, y=0.44cm, font=\footnotesize]
+  \foreach \e/\t in {15/1,14/0,13/1,12/0,11/1,10/0,9/0,8/0,7/1,6/0,5/0,4/0,3/0,2/0,1/0,0/0} {
+    \pgfmathtruncatemacro{\col}{15-\e}
+    \pgfmathtruncatemacro{\da}{mod(\e,2)}
+    \pgfmathtruncatemacro{\db}{mod(div(\e,2),2)}
+    \pgfmathtruncatemacro{\dc}{mod(div(\e,4),2)}
+    \pgfmathtruncatemacro{\dd}{div(\e,8)}
+    \node at (\col,5.1) {\e};
+    \node at (\col,4) {\dd};
+    \node at (\col,3) {\dc};
+    \node at (\col,2) {\db};
+    \node at (\col,1) {\da};
+    \ifnum\t=1 \fill[black!15] (\col-0.5,-0.75) rectangle (\col+0.5,0.45); \fi
+    \draw[line width=0.4pt] (\col-0.5,-0.75) rectangle (\col+0.5,0.45);
+    \node at (\col,-0.15) {\texttt{\t}};
+  }
+  \node[left] at (-0.8,5.1) {entry $e$};
+  \node[left] at (-0.8,4) {$d$};
+  \node[left] at (-0.8,3) {$c$};
+  \node[left] at (-0.8,2) {$b$};
+  \node[left] at (-0.8,1) {$a$};
+  \node[left] at (-0.8,-0.15) {bit $e$ of the table};
+  \node[right] at (15.7,-0.15) {$= 43136$};
+\end{tikzpicture}
+\caption{The table of \texttt{g u 43136 5 1 2 3 4}. The function
+$a \land \mathrm{majority}(b, c, d)$ is 1 at the entries 7, 11, 13 and 15,
+and $2^7 + 2^{11} + 2^{13} + 2^{15} = 43136$.}
+\label{fig:table}
+\end{figure}
+
+The other four forms are short forms of \texttt{g u}. Both readers turn
+each into a table of four arguments in which the unused arguments repeat
+$a$, and keep its cited clauses:
+
+\begin{center}
+\small
+\begin{tabular}{lll}
+\toprule
+short form & what the readers make of it & the gate \\
+\midrule
+\texttt{g t} $T$ $o$ $a$ $b$ $c$ & \texttt{g u} $257\,T$ $o$ $a$ $b$ $c$ $a$ & a function of three arguments \\
+\texttt{g x 0} $o$ $a$ $b$ & \texttt{g u 26214} $o$ $a$ $b$ $a$ $a$ & $o = a \oplus b$ \\
+\texttt{g x 1} $o$ $a$ $b$ & \texttt{g u 39321} $o$ $a$ $b$ $a$ $a$ & $o = \lnot(a \oplus b)$ \\
+\texttt{g b 0} $o$ $a$ & \texttt{g u 43690} $o$ $a$ $a$ $a$ $a$ & $o = a$ \\
+\texttt{g b 1} $o$ $a$ & \texttt{g u 21845} $o$ $a$ $a$ $a$ $a$ & $o = \lnot a$ \\
+\texttt{g a} $o$ $a$ $b$ & \texttt{g u 34952} $o$ $a$ $b$ $a$ $a$ & $o = a \land b$, all three positive \\
+\texttt{g a -6 -4 -5} & \texttt{g u 61166 6 4 5 4 4} & $x = p \lor q$ in \texttt{miter} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The table $257\,T$ is $T$ twice, once for $d = 0$ and once for
+$d = 1$. Every row of the table occurs in the five certificates of this
+subsection. The script of the examples writes each of them with every gate
+as a \texttt{g u} line, and both checkers accept all five as before. They also accept the certificate of
+\texttt{miter} with a comment, its kinds of line mixed and its inputs on
+two lines.
+
+\paragraph{Certificates the checkers reject.}
+The script also writes nine certificates that fail one test each: seven
+changes to the certificate of \texttt{miter}, and two certificates for
+\texttt{miter\_bug}, which is satisfiable. Both checkers answer
+\texttt{s NOT VERIFIED} on all nine.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+certificate & what it states & the test it fails \\
+\midrule
+\texttt{miter\_unforced\_constant} & adds \texttt{k 1 2}: $a$ is true by clause 2, $(\lnot p \lor a)$ & 1: $\lnot p$ is not false \\
+\texttt{miter\_missing\_input} & names two inputs, \texttt{i 1 2} & 3: $c$ has no value for the gate of $q$ \\
+\texttt{miter\_gate\_too\_early} & puts the gate of $x$ before those of $p$ and $q$ & 3: $p$ and $q$ have no value yet \\
+\texttt{miter\_wrong\_function} & \texttt{g x 1 9 6 8}: $d = \lnot(x \oplus y)$ & 3: nothing forces $d = 0$ at $x = 1$, $y = 0$ \\
+\texttt{miter\_borrowed\_clauses} & \texttt{g a 4 1 2 4 5 6}: $p$ by the clauses of $q$ & 3: none of them forces $p$ \\
+\texttt{miter\_no\_check} & no \texttt{t} line & 5: no clause to find false \\
+\texttt{miter\_true\_check} & \texttt{t 1} in place of \texttt{t 20} & 5: pattern 0 satisfies clause 1 \\
+\texttt{miter}, on \texttt{miter\_bug} & the certificate of \texttt{miter}, unchanged & 3: clauses 10 to 12 say $r = b \land c$ \\
+\texttt{miter\_bug\_own} & the circuit of \texttt{miter\_bug}, check 20 alone & 5: patterns 3 and 5 satisfy clause 20 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The last row shows what the sweep adds to the other tests.
+\texttt{miter\_bug\_closed} is \texttt{miter\_bug} with two more clauses,
+21 and 22, each false on one of its two models. sim refutes it, and both
+checkers accept its certificate, which states the circuit of
+\texttt{miter\_bug} and ends in \texttt{t 20 21 22}.
+\texttt{miter\_bug\_own} is that certificate with \texttt{t 20} alone,
+offered for \texttt{miter\_bug}. Its constants and gates cite the same
+clauses and pass tests 1 to 3 as before, and the sweep rejects it at
+patterns 3 and 5, the two models. No certificate passes for a satisfiable
+formula: that is what the soundness theorems say.
+
+A file that the readers cannot read is an error and not a rejection. On
+\texttt{miter\_bad\_count}, whose header says three inputs where its lines
+name two, both checkers print the reason and exit with status 2.
 
 \paragraph{In the run of \S\ref{sec:results}.}
 sim read the clauses of 199 of the 400 instances; on the others the
@@ -702,13 +946,12 @@ declines took 98.5\,s in all and 0.35\,s at the median; 143 of them are
 hand-offs (\S\ref{sec:overhead}).
 
 \paragraph{The examples.}
-The formulas \texttt{miter}, \texttt{miter\_bug}, \texttt{cell},
-\texttt{pinned} and \texttt{pinned\_no\_units} are in
-\path{doc/hydra_star_satsuma_solver_examples/}.
-The script \path{doc/hydra_star_satsuma_solver_examples.py} writes them,
-runs the solver on each with only sim switched on, and runs both ESIM
-checkers on each certificate; the log lines, models and certificates
-quoted above are its output.
+The directory \path{doc/hydra_star_satsuma_solver_examples/} holds the
+seven formulas named in this subsection and their certificates. The script
+\path{doc/hydra_star_satsuma_solver_examples.py} writes the formulas, runs
+the solver on each with only sim switched on, writes the changed
+certificates, and runs both ESIM checkers on every certificate. The log
+lines, models, certificates and verdicts quoted above are its output.
 
 \section{Certificates}
 \label{sec:certificates}
@@ -743,7 +986,8 @@ given the constants before it; the inputs; the gates in evaluation order,
 each a truth table of four arguments with the clauses that justify it;
 and the check clauses. The checker verifies the constants and gates
 against the clauses, then sweeps every input pattern itself and requires
-a false check clause under each.
+a false check clause under each. \S\ref{sec:sim} gives the format line by
+line, the checkers' tests, and certificates that pass and that fail.
 
 \paragraph{Checkers.} Each format has two checkers. \texttt{linp\_check}
 and \texttt{esim\_check} are written in Lean 4, and their soundness

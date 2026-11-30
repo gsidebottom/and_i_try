@@ -131,7 +131,10 @@ pattern can be tried.
 - The sweep evaluates 64 patterns a word in blocks that fit the cache.
 
 `doc/hydra_star_satsuma_solver.pdf`, section 3.2, follows the tactic on
-worked examples, with figures and the measured cost of the sweep.
+worked examples, with figures and the measured cost of the sweep. It also
+gives the ESIM format line by line, the checkers' five tests, and
+certificates that pass and that fail, all in
+`doc/hydra_star_satsuma_solver_examples/`.
 
 A pattern that passes every constraint gives a model, and the solver checks
 the model against every clause before it answers SAT. So a wrong recognition

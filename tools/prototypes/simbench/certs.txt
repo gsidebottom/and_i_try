@@ -1,0 +1,5 @@
+bwmdm_28_2.sanitized /Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full/certs/a08d0fcc98fe0ce9c53b2fd0c69ccc4b.hydra_star_satsuma.proof
+mdp-32-12-unsat /Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full/certs/425c81fc3af7f5124b6282583d80df11.hydra_star_satsuma.proof
+sbdp4_136_2.sanitized /Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full/certs/5ab5ac8d66c7e375037f12a536baf721.hydra_star_satsuma.proof
+sbdp4_61_2.sanitized /Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full/certs/27495ba0093076d2e39a9b218e521ee2.hydra_star_satsuma.proof
+gus-md5-08 /Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full/certs/0aea4286a11d91ee8fa356d5db046373.hydra_star_satsuma.proof

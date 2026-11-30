@@ -9,7 +9,9 @@
 % (sec:certs) added the same day when the last checks finished.  The sim
 % subsection (sec:sim) rewritten 2026-11-30 with worked examples and figures,
 % and with the ESIM format in full: its lines, the checkers' tests, and
-% certificates that pass and that fail.
+% certificates that pass and that fail.  The same day the sweep was changed
+% to go from block to block; sec:sim describes it ("From block to block"),
+% and the run of sec:results predates it.
 \documentclass[10pt]{article}
 \usepackage[margin=2.4cm]{geometry}
 \usepackage{amsmath,amssymb}
@@ -593,7 +595,7 @@ pattern.
 
 \paragraph{The sweep.}
 The sweep holds words of 64 bits for each variable: bit $i$ of a word is
-the variable's value under the $i$-th of 64 patterns. The first six inputs
+the variable's value under the $i$-th of 64 patterns. Six inputs
 have the constant words \texttt{AAAA\ldots}, \texttt{CCCC\ldots},
 \texttt{F0F0\ldots}, \texttt{FF00\ldots}, \texttt{FFFF0000\ldots} and
 \texttt{FFFFFFFF00000000}, whose bits run through the 64 combinations of
@@ -632,33 +634,155 @@ Figure~\ref{fig:blocks} shows how the $2^n$ patterns are laid out. The low
 six bits of a pattern's number are its bit position in a word. The next
 $\ell$ bits choose a word in a \emph{block} of $2^\ell$ words, and the
 remaining bits number the blocks. The tactic evaluates one block at a
-time, each gate as a loop over the block's $2^\ell$ words, and takes the
-blocks in increasing order. It picks $\ell \le 10$ so that one block's
+time, a gate as a loop over the block's $2^\ell$ words. It picks
+$\ell \le 10$ so that one block's
 words for all variables take at most 1\,MiB, to keep them in the
 processor's cache. \texttt{bwmdm\_28\_2} has 32 inputs and 3{,}082
 variables, so $\ell = 5$: a block is 32 words for each variable, 2{,}048
-patterns, and there are $2^{21}$ blocks. With \texttt{--sim-threads} $N$,
-$N$ threads take blocks from a shared counter; the run of
-\S\ref{sec:results} used one thread.
+patterns, and there are $2^{21}$ blocks.
+
+\paragraph{From block to block.}
+A block's patterns differ in $6 + \ell$ inputs, the \emph{block inputs}.
+The other $n - 6 - \ell$ inputs, the \emph{outer inputs}, are constant
+through a block and tell the blocks apart. Say that a gate \emph{depends
+on} an input when the input is one of its arguments, or one of its
+arguments is the output of a gate that depends on it. The block inputs
+have the same words in every block. So from one block to another the
+words of a gate can change only if the gate depends on an outer input
+that changed.
+
+The tactic uses this. It takes the blocks in an order in which one outer
+input changes at a time, and at each block it evaluates only the gates
+that depend on that input. Number the outer inputs from 0 and the blocks
+from 0. Block $b$ has outer input $c$ at bit $c$ of
+$b \oplus \lfloor b/2 \rfloor$, the Gray code of $b$. Blocks $b - 1$ and
+$b$ then differ in one outer input, and its number is the number of zero
+bits at the low end of $b$ (Figure~\ref{fig:gray}, left). Outer input 0
+changes at every second block, input 1 at every fourth, and input $c$ at
+one block in $2^{c+1}$.
+
+Which input gets which number therefore decides the cost. For each input
+the tactic counts the gates and constraints that depend on it. The
+$6 + \ell$ inputs with the most are the block inputs: their patterns are
+in every block whatever the order. Of the others, the one with the
+fewest is outer input 0, the next is outer input 1, and so on. A circuit
+with at most $6 + \ell$ inputs has no outer inputs and one block, and its
+inputs take their words in the order of their variables, as $a$, $b$ and
+$c$ do in the example.
+
+\begin{figure}[ht]
+\centering
+\begin{minipage}[b]{0.36\textwidth}
+\centering
+\small
+\begin{tabular}{rccl}
+\toprule
+$b$ & binary & outer inputs & changes \\
+    &        & 2\,1\,0      & \\
+\midrule
+0 & \texttt{000} & \texttt{000} & \\
+1 & \texttt{001} & \texttt{001} & input 0 \\
+2 & \texttt{010} & \texttt{011} & input 1 \\
+3 & \texttt{011} & \texttt{010} & input 0 \\
+4 & \texttt{100} & \texttt{110} & input 2 \\
+5 & \texttt{101} & \texttt{111} & input 0 \\
+6 & \texttt{110} & \texttt{101} & input 1 \\
+7 & \texttt{111} & \texttt{100} & input 0 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[b]{0.62\textwidth}
+\centering
+\begin{tikzpicture}[x=0.285cm, y=0.0016cm, font=\footnotesize]
+  % gates that depend on each input of bwmdm_28_2, fewest first:
+  % doc/hydra_star_satsuma_solver_figures.py, "== sim: block order"
+  \foreach \v [count=\i from 0] in {815, 836, 851, 916, 954, 1001, 1022, 1024, 1040, 1061, 1062,
+      1140, 1149, 1155, 1177, 1188, 1192, 1203, 1218, 1236, 1242} {
+    \draw[line width=0.4pt] (\i,0) rectangle ++(0.72,\v);
+  }
+  \foreach \v [count=\i from 21] in {1248, 1253, 1260, 1264, 1276, 1365, 1415, 1420, 1488, 1728, 1772} {
+    \draw[line width=0.4pt, fill=black!25] (\i,0) rectangle ++(0.72,\v);
+  }
+  \draw[line width=0.4pt] (-0.4,0) -- (32.2,0);
+  \draw[line width=0.4pt] (-0.4,0) -- (-0.4,2000);
+  \foreach \t/\lab in {0/0, 1000/{1{,}000}, 2000/{2{,}000}} {
+    \draw[line width=0.4pt] (-0.4,\t) -- (-0.75,\t) node[left] {\lab};
+  }
+  \node[anchor=south west] at (0,2050) {gates that depend on the input, of 3{,}049};
+  \node[below] at (0.36,0) {0};
+  \node[below] at (1.36,0) {1};
+  \node[below] at (2.36,0) {2};
+  \node[below] at (20.36,0) {20};
+  \draw[decorate, decoration={brace, amplitude=4pt, mirror}] (0,-330) --
+    node[below=5pt, align=center] {21 outer inputs:\\input $c$ changes at one block in $2^{c+1}$} (20.72,-330);
+  \draw[decorate, decoration={brace, amplitude=4pt, mirror}] (21,-330) --
+    node[below=5pt, align=center] {11 block\\inputs} (31.72,-330);
+\end{tikzpicture}
+\end{minipage}
+\caption{Left: the first eight blocks of a sweep with three outer inputs.
+Block $b$ has them at the Gray code of $b$, and one of them changes from
+each block to the next. Right: the 32 inputs of \texttt{bwmdm\_28\_2} by
+the number of gates that depend on them. The 11 with the most are the
+block inputs; of the others, the one that changes most often is the one
+with the fewest.}
+\label{fig:gray}
+\end{figure}
+
+Gates and constraints that depend on no outer input are evaluated once,
+before the first block. The blocks are taken in \emph{chunks} of 1{,}024
+consecutive blocks. At the first block of a chunk the tactic sets every
+outer input and evaluates every gate and constraint that depends on one;
+after that it goes from block to block. For each outer input that
+changes inside a chunk, ten of them in a chunk of 1{,}024 blocks, it
+keeps the gates that depend on that input as a list of their own, in
+evaluation order, and a block reads one such list from end to end. Where
+the lists would take more than 256\,MiB the chunks are shorter. With
+\texttt{--sim-threads} $N$, $N$ threads take chunks from a shared
+counter, and where there are few blocks the chunks are shorter, so that
+there are 16 or more for each thread. The run of \S\ref{sec:results}
+used one thread.
+
+A constraint depends on inputs as a gate does. Its \emph{level} is the
+lowest number among the outer inputs it depends on. The tactic keeps one
+mask for each level that some constraint has: the patterns of the block
+that pass the constraints of that level and of the levels above it. When
+outer input $c$ changes, the masks above level $c$ stay, and the
+constraints at level $c$ and below are tested again. The mask of the
+lowest level is the one that ends the sweep when it is not 0.
+
+On \texttt{bwmdm\_28\_2} each input has between 815 and 1{,}772 of the
+3{,}049 gates depending on it (Figure~\ref{fig:gray}, right). The 21
+outer inputs have 815, 836, 851 and so on up to 1{,}242, and the sum
+$815/2 + 836/4 + 851/8 + \cdots$ is 842. With the two constraints, which
+are tested at every block, and the first block of each chunk, a block
+evaluates 846 gates and constraints on average in place of 3{,}051.
+
+None of this is in the certificate. An ESIM certificate lists the inputs
+in the order of their variables and the gates in the order of the
+orientation, and the checkers evaluate every gate under every pattern.
 
 \paragraph{Cost and limits.}
-A sweep of $n \ge 6$ inputs is $2^{n-6}$ words for each gate and each
-constraint. Count a gate or a constraint on one word as one word
-operation. \texttt{bwmdm\_28\_2}, with 32 inputs, 3{,}049 gates and 2
-constraints, then costs $2^{26} \times 3{,}051 = 2.0 \times 10^{11}$ word
-operations, and its sweep took 73\,s. The 19 exhausted sweeps of the run
-that took 20\,s or more ran at 2.7 to $3.4 \times 10^9$ word operations
-per second, on a performance core with ten jobs at a time. Each further
-input doubles the cost, and nothing about the circuit shortens it: an
-unsatisfiable formula costs the whole sweep. A satisfiable one stops at the first block with a model; the
-22 satisfiable sweeps of the run stopped after 3\% to 96\% of the
-patterns.
+Count a gate or a constraint on one word as one word operation. With
+every gate and constraint evaluated at every block, a sweep of
+$n \ge 6$ inputs is $2^{n-6}$ word operations for each of them:
+\texttt{bwmdm\_28\_2}, with 32 inputs, 3{,}049 gates and 2
+constraints, costs $2^{26} \times 3{,}051 = 2.0 \times 10^{11}$. The run
+of \S\ref{sec:results} was made that way, before the tactic went from
+block to block. In it the sweep of \texttt{bwmdm\_28\_2} took 73\,s, and
+the 19 exhausted sweeps that took 20\,s or more ran at 2.7 to
+$3.4 \times 10^9$ word operations per second, on a performance core with
+ten jobs at a time. Each further input doubles the number of blocks. An
+unsatisfiable formula costs the whole sweep. A satisfiable one stops at
+the first block with a model; the 22 satisfiable sweeps of the run
+stopped after 3\% to 96\% of the patterns.
 
 Two limits apply before a sweep starts. The circuit may have at most 40
 inputs, and the sweep may cost at most $10^{12}$ word operations: on one
 thread and for a time limit of $T$ seconds the limit is
-$\min(2 \times 10^8\,T,\; 10^{12})$. At the measured rate $10^{12}$ word
-operations take 5 to 6 minutes. The work limit admits these circuits:
+$\min(2 \times 10^8\,T,\; 10^{12})$. At the rate measured in the run
+$10^{12}$ word operations take 5 to 6 minutes. The limit is on the count
+with every gate at every block, as it was in the run, so it admits the
+same circuits whatever going from block to block saves:
 
 \begin{center}
 \small
@@ -672,9 +796,10 @@ gates and constraints, at most & 238{,}418 & 59{,}604 & 14{,}901 & 3{,}725 & 931
 \end{center}
 
 \noindent A circuit over either limit goes on without a sweep.
-\texttt{mdp-36-10-unsat} has 36 inputs and about 1{,}200 gates, so it is
-over the work limit on one thread. A sweep also stops 5\,s before the time
-limit.
+\texttt{mdp-36-10-unsat} has 36 inputs and about 1{,}200 gates,
+$1.3 \times 10^{12}$ word operations by that count, so it is over the
+work limit on one thread. From block to block its sweep would be
+$7.9 \times 10^{11}$. A sweep also stops 5\,s before the time limit.
 
 \paragraph{Answers.}
 A pattern that passes is a candidate model. The tactic evaluates the gates
@@ -944,6 +1069,52 @@ Four of the 30 are \texttt{lights-out} instances that the XOR stage then
 refuted with a VeriPB proof, which leaves the 26 ESIM refutations. The 147
 declines took 98.5\,s in all and 0.35\,s at the median; 143 of them are
 hand-offs (\S\ref{sec:overhead}).
+
+\paragraph{The same sweeps from block to block.}
+The run made its 52 sweeps with every gate at every block. Made again
+from block to block, on the same formulas, they give the same answers.
+The 30 that exhaust the patterns cost $9.4 \times 10^{11}$ word
+operations in place of $3.5 \times 10^{12}$, 27\%:
+
+\begin{center}
+\small
+\begin{tabular}{lrrr}
+\toprule
+family & sweeps & inputs & share of the word operations \\
+\midrule
+\texttt{multiplier-circuit-miters} & 12 & 28 to 32 & 4.6\% to 31.5\% \\
+\texttt{datapath-equivalence-checking} & 6 & 28 to 33 & 4.9\% to 26.6\% \\
+\texttt{multiplier-equivalence-checking} & 2 & 32 & 20.5\% to 27.3\% \\
+\texttt{hard-cep} & 1 & 28 & 9.4\% \\
+\texttt{minimum-disagreement-parity} & 2 & 32 to 33 & 56.8\% to 66.8\% \\
+\texttt{lights-out} & 4 & 23 to 24 & 67.5\% to 98.9\% \\
+\texttt{cryptography}, \texttt{graph-coloring}, \texttt{philips} & 3 & 16 to 20 & 38.3\% to 50.2\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The certificates are, byte for byte, those of the run for the
+26 ESIM refutations and those of the earlier sweep for the four
+\texttt{lights-out} instances.
+
+For the 22 sweeps that end at a model the order of the blocks also
+decides where the model is met. They now stop after 1\% to 85\% of the
+patterns, 42\% on average; in the run they stopped after 3\% to 96\%, 37\%
+on average. A block of these circuits costs 30\% to 99\% of its word
+operations: 85\% to 91\% in the 11 \texttt{xor-shifting} circuits, where
+most gates depend on each input. The 22 sweeps cost
+$8.5 \times 10^{11}$ word operations to their models in place of
+$1.1 \times 10^{12}$.
+
+Of the three circuits over the work limit, \texttt{mdp-36-10-unsat}
+would cost $7.9 \times 10^{11}$ word operations of $1.3 \times 10^{12}$,
+and the two \texttt{quad\_res} instances $2.5 \times 10^{12}$ of
+$7.3 \times 10^{12}$ and $5.8 \times 10^{12}$ of $1.7 \times 10^{13}$.
+
+These counts are the tactic's own, from running it alone on each formula
+(\path{tools/prototypes/simab}), and do not depend on the machine. The
+times of \S\ref{sec:results} are those of the run, made before this
+change; the sweeps have not been timed again on performance cores.
 
 \paragraph{The examples.}
 The directory \path{doc/hydra_star_satsuma_solver_examples/} holds the

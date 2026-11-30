@@ -1,0 +1,23 @@
+# simab: the sim tactic alone on a formula, with its CPU time and the word
+# operations of its sweep, to compare two versions of src/hydra_star/sim.rs
+# without building the solver.
+#
+#   cargo build --release                      the tactic of this checkout: simab new FILE.cnf
+#   git show COMMIT:src/hydra_star/sim.rs > src/sim_old.rs
+#   cargo build --release --features old       and that of COMMIT: simab old FILE.cnf
+#
+# sweeps.py runs it over the formulas the tactic sweeps on the scored 2026 list.
+[package]
+name = "simab"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+old = []
+
+[dependencies]
+certcheck = { path = "../../../verus" }
+
+# Stands alone: not a member of the package above it.
+[workspace]

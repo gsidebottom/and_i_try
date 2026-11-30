@@ -16,7 +16,9 @@ The time each tactic took on the instances it handed on is read from the
 run's logs in sat_benchmarks/runs/main_2026_scored_star_full/logs when they
 are there, and kept in stage_times.json beside the copied results.  The
 numbers of section 3.2 on what sim did in the run come from sim's log line
-for each instance, kept the same way in sim_lines.json.
+for each instance, kept the same way in sim_lines.json.  The word operations
+of the same sweeps taken from block to block (section 3.2) are in
+sim_block_order.json, written by tools/prototypes/simab/sweeps.py report.
 """
 import csv
 import json
@@ -178,6 +180,7 @@ print("  the largest: " + ", ".join(f"{star[h]['name'][:36]} {star[h]['prefix_s'
 sfile = STAR / "sim_lines.json"
 CERTS = LOGS.parent / "certs"
 MDP = Path("/Users/greg/projects/sat_benchmarks/425c81fc3af7f5124b6282583d80df11-mdp-32-12-unsat.cnf.xz")
+BWMDM = "a08d0fcc98fe0ce9c53b2fd0c69ccc4b"  # bwmdm_28_2
 if LOGS.exists():
     inst = {}
     for h in H:
@@ -205,7 +208,23 @@ if LOGS.exists():
                 cells[0] += 1
                 cells[1] += (sorted(sorted(cl[int(i) - 1]) for i in w[7:])
                              == sorted(sorted(c) for c in ([-u, v, -z], [x, -z], [u, -x, z], [-v, -x, z])))
-    sfile.write_text(json.dumps({"instances": inst, "mdp_32_12_cells": cells}, indent=0) + "\n")
+    deps = None  # the gates that depend on each input of bwmdm_28_2, fewest first, from its certificate
+    bcert = CERTS / (BWMDM + ".hydra_star_satsuma.proof")
+    if bcert.exists():
+        sup, count = {}, {}
+        for ln in open(bcert):
+            w = ln.split()
+            if w[:1] == ["i"]:
+                for v in map(int, w[1:]):
+                    sup[v], count[v] = {v}, 0
+            elif w[:1] == ["g"]:
+                first = 2 if w[1] == "a" else 3
+                args = w[first + 1:first + 1 + {"u": 4, "t": 3, "x": 2, "b": 1, "a": 2}[w[1]]]
+                sup[abs(int(w[first]))] = on = set().union(*(sup.get(abs(int(v)), set()) for v in args))
+                for v in on:
+                    count[v] += 1
+        deps = sorted(count.values())
+    sfile.write_text(json.dumps({"instances": inst, "mdp_32_12_cells": cells, "bwmdm_28_2_dependents": deps}, indent=0) + "\n")
 if sfile.exists():
     sj = json.loads(sfile.read_text())
     sim = sj["instances"]
@@ -249,6 +268,55 @@ if sfile.exists():
     if sj.get("mdp_32_12_cells"):
         a, b = sj["mdp_32_12_cells"]
         print(f"  mdp-32-12-unsat: {a} gates with table 208 in its certificate, {b} of them cite exactly the four clauses of z = w and (not u or v)")
+
+# The sweep from block to block (sec:sim): what the order of the inputs is on
+# bwmdm_28_2, and the word operations of the run's sweeps redone that way.
+bfile = STAR / "sim_block_order.json"
+if sfile.exists() and bfile.exists():
+    print("\n== sim: from block to block")
+    deps = json.loads(sfile.read_text()).get("bwmdm_28_2_dependents")
+    bo = json.loads(bfile.read_text())["instances"]
+    if deps:
+        e = sim[BWMDM]
+        lw = 0
+        while lw < 10 and (e["vars"] << (lw + 4)) <= (1 << 20) and 6 + lw < len(deps):
+            lw += 1
+        outer = deps[:len(deps) - 6 - lw]
+        gates = sum(d / 2 ** (c + 1) for c, d in enumerate(outer))
+        r = bo[BWMDM]
+        blocks = r["patterns"] / 64 / 2 ** lw
+        print(f"  bwmdm_28_2: gates that depend on each of its {len(deps)} inputs, fewest first: {deps}")
+        print(f"    {6 + lw} block inputs, {len(outer)} outer inputs with {outer[0]} to {outer[-1]}; sum of D(c) / 2^(c+1) = {gates:.1f} of {e['gates']} gates")
+        print(f"    the sweep: {r['work']:.4e} of {r['full_work']:.4e} word operations, {100 * r['work'] / r['full_work']:.1f}%; "
+              f"a block: {r['work'] / blocks / 2 ** lw:.1f} of {r['full_work'] / blocks / 2 ** lw:.0f} gates and constraints")
+    ex = [r for r in bo.values() if r["run"] == "exhausted"]
+    print(f"  the {len(ex)} exhausted sweeps by family: instances, inputs, share of the word operations, least to most")
+    for f in sorted({r["family"] for r in ex}):
+        g = [r for r in ex if r["family"] == f]
+        sh = sorted(r["work"] / r["full_work"] for r in g)
+        ins = sorted({r["inputs"] for r in g})
+        print(f"    {f[:36]:36} {len(g):2d}  {ins[0]:2d} to {ins[-1]:2d}  {100 * sh[0]:5.1f}% to {100 * sh[-1]:5.1f}%")
+    tw, tf = sum(r["work"] for r in ex), sum(r["full_work"] for r in ex)
+    cmp = {k: sum(1 for r in ex if r.get("certificate") == k) for k in ("the run's", "the old sweep's")}
+    print(f"    all {len(ex)}: {tw:.3e} of {tf:.3e} word operations, {100 * tw / tf:.1f}%; certificates byte for byte the same as "
+          f"the run's: {cmp['the run' + chr(39) + 's']}, as the old sweep's where another stage answered in the run: {cmp['the old sweep' + chr(39) + 's']}")
+    big = [r for r in ex if r["full_work"] >= 3e10]
+    print(f"    the {len(big)} of at least 3e10 word operations: {sum(r['work'] for r in big):.3e} of {sum(r['full_work'] for r in big):.3e}, "
+          f"{100 * sum(r['work'] for r in big) / sum(r['full_work'] for r in big):.1f}%")
+    mo = [r for r in bo.values() if "tested" in r]
+    new = sorted(r["tested"] / r["patterns"] for r in mo)
+    old = sorted(r["run_tested"] / r["patterns"] for r in mo)
+    print(f"  the {len(mo)} sweeps that end at a model stop after {100 * new[0]:.1f}% to {100 * new[-1]:.1f}% of the patterns, mean {100 * sum(new) / len(new):.0f}%; "
+          f"in the run {100 * old[0]:.1f}% to {100 * old[-1]:.1f}%, mean {100 * sum(old) / len(old):.0f}%")
+    sh = sorted(r["work"] / r["full_work"] for r in mo)
+    cost = lambda r, key: r[key] / r["patterns"] * (r["work"] if key == "tested" else r["full_work"])
+    print(f"    a block costs {100 * sh[0]:.1f}% to {100 * sh[-1]:.1f}% of its word operations; word operations to the model "
+          f"{sum(cost(r, 'tested') for r in mo):.3e}, in the run {sum(cost(r, 'run_tested') for r in mo):.3e}")
+    xs = sorted(r["work"] / r["full_work"] for r in mo if r["family"] == "xor-shifting")
+    print(f"    the {len(xs)} xor-shifting ones: {100 * xs[0]:.1f}% to {100 * xs[-1]:.1f}%")
+    for r in bo.values():
+        if r["run"] == "declined":
+            print(f"  over the work limit: {r['name'][:30]:30} {r['inputs']} inputs, {r['work']:.3e} of {r['full_work']:.3e} word operations, {100 * r['work'] / r['full_work']:.1f}%")
 
 # the 2026 rules: ESIM and LINP are not accepted.  With --no-sim-unsat sim
 # sweeps and then hands on: the sweep's time plus satsuma's.

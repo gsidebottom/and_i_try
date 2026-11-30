@@ -127,8 +127,11 @@ pattern can be tried.
 - Unit clauses and clauses in no gate, of any length, are constraints.
 - The sweep may cost up to 10^12 word operations on one thread at a
   5000 s limit, 5 to 6 minutes at the rate measured on a performance core;
-  a circuit that needs more is left to the engine.
-- The sweep evaluates 64 patterns a word in blocks that fit the cache.
+  a circuit that needs more is left to the engine. The count is with every
+  gate evaluated at every block.
+- The sweep evaluates 64 patterns a word in blocks that fit the cache, and
+  since 30 November it goes from block to block and evaluates only the
+  gates that depend on the input that changed (below).
 
 `doc/hydra_star_satsuma_solver.pdf`, section 3.2, follows the tactic on
 worked examples, with figures and the measured cost of the sweep. It also
@@ -149,6 +152,126 @@ instead of handing the formula to the engine. `--no-sim-unsat` switches the
 answer off.
 
 The default is one thread, because the competition counts CPU time.
+
+#### The sweep from block to block
+
+Until 30 November the sweep evaluated every gate at every block. A block is
+the patterns of 6 + l inputs, 2^l words for each variable, and the other
+inputs are fixed in it. Now:
+
+- A gate depends on an input when the input is one of its arguments or one
+  of them depends on it. For each input the tactic counts the gates and
+  constraints that depend on it. The 6 + l inputs with the most are the
+  block's inputs. The others are the outer inputs, numbered from 0 from the
+  one with the fewest.
+- Block b has outer input c at bit c of the Gray code of b, b xor b/2. So
+  one outer input changes from each block to the next: input c at one block
+  in 2^(c+1).
+- Going to the next block evaluates only the gates that depend on that
+  input. The constraints are grouped by the lowest-numbered outer input
+  they depend on, with a mask of passing patterns for each group, and the
+  groups above the input that changed are left as they are.
+- The blocks are taken in chunks of 1,024. A thread takes a chunk, sets
+  every outer input and evaluates every gate at its first block. With
+  several threads the chunks are shorter where there are few blocks, 16 or
+  more for each thread.
+- Each outer input that changes inside a chunk, ten of them in a chunk of
+  1,024, has its own copy of the gates that depend on it, in evaluation
+  order, so that a block reads its gates one after the other. Through a
+  list of indices into the one array of gates the sweep took 10% to 14%
+  more cycles on an efficiency core (`xorshift_r14_85`,
+  `fastlec_cep_14_T27_58`, `bwmdm_28_2`). Where the copies would take more
+  than 256 MiB the chunks are shorter.
+- Nothing changes in the certificate, which lists the inputs in variable
+  order and the gates in the orientation's order. The checkers evaluate
+  every gate under every pattern, as before.
+
+The work limit is still on the count with every gate at every block, so
+the tactic sweeps the same formulas as before.
+
+On `bwmdm_28_2` each of the 32 inputs has between 815 and 1,772 of the
+3,049 gates depending on it. The 11 with the most are the block's. A block
+then evaluates 846 gates and constraints on average in place of 3,051:
+5.67e10 word operations in place of 2.05e11, 27.7%.
+
+Checked with the tactic alone, `tools/prototypes/simab`, on the 52 formulas
+whose sweep ended in the run of 29 November
+(`doc/competition/main_2026_scored_star_full/sim_block_order.json`):
+
+- All 52 answers are the same. The 30 certificates are the same byte for
+  byte: 26 as the run's, and 4 as the earlier sweep's where the XOR stage
+  answered in the run.
+- The 30 exhausted sweeps cost 9.4e11 word operations in place of 3.5e12,
+  26.7%.
+
+| family | sweeps | inputs | share of the word operations |
+|---|---|---|---|
+| multiplier-circuit-miters | 12 | 28 to 32 | 4.6% to 31.5% |
+| datapath-equivalence-checking | 6 | 28 to 33 | 4.9% to 26.6% |
+| multiplier-equivalence-checking | 2 | 32 | 20.5% to 27.3% |
+| hard-cep | 1 | 28 | 9.4% |
+| minimum-disagreement-parity | 2 | 32 to 33 | 56.8% to 66.8% |
+| lights-out | 4 | 23 to 24 | 67.5% to 98.9% |
+| cryptography, graph-coloring, philips | 3 | 16 to 20 | 38.3% to 50.2% |
+
+- The 22 sweeps that end at a model meet it at another block than before:
+  after 1% to 85% of the patterns, 42% on average, where the run's stopped
+  after 3% to 96%, 37% on average. A block of these circuits costs 30% to
+  99% of its word operations: 85% to 91% in the 11 xor-shifting circuits,
+  where most gates depend on each input. The 22 sweeps cost 8.5e11 word
+  operations to their models in place of 1.1e12.
+- The three circuits over the work limit would cost 7.9e11 of 1.3e12 word
+  operations (`mdp-36-10-unsat`), 2.5e12 of 7.3e12 and 5.8e12 of 1.7e13
+  (the two `quad_res`).
+
+Timed on efficiency cores at background priority only, while the
+performance cores were busy (`sweeps.py ab`). The figure is the cycles of
+the whole process, reading the formula included, in the round of fewest
+cycles of two or three. Cycles and not seconds, because at background
+priority an efficiency core runs at one of two clock rates 2.5 times apart;
+the rounds agree within 5%, and within 15% on `marijn-philips`.
+
+| sweep to its end | inputs | share of the word operations | cycles, every gate at every block | cycles, from block to block | ratio |
+|---|---|---|---|---|---|
+| dobdm_14_1 | 28 | 4.6% | 6.91e9 | 4.06e8 | 17.0 |
+| sbdp4_65 | 28 | 4.9% | 5.75e9 | 3.75e8 | 15.3 |
+| fastlec_cep_14_T27_58 | 28 | 9.4% | 7.18e9 | 8.14e8 | 8.8 |
+| sbdp4_61_2 | 28 | 7.3% | 5.52e9 | 6.73e8 | 8.2 |
+| sbdp4_136_2 | 33 | 13.8% | 5.36e11 | 7.94e10 | 6.7 |
+| 16_16_booth_dadda_origin_and_default_mapped_ultra_bit29 | 32 | 20.5% | 3.94e11 | 8.42e10 | 4.7 |
+| bwmdm_28_2 | 32 | 27.7% | 4.41e11 | 1.24e11 | 3.5 |
+| factorize-1022117 | 20 | 38.3% | 1.20e8 | 6.84e7 | 1.8 |
+| marijn-philips | 20 | 40.2% | 6.04e7 | 3.78e7 | 1.6 |
+| lightsout_sat_23_unbounded_totalizer_corner_0_unsat | 23 | 68.0% | 4.95e8 | 3.53e8 | 1.4 |
+| mdp-32-12-unsat | 32 | 66.8% | 1.25e11 | 9.02e10 | 1.4 |
+| gus-md5-08 | 16 | 50.2% | 2.33e9 | 1.89e9 | 1.2 |
+| lightsout_sat_24_unbounded_direct_corner_0_unsat | 24 | 98.9% | 2.02e9 | 1.80e9 | 1.1 |
+
+| sweep cut off after 40 s | inputs | share of the word operations | patterns per cycle, new over old |
+|---|---|---|---|
+| par32-4 | 32 | 54.0% | 2.12 |
+| simon-r22-1 | 32 | 75.4% | 1.35 |
+| mdp-32-11-sat | 32 | 71.5% | 1.33 |
+| xorshift_r14_85 | 32 | 88.9% | 1.12 |
+
+No sweep measured takes more cycles than before. These are not
+performance-core figures: the sweeps have not been timed there since the
+change.
+
+A trial of larger blocks, on the same cores, one run each: with blocks of
+up to 2 MiB and 4 MiB in place of 1 MiB the sweep took 22% and 31% fewer
+cycles on `bwmdm_28_2` (64 and 128 words a block in place of 32), 9% and
+13% fewer on `sbdp4_136_2`, 7% and 11% fewer on `mdp-32-12-unsat`, and
+tested 23% and 39% more patterns a cycle on `xorshift_r14_85`. The limit is
+left at 1 MiB: an efficiency core has 4 MB of second-level cache for four
+cores, a performance core 16 MB for five, and the run of 29 November had
+ten jobs at a time.
+
+The unit tests compare every signal of a block with a scalar evaluation of
+the circuit under each pattern, and a sweep that goes from block to block
+with one that starts afresh at each block, on random circuits. Ten faults
+put into the sweep one at a time each fail at least one test, in a debug
+and in a release build.
 
 ## Results on the scored 2026 list
 
@@ -682,16 +805,33 @@ the four other DIMACS readers of this repository, with a test.
    performance cores, for coverage, wrong answers and the overhead on
    formulas no tactic decides, and timings on those cores.
 2. The sweep's budget. The tactic sweeps only when the work is within
-   10^12 word operations a thread, 5 to 6 minutes on a performance core.
-   With one thread, as the competition runs it, `mdp-36-10-unsat` (2^36
-   patterns) and the two `quad_res` instances of the scored list do not
-   fit. Where the engine has little chance, a sweep that takes most of
-   the time limit is still the better bet; this is a choice of policy.
-3. Decoding for the syndrome-decoding instances, whose parities are encoded
+   10^12 word operations a thread, 5 to 6 minutes on a performance core,
+   counted with every gate at every block. With one thread, as the
+   competition runs it, `mdp-36-10-unsat` (2^36 patterns) and the two
+   `quad_res` instances of the scored list do not fit. Counted as the
+   sweep now goes, from block to block, `mdp-36-10-unsat` is 7.9e11 and
+   would fit; the two `quad_res` are 2.5e12 and 5.8e12. Which count the
+   limit is on, and how high it is, are choices of policy: a certificate's
+   check still costs every gate under every pattern. Where the engine has
+   little chance, a sweep that takes most of the time limit is still the
+   better bet.
+3. The sweep on performance cores. Since it goes from block to block it
+   has been timed on efficiency cores only. To do when those cores are
+   free: the 52 sweeps of the run again (`tools/prototypes/simab/sweeps.py`
+   without `taskpolicy -b`, or the solver itself), for the report's times;
+   the size of a block, which the 1 MiB limit was chosen for before the
+   change; and the loops written with NEON intrinsics, which gained 7% to
+   27% at these block sizes on efficiency cores
+   (`tools/prototypes/simbench`).
+4. The checkers' sweeps still evaluate every gate under every pattern: 152 s
+   for the Rust one on `bwoawm_28_5`. Going from block to block there needs
+   a proof that a gate's words do not change when no input it depends on
+   does.
+5. Decoding for the syndrome-decoding instances, whose parities are encoded
    with sorting networks.
-4. A proof that the DIMACS reader returns only clauses of the file, to take
+6. A proof that the DIMACS reader returns only clauses of the file, to take
    it out of the trusted part.
-5. LINP and ESIM for the competition: each format's description, checker,
+7. LINP and ESIM for the competition: each format's description, checker,
    soundness proof and examples, for the organizers.
 
 Verus is installed on this machine since 29 November, and the Rust

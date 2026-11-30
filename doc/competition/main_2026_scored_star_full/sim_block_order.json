@@ -1,0 +1,574 @@
+{
+"source": "tools/prototypes/simab/sweeps.py report",
+"instances": {
+"16ca57f2cdffd5b0260fc771017e1f04": {
+"name": "mdp-36-10-unsat",
+"family": "minimum-disagreement-parity",
+"run": "declined",
+"inputs": 36,
+"patterns": 68719476736.0,
+"work": 789300000000.0,
+"full_work": 1305700000000.0
+},
+"95f346a183b890307596310fd33b4836": {
+"name": "quad_res_r30_m35",
+"family": "prime-testing",
+"run": "declined",
+"inputs": 36,
+"patterns": 68719476736.0,
+"work": 2479900000000.0,
+"full_work": 7257400000000.0
+},
+"e4d1892db27b721b88e5ee7e5987649f": {
+"name": "quad_res_r33_m36",
+"family": "prime-testing",
+"run": "declined",
+"inputs": 37,
+"patterns": 137438953472.0,
+"work": 5790200000000.0,
+"full_work": 16731000000000.0
+},
+"0aea4286a11d91ee8fa356d5db046373": {
+"name": "gus-md5-08",
+"family": "cryptography",
+"run": "exhausted",
+"inputs": 16,
+"patterns": 65536.0,
+"work": 35740000.0,
+"full_work": 71178000.0,
+"certificate": "the run's"
+},
+"5ab5ac8d66c7e375037f12a536baf721": {
+"name": "sbdp4_136_2.sanitized",
+"family": "datapath-equivalence-checking",
+"run": "exhausted",
+"inputs": 33,
+"patterns": 8589934592.0,
+"work": 32073000000.0,
+"full_work": 231930000000.0,
+"certificate": "the run's"
+},
+"12535b3264a9c88bac14522171b497ef": {
+"name": "sbdp4_138.sanitized",
+"family": "datapath-equivalence-checking",
+"run": "exhausted",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 48053000000.0,
+"full_work": 180860000000.0,
+"certificate": "the run's"
+},
+"2a38c5d48846ee1c35c4c40938082a16": {
+"name": "sbdp4_138_2.sanitized",
+"family": "datapath-equivalence-checking",
+"run": "exhausted",
+"inputs": 33,
+"patterns": 8589934592.0,
+"work": 32075000000.0,
+"full_work": 231930000000.0,
+"certificate": "the run's"
+},
+"e685a5d96e1ee9e051f191eca84b0d88": {
+"name": "sbdp4_140_2.sanitized",
+"family": "datapath-equivalence-checking",
+"run": "exhausted",
+"inputs": 33,
+"patterns": 8589934592.0,
+"work": 32073000000.0,
+"full_work": 231930000000.0,
+"certificate": "the run's"
+},
+"27495ba0093076d2e39a9b218e521ee2": {
+"name": "sbdp4_61_2.sanitized",
+"family": "datapath-equivalence-checking",
+"run": "exhausted",
+"inputs": 28,
+"patterns": 268435456.0,
+"work": 189550000.0,
+"full_work": 2604700000.0,
+"certificate": "the run's"
+},
+"211b0708454f7901054f5f92f525972e": {
+"name": "sbdp4_65.sanitized",
+"family": "datapath-equivalence-checking",
+"run": "exhausted",
+"inputs": 28,
+"patterns": 268435456.0,
+"work": 194000000.0,
+"full_work": 3993000000.0,
+"certificate": "the run's"
+},
+"ba7732774961fdf7508a998a41bd5366": {
+"name": "factorize-1022117.sanitized",
+"family": "graph-coloring",
+"run": "exhausted",
+"inputs": 20,
+"patterns": 1048576.0,
+"work": 15540000.0,
+"full_work": 40600000.0,
+"certificate": "the run's"
+},
+"3c51a565526faa922fb298a2658440e9": {
+"name": "fastlec_cep_14_T27_58.sanitized",
+"family": "hard-cep",
+"run": "exhausted",
+"inputs": 28,
+"patterns": 268435456.0,
+"work": 423940000.0,
+"full_work": 4496300000.0,
+"certificate": "the run's"
+},
+"0efcbd10294eb001b16b4d126923372f": {
+"name": "lightsout_sat_23_unbounded_direct_random50_2_unsat.sanitized",
+"family": "lights-out",
+"run": "exhausted",
+"inputs": 23,
+"patterns": 8388608.0,
+"work": 93870000.0,
+"full_work": 109580000.0,
+"certificate": "the old sweep's"
+},
+"667341ee8c1dea3db613db317e2b2c33": {
+"name": "lightsout_sat_23_unbounded_totalizer_corner_0_unsat.sanitized",
+"family": "lights-out",
+"run": "exhausted",
+"inputs": 23,
+"patterns": 8388608.0,
+"work": 157930000.0,
+"full_work": 232390000.0,
+"certificate": "the old sweep's"
+},
+"80b163b706e0a16702173ec27f3d1331": {
+"name": "lightsout_sat_24_unbounded_direct_corner_0_unsat.sanitized",
+"family": "lights-out",
+"run": "exhausted",
+"inputs": 24,
+"patterns": 16777216.0,
+"work": 232870000.0,
+"full_work": 235410000.0,
+"certificate": "the old sweep's"
+},
+"32e344a5ab3af245f982678d2b751c6d": {
+"name": "lightsout_sat_24_unbounded_totalizer_corner_0_unsat.sanitized",
+"family": "lights-out",
+"run": "exhausted",
+"inputs": 24,
+"patterns": 16777216.0,
+"work": 340350000.0,
+"full_work": 504100000.0,
+"certificate": "the old sweep's"
+},
+"425c81fc3af7f5124b6282583d80df11": {
+"name": "mdp-32-12-unsat",
+"family": "minimum-disagreement-parity",
+"run": "exhausted",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 42747000000.0,
+"full_work": 64022000000.0,
+"certificate": "the run's"
+},
+"23daec2c71ce3c1e346e6042f3dc42eb": {
+"name": "mdp-32-14-unsat",
+"family": "minimum-disagreement-parity",
+"run": "exhausted",
+"inputs": 33,
+"patterns": 8589934592.0,
+"work": 72748000000.0,
+"full_work": 128040000000.0,
+"certificate": "the run's"
+},
+"3e7d8073c795d263ed862db64cf9f0fb": {
+"name": "bdmbwm_28_94.sanitized",
+"family": "multiplier-circuit-miters",
+"run": "exhausted",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 49286000000.0,
+"full_work": 156630000000.0,
+"certificate": "the run's"
+},
+"a80a252b748882980d9a80ddea8c5cff": {
+"name": "bdmdm_28_1.sanitized",
+"family": "multiplier-circuit-miters",
+"run": "exhausted",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 63437000000.0,
+"full_work": 201730000000.0,
+"certificate": "the run's"
+},
+"c7449e5bc5ef75a69f8a454c13d371de": {
+"name": "bdoawm_28_4.sanitized",
+"family": "multiplier-circuit-miters",
+"run": "exhausted",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 56275000000.0,
+"full_work": 194280000000.0,
+"certificate": "the run's"
+},
+"5f81a94799858590a2bc96db917bf894": {
+"name": "bdobwm_28_54.sanitized",
+"family": "multiplier-circuit-miters",
+"run": "exhausted",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 48456000000.0,
+"full_work": 170050000000.0,
+"certificate": "the run's"
+},
+"932e2329dd1efeafe7151a0ebf3a343f": {
+"name": "bdodo_28_6.sanitized",
+"family": "multiplier-circuit-miters",
+"run": "exhausted",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 44832000000.0,
+"full_work": 182740000000.0,
+"certificate": "the run's"
+},
+"a08d0fcc98fe0ce9c53b2fd0c69ccc4b": {
+"name": "bwmdm_28_2.sanitized",
+"family": "multiplier-circuit-miters",
+"run": "exhausted",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 56744000000.0,
+"full_work": 204750000000.0,
+"certificate": "the run's"
+},
+"20ae1404784ed226a1e3e4c9b2d61a41": {
+"name": "bwoadm_28_5.sanitized",
+"family": "multiplier-circuit-miters",
+"run": "exhausted",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 57958000000.0,
+"full_work": 193470000000.0,
+"certificate": "the run's"
+},
+"7ac164a9d153f0a2d9bf54a98d429636": {
+"name": "bwoawm_28_5.sanitized",
+"family": "multiplier-circuit-miters",
+"run": "exhausted",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 55584000000.0,
+"full_work": 195760000000.0,
+"certificate": "the run's"
+},
+"8e5da99e8323af36e983a99b4df03b92": {
+"name": "bwobdm_28_56.sanitized",
+"family": "multiplier-circuit-miters",
+"run": "exhausted",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 50821000000.0,
+"full_work": 165690000000.0,
+"certificate": "the run's"
+},
+"a4f816482e853dfad9a685ac1459e66d": {
+"name": "bwodm_28_5.sanitized",
+"family": "multiplier-circuit-miters",
+"run": "exhausted",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 56822000000.0,
+"full_work": 194280000000.0,
+"certificate": "the run's"
+},
+"991aec61a2751602d6d7b3e838035610": {
+"name": "bwodo_28_7.sanitized",
+"family": "multiplier-circuit-miters",
+"run": "exhausted",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 44560000000.0,
+"full_work": 184210000000.0,
+"certificate": "the run's"
+},
+"6ad453d6174581d982c4e75e37a38d79": {
+"name": "dobdm_14_1.sanitized",
+"family": "multiplier-circuit-miters",
+"run": "exhausted",
+"inputs": 28,
+"patterns": 268435456.0,
+"work": 193010000.0,
+"full_work": 4219500000.0,
+"certificate": "the run's"
+},
+"de8c42d50f1dbf43a731f1916dc6bf01": {
+"name": "16_16_booth_dadda_mapped_and_and_wallace_origin_bit28",
+"family": "multiplier-equivalence-checking",
+"run": "exhausted",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 53407000000.0,
+"full_work": 195760000000.0,
+"certificate": "the run's"
+},
+"fac2035ba83ac2d0c2d67509d3f82b94": {
+"name": "16_16_booth_dadda_origin_and_default_mapped_ultra_bit29",
+"family": "multiplier-equivalence-checking",
+"run": "exhausted",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 37704000000.0,
+"full_work": 184280000000.0,
+"certificate": "the run's"
+},
+"62060247cd0ad566a828c30571c2c774": {
+"name": "marijn-philips",
+"family": "philips",
+"run": "exhausted",
+"inputs": 20,
+"patterns": 1048576.0,
+"work": 9040600.0,
+"full_work": 22479000.0,
+"certificate": "the run's"
+},
+"8390dca257561c53bf4eb6e158a2285f": {
+"name": "mp1-klieber2017s-0490-024-t12",
+"family": "crafted-cec",
+"run": "model",
+"inputs": 24,
+"patterns": 16777216.0,
+"work": 3054300000.0,
+"full_work": 7993000000.0,
+"run_tested": 7975000.0,
+"tested": 7857000.0
+},
+"2fcd8533eba981967292f1b6e41f7433": {
+"name": "simon-r20-0.sanitized",
+"family": "cryptography-simon",
+"run": "model",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 147160000000.0,
+"full_work": 201860000000.0,
+"run_tested": 3925000000.0,
+"tested": 3396000000.0
+},
+"7cbc3ce2052ba7c5b501f75af58ab3c4": {
+"name": "simon-r22-1.sanitized",
+"family": "cryptography-simon",
+"run": "model",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 168300000000.0,
+"full_work": 223340000000.0,
+"run_tested": 2493000000.0,
+"tested": 2592000000.0
+},
+"65ee6b49612eccb7d213e4d950f23677": {
+"name": "lightsout_sat_22_unbounded_direct_planted150_4_sat.sanitized",
+"family": "lights-out",
+"run": "model",
+"inputs": 22,
+"patterns": 4194304.0,
+"work": 50289000.0,
+"full_work": 50856000.0,
+"run_tested": 1065000.0,
+"tested": 2064000.0
+},
+"01d6fa8efd18ebfecd06af408958477b": {
+"name": "lightsout_sat_25_unbounded_direct_planted250_4_sat.sanitized",
+"family": "lights-out",
+"run": "model",
+"inputs": 25,
+"patterns": 33554432.0,
+"work": 429480000.0,
+"full_work": 504370000.0,
+"run_tested": 23820000.0,
+"tested": 10150000.0
+},
+"28dcc4119e1bbb5fbd3fdd8f4140f28d": {
+"name": "lightsout_sat_25_unbounded_totalizer_planted150_3_sat.sanitized",
+"family": "lights-out",
+"run": "model",
+"inputs": 25,
+"patterns": 33554432.0,
+"work": 745410000.0,
+"full_work": 1102100000.0,
+"run_tested": 2122000.0,
+"tested": 16780000.0
+},
+"61fee64c8fc7f05b97a2bc14c0c2bf41": {
+"name": "par32-4-c.shuffled",
+"family": "minimal-disagreement-parity",
+"run": "model",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 51826000000.0,
+"full_work": 103880000000.0,
+"run_tested": 607000000.0,
+"tested": 3659000000.0
+},
+"1eea3d913d346b900252d77fc0cb25c8": {
+"name": "par32-4.shuffled",
+"family": "minimal-disagreement-parity",
+"run": "model",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 103810000000.0,
+"full_work": 192070000000.0,
+"run_tested": 1831000000.0,
+"tested": 1947000000.0
+},
+"db15a85651e0d941a11bf8640625edd8": {
+"name": "mdp-32-11-sat",
+"family": "minimum-disagreement-parity",
+"run": "model",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 48333000000.0,
+"full_work": 67579000000.0,
+"run_tested": 1976000000.0,
+"tested": 3423000000.0
+},
+"8da88a43b4ac226f614dd82d4519d8c6": {
+"name": "toughsat_factoring_inf",
+"family": "prime-factoring",
+"run": "model",
+"inputs": 29,
+"patterns": 536870912.0,
+"work": 7975200000.0,
+"full_work": 26290000000.0,
+"run_tested": 26860000.0,
+"tested": 260500000.0
+},
+"75429ff7acb5acb597abe01aa745c2a6": {
+"name": "mod2-rand3bip-sat-250-3.shuffled-as.sat05-2220",
+"family": "tseitin-formulas",
+"run": "model",
+"inputs": 30,
+"patterns": 1073741824.0,
+"work": 2142300000.0,
+"full_work": 4194300000.0,
+"run_tested": 47380000.0,
+"tested": 107400000.0
+},
+"a08c17f9a3888841cf7bbc75a807ff7e": {
+"name": "xorshift_r14_110.sanitized",
+"family": "xor-shifting",
+"run": "model",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 145760000000.0,
+"full_work": 161130000000.0,
+"run_tested": 434600000.0,
+"tested": 2344000000.0
+},
+"43c298c756cac6d547a0457c2da7e468": {
+"name": "xorshift_r14_31.sanitized",
+"family": "xor-shifting",
+"run": "model",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 103680000000.0,
+"full_work": 118980000000.0,
+"run_tested": 1464000000.0,
+"tested": 268600000.0
+},
+"231f3a169120d3cda9f8feea88a20d85": {
+"name": "xorshift_r14_42.sanitized",
+"family": "xor-shifting",
+"run": "model",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 101420000000.0,
+"full_work": 118980000000.0,
+"run_tested": 2493000000.0,
+"tested": 3398000000.0
+},
+"a110c13186ef5785df8da4bfa2ce9a6d": {
+"name": "xorshift_r14_7.sanitized",
+"family": "xor-shifting",
+"run": "model",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 171670000000.0,
+"full_work": 192740000000.0,
+"run_tested": 479200000.0,
+"tested": 288500000.0
+},
+"d418605014fdeb1236bfa720ac460c62": {
+"name": "xorshift_r14_85.sanitized",
+"family": "xor-shifting",
+"run": "model",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 124450000000.0,
+"full_work": 140060000000.0,
+"run_tested": 138200000.0,
+"tested": 1549000000.0
+},
+"ad5b80bb4d1b60bee12163df25846801": {
+"name": "xorshift_r15_104.sanitized",
+"family": "xor-shifting",
+"run": "model",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 106690000000.0,
+"full_work": 125230000000.0,
+"run_tested": 1479000000.0,
+"tested": 43200000.0
+},
+"8d2b018a5f8855b6ba1868a3ffff9d2f": {
+"name": "xorshift_r15_113.sanitized",
+"family": "xor-shifting",
+"run": "model",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 179820000000.0,
+"full_work": 198980000000.0,
+"run_tested": 4116000000.0,
+"tested": 1224000000.0
+},
+"d10b8bcd1bb5977c5ffe2d1859e4335f": {
+"name": "xorshift_r15_175.sanitized",
+"family": "xor-shifting",
+"run": "model",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 178330000000.0,
+"full_work": 198980000000.0,
+"run_tested": 1886000000.0,
+"tested": 3205000000.0
+},
+"a60a138325ac9c88ab293ec0c801a95c": {
+"name": "xorshift_r15_191.sanitized",
+"family": "xor-shifting",
+"run": "model",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 160220000000.0,
+"full_work": 177910000000.0,
+"run_tested": 3086000000.0,
+"tested": 583400000.0
+},
+"1707c4c24e66b2cfe6c03955b638bebf": {
+"name": "xorshift_r16_119.sanitized",
+"family": "xor-shifting",
+"run": "model",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 134000000000.0,
+"full_work": 152540000000.0,
+"run_tested": 128400000.0,
+"tested": 955400000.0
+},
+"ca7f7824a958b98512a0c96d73251f8b": {
+"name": "xorshift_r16_180.sanitized",
+"family": "xor-shifting",
+"run": "model",
+"inputs": 32,
+"patterns": 4294967296.0,
+"work": 163490000000.0,
+"full_work": 184150000000.0,
+"run_tested": 1233000000.0,
+"tested": 834100000.0
+}
+}
+}

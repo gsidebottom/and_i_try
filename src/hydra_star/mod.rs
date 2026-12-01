@@ -181,8 +181,8 @@ pub fn run_new_tactics(nvars: usize, clauses: &[Vec<i32>], profile: &Profile, ta
         match sim::solve(nvars, clauses, &opt.sim) {
             sim::Sim::Sat { model, stats } => {
                 if model_satisfies(&model, clauses) {
-                    let note = format!("sim: {} XOR and {} AND/OR gates, {} cells, {} inputs, {} constants, {} constraints: model at pattern {:.3e} of {:.3e} ({:.1}s, {} thread(s))",
-                                       stats.xor_gates, stats.and_gates, stats.cells, stats.inputs, stats.constants, stats.constraints, stats.tested,
+                    let note = format!("sim: {} XOR, {} AND/OR and {} table gates, {} inputs, {} constants, {} constraints: model at pattern {:.3e} of {:.3e} ({:.1}s, {} thread(s))",
+                                       stats.xor_gates, stats.and_gates, stats.table_gates, stats.inputs, stats.constants, stats.constraints, stats.tested,
                                        stats.patterns, stats.seconds, opt.sim.threads.max(1));
                     return Outcome::Sat { tactic: "sim", model, note };
                 }
@@ -195,8 +195,8 @@ pub fn run_new_tactics(nvars: usize, clauses: &[Vec<i32>], profile: &Profile, ta
                 } else {
                     String::new()
                 };
-                let what = format!("sim: {} XOR and {} AND/OR gates, {} cells, {} inputs: no input pattern satisfies the {} constraints ({:.1}s, {} thread(s){})",
-                                   stats.xor_gates, stats.and_gates, stats.cells, stats.inputs, stats.constraints, stats.seconds, opt.sim.threads.max(1), ops);
+                let what = format!("sim: {} XOR, {} AND/OR and {} table gates, {} inputs: no input pattern satisfies the {} constraints ({:.1}s, {} thread(s){})",
+                                   stats.xor_gates, stats.and_gates, stats.table_gates, stats.inputs, stats.constraints, stats.seconds, opt.sim.threads.max(1), ops);
                 if !opt.sim_unsat {
                     log(&format!("{} -- unsatisfiable; no verdict (--no-sim-unsat)", what));
                 } else {

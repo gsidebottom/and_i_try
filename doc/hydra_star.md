@@ -103,18 +103,21 @@ pattern can be tried.
   or an AND/OR of two literals with its three clauses. A three-variable XOR
   also counts when one of its four clauses is missing and a clause on two of
   that clause's literals is there instead.
-- Cells are read from the clauses no gate took: a set of at most five
-  variables over which some variable is a function of the others. It is one
-  when, under every assignment of the others, a clause inside the set
-  contains it and every literal the clause has on the others is false, so
-  that the clause forces it. The counters of
-  cardinality encodings are made of cells, and so are the gates of four
-  inputs of the datapath instances. A cell's clauses that say more than its
-  function stay constraints.
+- Table gates are read from the clauses no XOR or AND/OR gate took: a set
+  of at most five variables over which some variable is a function of the
+  others. It is one when, under every assignment of the others, a clause
+  inside the set contains it and every literal the clause has on the others
+  is false, so that the clause forces it. The tactic keeps the function as
+  a truth table, which gives the gate its name. The counters of cardinality
+  encodings are made of table gates, and the gates of four inputs of the
+  datapath instances are table gates. A table gate's clauses that say more
+  than its function stay constraints. Until 1 December the solver's log,
+  its source and these notes called a table gate a cell; the logs and
+  records of the runs before that day have that word.
 - Orientation is by peeling. A gate that has a variable occurring in no
   other remaining gate defines that variable and is removed, to be evaluated
   after the rest. Any variable of an XOR will do; for an AND/OR it must be
-  the output, and for a cell one of the variables it is a function for. This does not depend on how the variables are numbered, which
+  the output, and for a table gate a variable that is a function of the others. This does not depend on how the variables are numbered, which
   matters on shuffled instances. Gates left when none qualifies become
   constraints.
 - A variable no gate defines is an input, unless unit propagation fixes it:
@@ -425,7 +428,7 @@ form's least CPU time of 25 interleaved rounds):
 
 - `solver`: the loops of `sim.rs`, which the compiler vectorizes.
 - `neon`: NEON intrinsics, two words an instruction, with AND/OR gates
-  decoded to one operation and cells evaluated by bit selection.
+  decoded to one operation and table gates evaluated by bit selection.
 - `neon8`: the same with eight words an iteration, the loads before the
   stores.
 
@@ -450,7 +453,7 @@ second, where `neon` over `solver` is 0.92, 1.04 and 1.10 at 128 words.
 - At 128 words, the row the sweep now uses, the plain NEON loop is 8%
   slower to 10% faster. The loop of eight words is 6%, 15% and 25% faster:
   least on the multiplier miter, which is XOR and AND/OR gates, and most
-  on the two circuits with cells.
+  on the two circuits with table gates.
 - This is the loop alone, on the old order of evaluation.
 
 The same loop inside the sweep as it is now, from block to block with rows
@@ -470,7 +473,8 @@ rounds, on performance cores while one other core ran a certificate check:
 | simon-r22-1, cut off after 4 s | 1.224 | 1.236 | 1.01 | 1.140 | 1.164 | 1.02 |
 
 - The sweep gains what the loop alone gains: 8% to 10% on the multiplier
-  circuits and on xor-shifting, 20% to 25% on the two circuits with cells,
+  circuits and on xor-shifting, 20% to 25% on the two circuits with table
+  gates,
   1% to 2% on `simon-r22-1`.
 - The trial gives the same answers, the same counts of word operations and
   patterns, and byte for byte the same certificates as the solver's sweep
@@ -505,7 +509,7 @@ against the file outside the solver. The index records a status for 8 of the
 | minimal-disagreement-parity | 2 | 2 SAT | sim, 32 inputs: par32-4-c, and par32-4 after 791 constants | 6 s and 40 s | 0 solved |
 | binary-tree-parity | 1 | 1 SAT | xor | 0.01 s | 0 solved |
 | lights-out | 7 | 3 SAT, 4 UNSAT | xor, one by sim | 0.004 to 0.63 s | 5 solved |
-| minimum-disagreement-parity | 4 | 1 SAT, 3 UNSAT | sim with cells, 32 to 36 inputs | 25 to 1,133 s | 0 solved; no checked answer from any entrant on the three UNSAT |
+| minimum-disagreement-parity | 4 | 1 SAT, 3 UNSAT | sim with table gates, 32 to 36 inputs | 25 to 1,133 s | 0 solved; no checked answer from any entrant on the three UNSAT |
 
 All four lights-out UNSAT answers carry a proof that VeriPB verifies.
 
@@ -526,20 +530,20 @@ Two of these came from reading more structure.
 The four minimum-disagreement-parity instances ask for a 32- or 36-bit
 secret that disagrees with at most k of a list of noisy parity equations.
 Each is a circuit: the disagreement of each equation is an XOR on four
-variables, and a counter of the disagreements is made of cells and AND/OR
-gates, with a unit clause on its last output. The sim tactic reads 32 to 36
+variables, and a counter of the disagreements is made of table gates and
+AND/OR gates, with a unit clause on its last output. The sim tactic reads 32 to 36
 inputs. In 2026 only LymphoSAT solved `mdp-32-11-sat`. No entrant gave a
 checked answer on the three unsatisfiable ones: the experimental-track
 kissat-sup answered `mdp-32-12-unsat` in 936 s and `mdp-32-14-unsat` in
 1,722 s without a proof, and no entrant answered `mdp-36-10-unsat`. All
 three certificates below were verified by the Lean checker.
 
-| instance | inputs | gates | sim, 4 threads | certificate | `esim_check` |
+| instance | inputs | gates: XOR, AND/OR, table | sim, 4 threads | certificate | `esim_check` |
 |---|---|---|---|---|---|
-| mdp-32-11-sat | 32 | 503 XOR, 63 AND/OR, 440 cells | SAT, 25 s, model checked | | |
-| mdp-32-12-unsat | 32 | 498 XOR, 63 AND/OR, 392 cells | UNSAT, 52 s | 47 KB | 668 s on one efficiency core |
-| mdp-32-14-unsat | 33 | 491 XOR, 63 AND/OR, 392 cells | UNSAT, 104 s | 46 KB | 1,156 s on one efficiency core |
-| mdp-36-10-unsat | 36 | 638 XOR, 71 AND/OR, 505 cells | UNSAT, 1,133 s | 61 KB | 4,804 s in parallel on the efficiency cores, 11,550 s of CPU |
+| mdp-32-11-sat | 32 | 503 XOR, 63 AND/OR, 440 table | SAT, 25 s, model checked | | |
+| mdp-32-12-unsat | 32 | 498 XOR, 63 AND/OR, 392 table | UNSAT, 52 s | 47 KB | 668 s on one efficiency core |
+| mdp-32-14-unsat | 33 | 491 XOR, 63 AND/OR, 392 table | UNSAT, 104 s | 46 KB | 1,156 s on one efficiency core |
+| mdp-36-10-unsat | 36 | 638 XOR, 71 AND/OR, 505 table | UNSAT, 1,133 s | 61 KB | 4,804 s in parallel on the efficiency cores, 11,550 s of CPU |
 
 Those times are from the scan of 28 November, on four efficiency-core
 threads with every gate at every block. In the run of 30 November, on one
@@ -589,7 +593,7 @@ checked answer for `fastlec_cep_14_T27_58`.
 
 The other four datapath instances use gates of four inputs, such as
 `x = a ∧ majority(b, c, d)`, written with clauses of four and five literals:
-cells of five variables. With those the tactic reads them with 28 to 34
+table gates on five variables. With those the tactic reads them with 28 to 34
 inputs, and they are certified the same way, with gates of four arguments
 (`g u` lines):
 
@@ -813,8 +817,18 @@ In a `g a` line a negative number is a negated variable, so
 `t`, `x`, `b` and `a` lines are short forms of `u` lines: the reader turns
 each into its table, with the unused arguments repeating `a`.
 `g t 150 d a b c` is `d = a xor b xor c`, `g t 234 s p d q` is
-`s = p or (d and q)`, a counter cell, and `g u 43136 x a b c d` is
+`s = p or (d and q)`, a gate of a counter, and `g u 43136 x a b c d` is
 `x = a and majority(b, c, d)`.
+
+The first word of a line is a letter: `k` a constant, and not `c`, which
+starts a comment line, `i` inputs, `g` a gate, `t` the clauses tested,
+which are the checks. The second word of a `g` line is a letter for
+the way the line states the gate's function: `t` its truth table on three
+arguments, `u`, the letter after `t`, its truth table on four, `x` XOR, `b`
+buffer, a copy of the argument or its negation, and `a` AND. The solver
+writes an AND/OR gate as `g a`, an XOR on three variables as `g x`, on two
+as `g b`, and on four as `g t` with the table 150 or 105; a table gate is
+`g t` with at most three arguments and `g u` with four.
 
 The checker accepts when, under every input pattern, some check clause is
 false.
@@ -873,7 +887,8 @@ encoding of the mdp family, and a miter of two forms of
 with 8 constants, and the parity formula, each written once by the solver
 and once by the generator of the formula, from its construction, and the
 majority miter, with one gate of four arguments. The parity certificate
-from the construction has 22 table gates, ten of them counter cells.
+from the construction has 22 `g t` lines: twelve XORs on four variables and
+ten table gates of the counter.
 Thirteen must be rejected: a gate with the wrong function, two tables with
 one entry flipped, a gate citing another gate's clauses, a missing input, a
 constant no clause forces, no check, a check that every pattern satisfies,
@@ -1046,7 +1061,7 @@ the four other DIMACS readers of this repository, with a test.
    the time limit is still the better bet, and a certificate's check
    costs every gate under every pattern.
 2. The sweep's loops with NEON intrinsics. A loop of eight words an
-   iteration with bit selection for cells makes the sweep 1% to 25%
+   iteration with bit selection for table gates makes the sweep 1% to 25%
    faster on performance cores, 8% to 10% on the multiplier miters
    (`tools/prototypes/simab/neon_trial.patch`, measured above). It is not
    in the solver. To decide: whether that is worth `unsafe` code for one

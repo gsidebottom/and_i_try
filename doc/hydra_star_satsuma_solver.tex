@@ -329,7 +329,7 @@ $d$ & $x$ xor $y$ & \texttt{0 0 0 1 0 1 0 0} & \texttt{28} \\
 The word of $d$ is 0, so no pattern passes and the formula has no model.
 The solver logs
 \begin{Code}
-c hydra_star_satsuma: sim: 1 XOR and 5 AND/OR gates, 0 cells, 3 inputs: no input pattern
+c hydra_star_satsuma: sim: 1 XOR, 5 AND/OR and 0 table gates, 3 inputs: no input pattern
   satisfies the 1 constraints (0.0s, 1 thread(s)): unsatisfiable; the ESIM certificate is held
   while the other tactics try
 \end{Code}
@@ -383,7 +383,7 @@ The paragraphs below take the steps in order.
     simnote/.style={align=center, inner sep=2pt},
     arr/.style={-{Stealth[length=5pt]}, line width=0.5pt}]
   \node[simnote] (cnf) {clauses};
-  \node[simbox, right=5mm of cnf] (read) {read gates\\and cells};
+  \node[simbox, right=5mm of cnf] (read) {read gates};
   \node[simbox, right=6mm of read] (orient) {orient: order,\\inputs, constants,\\constraints};
   \node[simbox, right=6mm of orient] (fit) {at most 40 inputs,\\within the\\work limit?};
   \node[simbox, right=9mm of fit] (sweep) {sweep the\\$2^n$ patterns};
@@ -430,13 +430,14 @@ sets and reads three kinds of gate.
   $o = l_1 \land l_2$, where $o$, $l_1$ and $l_2$ are literals. With
   negative literals this is an OR, a NAND, a NOR, or a gate with a negated
   argument.
-\item \emph{Cells}, read from the clauses that the first two kinds leave.
+\item \emph{Table gates}, read from the clauses that the first two kinds
+  leave. The next paragraph defines them.
 \end{itemize}
 
 \noindent A formula with no XOR on three or four variables, no AND/OR gate
-and no cell has no gates, and the tactic declines.
+and no table gate has no gates, and the tactic declines.
 
-\paragraph{Cells.}
+\paragraph{Table gates.}
 Encodings also contain functions that are neither XOR nor AND/OR, each
 written as a few clauses on its own variables. The counter of
 disagreements in \texttt{mdp-32-12-unsat} is 392 copies of the function
@@ -444,16 +445,19 @@ $z = w \land (\lnot u \lor v)$, each written as the four clauses
 \begin{equation}
   (\lnot u \lor v \lor \lnot z), \quad (w \lor \lnot z), \quad
   (u \lor \lnot w \lor z), \quad (\lnot v \lor \lnot w \lor z).
-  \label{eq:cell}
+  \label{eq:tablegate}
 \end{equation}
-A set of variables, with the clauses that lie inside it, is a \emph{cell}
-when one of the variables is a function of the others: under every
+A set of variables, with the clauses that lie inside it, is a \emph{table
+gate} when one of the variables is a function of the others: under every
 assignment of the others, some clause contains the variable and every
 literal it has on the others is false, so that it forces the variable's
-value. The four variables of~(\ref{eq:cell}) are a cell in which $z$ is a
-function of $u$, $v$ and $w$. The table has a row for each assignment of
-$u$, $v$ and $w$, numbered $u + 2v + 4w$ from 0, with a clause
-of~(\ref{eq:cell}) that forces $z$ there and the value it forces:
+value. That variable is the gate's output and the others are its
+arguments. The tactic keeps the function as a truth table, which gives
+this kind of gate its name. The four variables of~(\ref{eq:tablegate})
+are a table gate in which $z$ is a function of $u$, $v$ and $w$. The
+table below has a row for each assignment of $u$, $v$ and $w$, numbered
+$u + 2v + 4w$ from 0, with a clause of~(\ref{eq:tablegate}) that forces
+$z$ there and the value it forces:
 
 \begin{center}
 \small
@@ -473,15 +477,16 @@ row & $u$ & $v$ & $w$ & a clause whose literals on $u$, $v$, $w$ are all false &
 \end{tabular}
 \end{center}
 
-\noindent The cell's \emph{table} is these eight values of $z$ written as
+\noindent The gate's \emph{table} is these eight values of $z$ written as
 one number: the value of $z$ in row $i$ is bit $i$ of the number. Rows 4,
 6 and 7 have $z = 1$, so the number is
 $2^4 + 2^6 + 2^7 = 11010000_2 = 208$.
 
 The directory of examples named at the end of this subsection has a
-formula built on this cell, called \texttt{cell}. It is a miter, of 15
-clauses on 7 variables. Its first circuit is the cell: the four clauses
-of~(\ref{eq:cell}), with $u$, $v$, $w$ and $z$ as the variables 1 to 4.
+formula built on this gate, called \texttt{tablegate}. It is a miter, of
+15 clauses on 7 variables. Its first circuit is the table gate: the four
+clauses of~(\ref{eq:tablegate}), with $u$, $v$, $w$ and $z$ as the
+variables 1 to 4.
 Its second circuit computes the same function of $u$, $v$ and $w$ with
 two AND/OR gates on two more variables, $t = \lnot u \lor v$ and
 $z' = w \land t$. A seventh variable compares the outputs $z$ and $z'$,
@@ -490,17 +495,17 @@ certificate has the line \texttt{g t 208 4 1 2 3 1 2 3 4}: variable 4 is
 the table 208 of the variables 1, 2 and 3, justified by clauses 1 to 4.
 The certificate of \texttt{mdp-32-12-unsat} has 392 such lines. No
 variable other than $z$ is a function of the others
-in~(\ref{eq:cell}). With $z = 0$, $u = 1$ and $v = 0$, for instance, no
+in~(\ref{eq:tablegate}). With $z = 0$, $u = 1$ and $v = 0$, for instance, no
 clause forces $w$.
 
-The tactic looks for cells among the clauses of two to five literals that
-no XOR or AND/OR gate took. The candidate sets are the variable set of
+The tactic looks for table gates among the clauses of two to five literals
+that no XOR or AND/OR gate took. The candidate sets are the variable set of
 each such clause, and the unions of two or three of those sets that share
 a variable and have at most five variables together. Smaller sets go
-first, and a clause goes to one cell at most. A cell of five variables is
-a gate of four arguments, such as $x = a \land \mathrm{majority}(b, c, d)$;
-four of the datapath instances have 59 to 170 of them. A clause of a cell
-that the cell's function does not imply stays a constraint.
+first, and a clause goes to one table gate at most. A table gate on five
+variables has four arguments, as $x = a \land \mathrm{majority}(b, c, d)$
+has; four of the datapath instances have 59 to 170 of these. A clause of a
+table gate that the gate's function does not imply stays a constraint.
 
 \paragraph{Orientation.}
 A gate read from clauses is a relation among its variables. To evaluate
@@ -509,7 +514,7 @@ an order in which every argument is computed before it is read. The
 variable numbers give neither: an instance may number its variables in any
 order. An XOR can
 define any one of its variables from the others, an AND/OR gate only its
-output, and a cell any variable that is a function of the others.
+output, and a table gate any variable that is a function of the others.
 
 The tactic \emph{peels}. It takes a variable that occurs in one remaining
 gate only, where that gate can define it. The gate then defines the
@@ -612,9 +617,9 @@ in 47\,s.
 \paragraph{Constraints.}
 The constraints are what the formula says beyond the oriented gates: the
 unit clauses on variables that are not constants, the clauses that belong
-to no gate, the gates that peeling made constraints, the clauses of a cell
-that say more than its function, and the clauses that substitution leaves
-over. Every model of the formula passes all of them under its own input
+to no gate, the gates that peeling made constraints, the clauses of a
+table gate that say more than its function, and the clauses that
+substitution leaves over. Every model of the formula passes all of them under its own input
 pattern.
 
 \paragraph{The sweep.}
@@ -626,8 +631,8 @@ have the constant words \texttt{AAAA\ldots}, \texttt{CCCC\ldots},
 six values as the words \texttt{AA}, \texttt{CC}, \texttt{F0} of the
 example run through 8. Every other input is all zeros or all ones in a
 word. An XOR or AND/OR gate is at most four machine operations on whole
-words, and a cell is a tree of two-way selections between words, 7 for
-three arguments and 15 for four. The constraints are combined into one
+words, and a table gate is a tree of two-way selections between words, 7
+for three arguments and 15 for four. The constraints are combined into one
 mask word, whose bit $i$ stays 1 while pattern $i$ passes. A mask that is
 not 0 ends the sweep.
 
@@ -899,10 +904,18 @@ answers UNSAT with the ESIM certificate where they decline.
 
 \paragraph{The ESIM format.}
 An ESIM certificate is a text file. Its first line is a header, and every
-other line is of one of four kinds, named by its first word: \texttt{k}
-states a constant, \texttt{i} names inputs, \texttt{g} states a gate, and
-\texttt{t} names check clauses. A gate line has five forms, named by its
-second word. These nine lines are the whole format:
+other line is of one of four kinds, named by its first word, a letter:
+\texttt{k} states a constant, \texttt{i} names inputs, \texttt{g} states a
+gate, and \texttt{t} names the clauses to be tested, which are called the
+\emph{check clauses}. A constant's letter is \texttt{k} and not
+\texttt{c}, which starts a comment line. A gate line has five forms,
+named by its second word, a letter for the way the line states the gate's
+function: \texttt{t} for its truth table on three arguments, \texttt{u},
+the letter after \texttt{t}, for its truth table on four arguments,
+\texttt{x} for XOR, \texttt{b} for buffer, a gate that copies its one
+argument or negates it, and \texttt{a} for AND. The letter \texttt{t} thus
+has two meanings, one as the first word of a line and one as the second.
+These nine lines are the whole format:
 
 \begin{center}
 \small
@@ -913,12 +926,12 @@ second word. These nine lines are the whole format:
 esim 1 <nv> <inputs> <constants> <gates> <checks> & the header: format 1; no variable is above \texttt{<nv>}; then the numbers of inputs, constants, gates and check clauses in the lines that follow \\
 k <literal> <clause> & a constant: the literal is true in every model, forced by the clause \\
 i <variable> ... & inputs: the variables whose patterns are tried \\
-g u <table> <out> <a> <b> <c> <d> <clause> ... & a gate: \texttt{<out>} is entry $a + 2b + 4c + 8d$ of the table, a number from 0 to 65535; the clauses justify it \\
-g t <table> <out> <a> <b> <c> <clause> ... & \texttt{<out>} is entry $a + 2b + 4c$ of the table, from 0 to 255 \\
-g x <k> <out> <a> <b> <clause> ... & \texttt{<out>} is $a \oplus b \oplus k$, where $k$ is 0 or 1 \\
-g b <k> <out> <a> <clause> ... & \texttt{<out>} is $a \oplus k$: a copy of $a$, or its negation \\
-g a <out> <a> <b> <clause> ... & \texttt{<out>} is $a \land b$, where all three are literals \\
-t <clause> ... & checks: clauses of which one is to be false under each pattern \\
+g u <table> <out> <a> <b> <c> <d> <clause> ... & a gate by its table on four arguments: \texttt{<out>} is entry $a + 2b + 4c + 8d$ of the table, a number from 0 to 65535; the clauses justify it \\
+g t <table> <out> <a> <b> <c> <clause> ... & a gate by its table on three arguments: \texttt{<out>} is entry $a + 2b + 4c$ of the table, from 0 to 255 \\
+g x <k> <out> <a> <b> <clause> ... & an XOR: \texttt{<out>} is $a \oplus b \oplus k$, where $k$ is 0 or 1 \\
+g b <k> <out> <a> <clause> ... & a buffer: \texttt{<out>} is $a \oplus k$, a copy of $a$ or its negation \\
+g a <out> <a> <b> <clause> ... & an AND: \texttt{<out>} is $a \land b$, where all three are literals \\
+t <clause> ... & the check clauses: one of them is to be false under each pattern \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -926,7 +939,7 @@ t <clause> ... & checks: clauses of which one is to be false under each pattern 
 \noindent Variables and literals are DIMACS numbers. In a \texttt{g a}
 line a negative number is a negated variable, and a \texttt{k} line with a
 negative literal states a constant that is false, as \texttt{k -7 15} in
-the certificate of \texttt{cell}. A clause is named by its
+the certificate of \texttt{tablegate}. A clause is named by its
 number in the formula's file, counting from 1. A line that starts with
 \texttt{c} is a comment, and empty lines are skipped. The four counts of
 the header must equal what the lines give. Inputs and check clauses may be
@@ -939,14 +952,27 @@ certificate with eight of the nine lines, each beside the part of the
 circuit it states. The ninth, \texttt{g b}, is in the certificate of
 \texttt{pinned} above.
 
+The form of a line does not follow the kind of gate the tactic read one
+to one. The solver writes an AND/OR gate as a \texttt{g a} line. It writes
+an XOR on three variables as a \texttt{g x} line and an XOR on two
+variables as a \texttt{g b} line. Substituting the constants leaves XORs
+on two variables as well: of an XOR on three variables one of which is a
+constant, and of an AND/OR gate with an argument whose constant value
+makes the output equal the other argument, as in \texttt{pinned}. An XOR
+on four variables has three
+arguments, one more than a \texttt{g x} line takes, so the solver writes
+it as a \texttt{g t} line with the table 150, or 105 where the output is
+negated. It writes a table gate as a \texttt{g t} line where the gate has
+at most three arguments and as a \texttt{g u} line where it has four.
+
 \begin{figure}[ht]
 \centering
 \begin{tikzpicture}[font=\small,
-    cellbox/.style={draw, line width=0.6pt, align=center, inner sep=3pt},
+    tablebox/.style={draw, line width=0.6pt, align=center, inner sep=3pt},
     cline/.style={font=\footnotesize\ttfamily, inner sep=1.5pt}]
-  \node[cellbox, minimum width=2.6cm, minimum height=1.6cm] (X) at (3.9,3.0)
+  \node[tablebox, minimum width=2.6cm, minimum height=1.6cm] (X) at (3.9,3.0)
     {$x = a \land{}$\\$\mathrm{majority}(b, c, d)$};
-  \node[cellbox, minimum width=2.6cm, minimum height=1.2cm] (M) at (3.9,1.1)
+  \node[tablebox, minimum width=2.6cm, minimum height=1.2cm] (M) at (3.9,1.1)
     {$m = {}$\\$\mathrm{majority}(b, c, d)$};
   \pic (Y) at (6.1,0.9) {and gate};
   \pic (O) at (8.3,1.9) {xor gate};
@@ -978,8 +1004,8 @@ circuit it states. The ninth, \texttt{g b}, is in the certificate of
   \node[cline, anchor=north west] at (9.85,1.3) {t 21};
 \end{tikzpicture}
 \caption{The certificate of the example \texttt{maj}, which compares
-$x = a \land \mathrm{majority}(b, c, d)$, written as one cell of seven
-clauses, with the same function as two gates. Each line of the certificate
+$x = a \land \mathrm{majority}(b, c, d)$, written as one table gate of
+seven clauses, with the same function as two gates. Each line of the certificate
 is beside the part of the circuit it states; its header is
 \texttt{esim 1 8 4 1 4 1}. Clause 21 is the unit clause on $o$.}
 \label{fig:esim}
@@ -1020,7 +1046,8 @@ exits with status 0 when all five pass, and prints
 and clause 1, $(p \lor \lnot a \lor \lnot b)$, forces it: $\lnot a$ and
 $\lnot b$ are false, and $p$ is the output's literal with the entry's
 sign. Under the other assignments the entry is 0, and clause 2 or clause 3
-forces it. The table in the paragraph on cells is this test on the line
+forces it. The table in the paragraph on table gates is this test on the
+line
 \texttt{g t 208 4 1 2 3 1 2 3 4}. A variable may be a constant and the
 output of a gate at once, as $d$ is in \texttt{miter}; the sweep then uses
 the gate's value.
@@ -1206,10 +1233,10 @@ the same answers and certificates, and the processor cycles behind these
 times; \path{doc/hydra_star.md} has them. The loops of the sweep are
 plain loops over the words of a row, which the compiler turns into NEON
 instructions. Written by hand with NEON intrinsics, eight words an
-iteration and a cell by bit selection, they make the sweep 1\% to 25\%
-faster on six of these circuits: 8\% to 10\% on two multiplier circuits
-and an \texttt{xor-shifting} circuit, 20\% to 25\% on two circuits with
-cells, and 1\% to 2\% on \texttt{simon-r22-1}. That trial is a patch
+iteration and a table gate by bit selection, they make the sweep 1\% to
+25\% faster on six of these circuits: 8\% to 10\% on two multiplier
+circuits and an \texttt{xor-shifting} circuit, 20\% to 25\% on two
+circuits with table gates, and 1\% to 2\% on \texttt{simon-r22-1}. That trial is a patch
 beside the tool and is not in the solver.
 
 \paragraph{The examples.}

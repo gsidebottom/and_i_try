@@ -7,13 +7,13 @@ the ESIM examples.
 
 Twelve equations over eight secret bits: d_j = x_a xor x_b xor x_c xor o_j is
 the disagreement of equation j, an XOR on four variables.  A counter of the
-d_j is made of OR and AND gates and cells s' = p or (d and q), functions of
-three variables.  A unit clause asks for at most K disagreements.  The least
-number of disagreements over all secrets is 2: K = 1 is unsatisfiable, K = 2
-satisfiable.
+d_j is made of OR and AND gates and table gates s' = p or (d and q),
+functions of three variables.  A unit clause asks for at most K
+disagreements.  The least number of disagreements over all secrets is 2:
+K = 1 is unsatisfiable, K = 2 satisfiable.
 
 esim=F  write to F the certificate that reads the circuit as it was built:
-        the secret bits are the inputs, every gate and cell is a `g` line,
+        the secret bits are the inputs, every gate is a `g` line,
         and the final unit clause is the one check."""
 import sys
 EQS = [((3, 5, 6), 0), ((1, 4, 7), 0), ((1, 4, 6), 0), ((2, 3, 4), 0), ((1, 5, 7), 0),
@@ -53,7 +53,7 @@ for xs, o in EQS:
             o_ = var()
             gates.append(f"g a {o_} {d} {below} " + add([o_, -d, -below], [-o_, d], [-o_, below]))
             nxt[j] = o_
-        else:                                       # the cell s' = p or (d and q): table over (p, d, q)
+        else:                                       # the table gate s' = p or (d and q): table over (p, d, q)
             o_ = var()
             gates.append(f"g t 234 {o_} {p} {d} {below} " + add([-p, o_], [-d, -below, o_], [-o_, p, d], [-o_, p, below]))
             nxt[j] = o_

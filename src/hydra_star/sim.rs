@@ -13,12 +13,12 @@
 //!   `(x | -a | -b), (-x | a), (-x | b)` in any polarities.  A three-variable
 //!   XOR also counts when one of its four clauses is missing and a clause on
 //!   two of that clause's literals is there instead.
-//! * Cells: from the clauses no gate took, a set of at most five variables
-//!   over which some variable is a function of the others.  A variable is a
-//!   function of the others when, under every assignment of the others, a
-//!   clause inside the set contains it and every literal the clause has on
-//!   the others is false, so that the clause forces it.  The counters of
-//!   cardinality encodings are made of such cells.
+//! * Table gates: from the clauses no XOR or AND/OR gate took, a set of at
+//!   most five variables over which some variable is a function of the
+//!   others: under every assignment of the others, a clause inside the set
+//!   contains it and every literal the clause has on the others is false, so
+//!   that the clause forces it.  The gate is known by the table of that
+//!   function.  The counters of cardinality encodings are made of such gates.
 //! * Orientation is by peeling: a gate may define one of its variables (any
 //!   of them for an XOR, the output for an AND/OR); a gate with such a
 //!   variable that occurs in no other remaining gate defines it and is
@@ -91,8 +91,8 @@ impl Default for SimOptions {
 pub struct SimStats {
     pub xor_gates: usize,
     pub and_gates: usize,
-    /// Functions of up to four variables read as cells.
-    pub cells: usize,
+    /// Functions of up to four variables read as table gates.
+    pub table_gates: usize,
     pub constraints: usize,
     pub inputs: usize,
     /// Undefined variables that unit propagation fixes.
@@ -235,7 +235,7 @@ impl EsimCert {
 }
 
 /// A relation the clauses imply.  `Xor`: v[0] ^ ... ^ v[n-1] = rhs, n = 2..4.
-/// `And`: lit(out) = lit(a) & lit(b).  `Cell`: over v[..n] (n <= 5), each
+/// `And`: lit(out) = lit(a) & lit(b).  `Table`: over v[..n] (n <= 5), each
 /// position in the mask `def` is a function of the others, and `tt[p]` is
 /// its table: bit m is its value when the j-th other variable (in position
 /// order) has bit j of m.
@@ -243,7 +243,7 @@ impl EsimCert {
 enum Rel {
     Xor { v: [u32; 4], n: u8, rhs: bool },
     And { out: i32, a: i32, b: i32 },
-    Cell { v: [u32; 5], n: u8, def: u8, tt: [u16; 5] },
+    Table { v: [u32; 5], n: u8, def: u8, tt: [u16; 5] },
 }
 
 /// One step of the evaluation order, over dense signal indices.
@@ -355,7 +355,7 @@ const LOW: [u64; 6] = [0xAAAA_AAAA_AAAA_AAAA, 0xCCCC_CCCC_CCCC_CCCC, 0xF0F0_F0F0
 fn rel_vars(r: &Rel) -> ([u32; 5], usize) {
     match r {
         Rel::Xor { v, n, .. } => ([v[0], v[1], v[2], v[3], 0], *n as usize),
-        Rel::Cell { v, n, .. } => (*v, *n as usize),
+        Rel::Table { v, n, .. } => (*v, *n as usize),
         Rel::And { out, a, b } => ([out.unsigned_abs(), a.unsigned_abs(), b.unsigned_abs(), 0, 0], 3),
     }
 }
@@ -364,13 +364,13 @@ fn can_define(r: &Rel, v: u32) -> bool {
     match r {
         Rel::Xor { .. } => true,
         Rel::And { out, .. } => out.unsigned_abs() == v,
-        Rel::Cell { v: vs, n, def, .. } => vs[..*n as usize].iter().position(|&x| x == v).is_some_and(|p| def >> p & 1 == 1),
+        Rel::Table { v: vs, n, def, .. } => vs[..*n as usize].iter().position(|&x| x == v).is_some_and(|p| def >> p & 1 == 1),
     }
 }
 
-/// The assignment of a cell's `n` variables (as a position mask) in which
-/// position `p` has `xp` and the others, in position order, the bits of `m`.
-fn cell_assignment(n: usize, p: usize, m: u16, xp: bool) -> u8 {
+/// The assignment of a table gate's `n` variables, a position mask: position
+/// `p` has `xp` and the others, in position order, have the bits of `m`.
+fn table_assignment(n: usize, p: usize, m: u16, xp: bool) -> u8 {
     let mut asg = (xp as u8) << p;
     let mut j = 0;
     for q in 0..n {
@@ -382,15 +382,15 @@ fn cell_assignment(n: usize, p: usize, m: u16, xp: bool) -> u8 {
     asg
 }
 
-/// The table of position `p` of a cell as a function of the others, from
-/// clauses given as (positive, negative) position masks; `None` when under
-/// some assignment of the others no clause forces it.  A clause forces it
-/// when it has the variable and every other literal of it is false.
-fn cell_table(n: usize, cls: &[(u8, u8)], p: usize) -> Option<u16> {
+/// The table of position `p` as a function of the others, from the clauses
+/// given as (positive, negative) position masks; `None` when under some
+/// assignment of the others no clause forces it.  A clause forces it when
+/// it has the variable and every literal it has on the others is false.
+fn table_from_clauses(n: usize, cls: &[(u8, u8)], p: usize) -> Option<u16> {
     let bp = 1u8 << p;
     let mut tt = 0u16;
     for m in 0..(1u16 << (n - 1)) {
-        let asg = cell_assignment(n, p, m, false);
+        let asg = table_assignment(n, p, m, false);
         let mut forced: Option<bool> = None;
         for &(pos, neg) in cls {
             if (pos | neg) & bp == 0 || pos & !bp & asg != 0 || neg & !bp & !asg != 0 {
@@ -410,9 +410,9 @@ fn cell_table(n: usize, cls: &[(u8, u8)], p: usize) -> Option<u16> {
 
 /// Whether every assignment in which position `p` has its table's value
 /// satisfies the clause (pos, neg): then the gate implies the clause.
-fn cell_implies(n: usize, p: usize, tt: u16, pos: u8, neg: u8) -> bool {
+fn table_implies(n: usize, p: usize, tt: u16, pos: u8, neg: u8) -> bool {
     (0..(1u16 << (n - 1))).all(|m| {
-        let asg = cell_assignment(n, p, m, tt >> m & 1 == 1);
+        let asg = table_assignment(n, p, m, tt >> m & 1 == 1);
         pos & asg != 0 || neg & !asg != 0
     })
 }
@@ -423,9 +423,9 @@ fn pad_table(tt: u16, k: usize) -> u16 {
     (0..16u16).filter(|&i| tt >> (i & ((1 << k) - 1)) & 1 == 1).fold(0, |t, i| t | 1 << i)
 }
 
-/// A cell gate: the variable at position `p` from the others, as
+/// A table gate: the variable at position `p` from the others, as
 /// (out, [a, b, c, d], table over (a, b, c, d), number of real arguments).
-fn cell_gate(vs: &[u32; 5], n: usize, tt: &[u16; 5], p: usize) -> (u32, [u32; 4], u16, usize) {
+fn table_gate(vs: &[u32; 5], n: usize, tt: &[u16; 5], p: usize) -> (u32, [u32; 4], u16, usize) {
     let others: Vec<u32> = (0..n).filter(|&q| q != p).map(|q| vs[q]).collect();
     let a = others.first().copied().unwrap_or(vs[p]);
     let at = |j: usize| others.get(j).copied().unwrap_or(a);
@@ -449,8 +449,8 @@ fn lut3_word(e: &[u64; 8], a: u64, b: u64, c: u64) -> u64 {
     n0 ^ (c & (n0 ^ n1))
 }
 
-/// The (positive, negative) position masks of a clause over a cell's variables.
-fn cell_masks(vs: &[u32], c: &[i32]) -> (u8, u8) {
+/// The (positive, negative) position masks of a clause over a table gate's variables.
+fn clause_masks(vs: &[u32], c: &[i32]) -> (u8, u8) {
     let (mut pos, mut neg) = (0u8, 0u8);
     for &l in c {
         if let Some(q) = vs.iter().position(|&x| x == l.unsigned_abs()) {
@@ -619,8 +619,8 @@ fn substitute(rels: &[Rel], rel_cls: &[Vec<u32>], fixed: &[i8]) -> (Vec<Rel>, Ve
                 // unit propagation leaves none of the rest
                 _ => plain.extend_from_slice(cls),
             },
-            // a cell with a constant among its variables: its clauses are constraints
-            Rel::Cell { v, n, .. } => {
+            // a table gate with a constant among its variables: its clauses are constraints
+            Rel::Table { v, n, .. } => {
                 if v[..*n as usize].iter().any(|&x| val(x) != 0) {
                     plain.extend_from_slice(cls);
                 } else {
@@ -1194,11 +1194,11 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
             used[ci] = true;
         }
     }
-    // cells: from the clauses no gate took, sets of at most four variables
-    // over which some variable is a function of the others.  Candidates are
-    // the variable sets of those clauses and the unions of two that share a
-    // variable; smaller sets first, and a clause goes to one cell at most.
-    let mut n_cell = 0usize;
+    // table gates: from the clauses no gate took, sets of at most five
+    // variables over which one is a function of the others.  Candidates: the
+    // variable sets of those clauses and the unions of two or three that share
+    // a variable; smaller sets first, and a clause goes to one gate at most.
+    let mut n_table = 0usize;
     {
         let mut byset: HashMap<Vec<u32>, Vec<u32>> = HashMap::new();
         for (ci, c) in clauses.iter().enumerate() {
@@ -1244,7 +1244,7 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
                     let mut su = u.clone();
                     su.sort_unstable();
                     cands.insert(su);
-                    // a third set, for the five-variable cells (gates of four inputs)
+                    // a third set, for the table gates on five variables (four arguments)
                     if ks.len() <= 16 && u.len() < 5 {
                         for &kl in &ks[j + 1..] {
                             let mut w = union(&u, &keys[kl as usize]);
@@ -1278,11 +1278,11 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
             if ids.is_empty() {
                 continue;
             }
-            let masks: Vec<(u8, u8)> = ids.iter().map(|&ci| cell_masks(&set, &clauses[ci as usize])).collect();
+            let masks: Vec<(u8, u8)> = ids.iter().map(|&ci| clause_masks(&set, &clauses[ci as usize])).collect();
             let mut def = 0u8;
             let mut tt = [0u16; 5];
             for p in 0..n {
-                if let Some(t) = cell_table(n, &masks, p) {
+                if let Some(t) = table_from_clauses(n, &masks, p) {
                     def |= 1 << p;
                     tt[p] = t;
                 }
@@ -1292,16 +1292,16 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
             }
             let mut v = [0u32; 5];
             v[..n].copy_from_slice(&set);
-            rels.push(Rel::Cell { v, n: n as u8, def, tt });
+            rels.push(Rel::Table { v, n: n as u8, def, tt });
             rel_cls.push(ids.iter().map(|&ci| ci + 1).collect());
             for &ci in &ids {
                 taken[ci as usize] = true;
                 used[ci as usize] = true; // until orientation shows which ones the gate implies
             }
-            n_cell += 1;
+            n_table += 1;
         }
     }
-    if n_xor3 + n_and + n_cell == 0 {
+    if n_xor3 + n_and + n_table == 0 {
         return na("no gates");
     }
     // ---- orientation: the gates as written, and with the constants substituted
@@ -1361,9 +1361,9 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
             Rel::And { out, a, b } => {
                 steps.push(Step::And { out: sidx(*out), a: sidx(*a), ka: sgn(*a), b: sidx(*b), kb: sgn(*b), ko: sgn(*out) });
             }
-            Rel::Cell { v: vs, n, tt, .. } => {
+            Rel::Table { v: vs, n, tt, .. } => {
                 let p = vs[..*n as usize].iter().position(|&x| x == v).unwrap();
-                let (out, args, t16, k) = cell_gate(vs, *n as usize, tt, p);
+                let (out, args, t16, k) = table_gate(vs, *n as usize, tt, p);
                 let (o, a, b, c, d) = (idx[out as usize], idx[args[0] as usize], idx[args[1] as usize], idx[args[2] as usize],
                                        idx[args[3] as usize]);
                 if k <= 3 {
@@ -1399,14 +1399,14 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
     for &ci in &plain_cls {
         clause_check(ci, &mut checks, &mut check_cls);
     }
-    // a cell's clauses that say more than its gate stay constraints
+    // a table gate's clauses that say more than its function stay constraints
     for &(v, ri) in &order {
-        if let Rel::Cell { v: vs, n, tt, .. } = &rels[ri as usize] {
+        if let Rel::Table { v: vs, n, tt, .. } = &rels[ri as usize] {
             let n = *n as usize;
             let p = vs[..n].iter().position(|&x| x == v).unwrap();
             for &ci in &rel_cls[ri as usize] {
-                let (pos, neg) = cell_masks(&vs[..n], &clauses[ci as usize - 1]);
-                if !cell_implies(n, p, tt[p], pos, neg) {
+                let (pos, neg) = clause_masks(&vs[..n], &clauses[ci as usize - 1]);
+                if !table_implies(n, p, tt[p], pos, neg) {
                     clause_check(ci, &mut checks, &mut check_cls);
                 }
             }
@@ -1428,7 +1428,7 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
                 check_cls.extend_from_slice(&rel_cls[ri as usize]);
                 checks.push(Check::And { out: sidx(*out), ko: sgn(*out), a: sidx(*a), ka: sgn(*a), b: sidx(*b), kb: sgn(*b) });
             }
-            // an XOR on four variables or a cell: its clauses, one by one
+            // an XOR on four variables or a table gate: its clauses, one by one
             _ => {
                 for &ci in &rel_cls[ri as usize] {
                     clause_check(ci, &mut checks, &mut check_cls);
@@ -1436,7 +1436,7 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
             }
         }
     }
-    let mut stats = SimStats { xor_gates: n_xor3 + n_xor2, and_gates: n_and, cells: n_cell, constraints: checks.len(), inputs: n,
+    let mut stats = SimStats { xor_gates: n_xor3 + n_xor2, and_gates: n_and, table_gates: n_table, constraints: checks.len(), inputs: n,
                                constants: constants.len(), substituted, patterns: 2f64.powi(n as i32), ..Default::default() };
     // the sweep's plan keeps a set of inputs in a machine word
     if n > 64 {
@@ -1537,9 +1537,9 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
                     }
                 }
                 Rel::And { out, a, b } => EsimGate::And { out: *out, a: *a, b: *b, cls },
-                Rel::Cell { v: vs, n, tt, .. } => {
+                Rel::Table { v: vs, n, tt, .. } => {
                     let p = vs[..*n as usize].iter().position(|&x| x == v).unwrap();
-                    let (out, args, t16, k) = cell_gate(vs, *n as usize, tt, p);
+                    let (out, args, t16, k) = table_gate(vs, *n as usize, tt, p);
                     if k <= 3 {
                         EsimGate::Lut { tt: t16 as u8, out, a: args[0], b: args[1], c: args[2], cls }
                     } else {
@@ -1565,9 +1565,9 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
         val[v as usize] = match &rels[ri as usize] {
             Rel::Xor { v: vs, n, rhs } => vs[..*n as usize].iter().filter(|&&x| x != v).fold(*rhs, |acc, &x| acc ^ val[x as usize]),
             Rel::And { out, a, b } => (lit(&val, *a) & lit(&val, *b)) ^ (*out < 0),
-            Rel::Cell { v: vs, n, tt, .. } => {
+            Rel::Table { v: vs, n, tt, .. } => {
                 let p = vs[..*n as usize].iter().position(|&x| x == v).unwrap();
-                let (_, args, t16, _) = cell_gate(vs, *n as usize, tt, p);
+                let (_, args, t16, _) = table_gate(vs, *n as usize, tt, p);
                 let i = (0..4).fold(0u16, |i, j| i | (val[args[j] as usize] as u16) << j);
                 t16 >> i & 1 == 1
             }
@@ -1740,8 +1740,8 @@ mod tests {
 
     /// A parity-with-noise instance in the encoding of the SAT Competition
     /// "mdp" family: secret bits 1..=n, disagreements d_j = x_a ^ x_b ^ x_c ^ o_j
-    /// as XORs on four variables, a counter of the d_j made of cells (functions
-    /// of three variables) and AND/OR gates, and a unit clause asking for at
+    /// as XORs on four variables, a counter of the d_j made of table gates
+    /// (functions of three variables) and AND/OR gates, and a unit clause for at
     /// most `k` disagreements.  Returns the formula and the least number of
     /// disagreements over all secrets.
     fn mdp(n: usize, eqs: &[([i32; 3], bool)], k: usize) -> (usize, Vec<Vec<i32>>, usize) {
@@ -1776,7 +1776,7 @@ mod tests {
                         Some(nv)
                     }
                     (Some(p), Some(q)) => {
-                        // the cell s' = p | (d & q)
+                        // the table gate s' = p | (d & q)
                         nv += 1;
                         cls.extend([vec![-p, nv], vec![-d, -q, nv], vec![-nv, p, d], vec![-nv, p, q]]);
                         Some(nv)
@@ -1796,7 +1796,7 @@ mod tests {
     }
 
     #[test]
-    fn cells_and_xors_on_four_variables() {
+    fn table_gates_and_xors_on_four_variables() {
         let eqs: Vec<([i32; 3], bool)> = vec![
             ([3, 5, 6], false), ([1, 4, 7], false), ([1, 4, 6], false), ([2, 3, 4], false), ([1, 5, 7], false),
             ([1, 2, 6], true), ([3, 4, 7], true), ([2, 5, 8], false), ([1, 2, 3], false), ([1, 2, 7], false),
@@ -1810,7 +1810,7 @@ mod tests {
             match solve(nv, &cls, &SimOptions::default()) {
                 Sim::Exhausted { stats, cert } => {
                     assert_eq!(stats.inputs, 8);
-                    assert!(stats.cells > 0);
+                    assert!(stats.table_gates > 0);
                     assert_eq!(cert.check_static(&cls), Ok(()));
                     assert!(cert.gates.iter().any(|g| matches!(g, EsimGate::Lut { .. })));
                     // a table entry flipped is caught
@@ -1838,12 +1838,12 @@ mod tests {
     }
 
     #[test]
-    fn cells_of_five_variables() {
-        // A miter of two forms of a & majority(b, c, d).  The first is one cell
-        // of five variables, as in the datapath equivalence instances:
+    fn table_gates_of_five_variables() {
+        // A miter of two forms of a & majority(b, c, d).  The first is one table
+        // gate on five variables, as in the datapath equivalence instances:
         // (-x | a), (-x | b | c), (-x | b | d), (-x | c | d),
         // (x | -a | -b | -c), (x | -a | -b | -d), (x | -a | -c | -d).
-        // The second is a majority cell m and an AND gate y = a & m.
+        // The second is a majority gate m and an AND gate y = a & m.
         let (a, b, c, d, x, m, y, o) = (1, 2, 3, 4, 5, 6, 7, 8);
         let miter = |second_is_or: bool| -> Vec<Vec<i32>> {
             let mut cls: Vec<Vec<i32>> = vec![
@@ -1863,7 +1863,7 @@ mod tests {
         let cls = miter(false);
         match solve(8, &cls, &SimOptions::default()) {
             Sim::Exhausted { stats, cert } => {
-                assert!(stats.cells >= 2);
+                assert!(stats.table_gates >= 2);
                 assert_eq!(cert.check_static(&cls), Ok(()));
                 let mut bad = cert.clone();
                 let mut flipped = false;
@@ -1874,7 +1874,7 @@ mod tests {
                         break;
                     }
                 }
-                assert!(flipped, "the cell of x is a gate of four arguments");
+                assert!(flipped, "the table gate of x has four arguments");
                 assert!(bad.check_static(&cls).is_err());
                 let mut text = Vec::new();
                 cert.write(&mut text).unwrap();

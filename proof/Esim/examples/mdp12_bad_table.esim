@@ -1,4 +1,4 @@
-c must be rejected: a cell's table says p or (d and q) is 1 when p = 0, d = 1, q = 0
+c must be rejected: a gate's table says p or (d and q) is 1 when p = 0, d = 1, q = 0
 c written by make_mdp.py from the construction of the circuit
 esim 1 42 8 0 34 1
 i 1 2 3 4 5 6 7 8

@@ -1,4 +1,4 @@
-c a and majority(b, c, d), as one cell and as majority then and, with a bug: satisfiable
+c a and majority(b, c, d), as one table gate and as majority then and, with a bug: satisfiable
 p cnf 8 21
 -5 1 0
 -5 2 3 0

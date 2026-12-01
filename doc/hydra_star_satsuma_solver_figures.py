@@ -181,8 +181,9 @@ print("  the largest: " + ", ".join(f"{star[h]['name'][:36]} {star[h]['prefix_s'
 # sim on the run (section 3.2): what the tactic did on each instance it
 # read, from its log line.  The lines are read from the run's logs when they
 # are there, with the variable count of the profile and the gate count of
-# each kept ESIM certificate, and kept in sim_lines.json.  The cells of
-# mdp-32-12-unsat are counted from its certificate and the benchmark file.
+# each kept ESIM certificate, and kept in sim_lines.json.  The table gates of
+# mdp-32-12-unsat's counter are counted from its certificate and the
+# benchmark file.
 sfile = STAR / "sim_lines.json"
 CERTS = LOGS.parent / "certs"
 PREV_CERTS = RUNS / "main_2026_scored_star_full" / "certs"
@@ -211,19 +212,19 @@ if LOGS.exists():
         head = c.open().readline().split() if c.exists() else []
         if head[:1] == ["esim"]:
             inst[h]["gates"] = int(head[5])
-    cells = None
+    tgates = None
     mcert = CERTS / (MDP.name.split("-")[0] + ".hydra_star_satsuma.proof")
     if MDP.exists() and mcert.exists():
         import lzma
         with lzma.open(MDP, "rt") as f:
             cl = [[int(x) for x in ln.split()[:-1]] for ln in f if ln[:1] not in ("c", "p") and ln.strip()]
-        cells = [0, 0]  # `g t 208` lines; those citing exactly the four clauses of z = w and (not u or v)
+        tgates = [0, 0]  # `g t 208` lines; those citing exactly the four clauses of z = w and (not u or v)
         for ln in open(mcert):
             w = ln.split()
             if w[:3] == ["g", "t", "208"]:
                 z, u, v, x = map(int, w[3:7])
-                cells[0] += 1
-                cells[1] += (sorted(sorted(cl[int(i) - 1]) for i in w[7:])
+                tgates[0] += 1
+                tgates[1] += (sorted(sorted(cl[int(i) - 1]) for i in w[7:])
                              == sorted(sorted(c) for c in ([-u, v, -z], [x, -z], [u, -x, z], [-v, -x, z])))
     deps = None  # the gates that depend on each input of bwmdm_28_2, fewest first, from its certificate
     bcert = CERTS / (BWMDM + ".hydra_star_satsuma.proof")
@@ -249,7 +250,7 @@ if LOGS.exists():
             if "gates" in e and pc.exists():
                 same[0] += 1
                 same[1] += c.read_bytes() == pc.read_bytes()
-    sfile.write_text(json.dumps({"instances": inst, "mdp_32_12_cells": cells, "bwmdm_28_2_dependents": deps,
+    sfile.write_text(json.dumps({"instances": inst, "mdp_32_12_table_gates": tgates, "bwmdm_28_2_dependents": deps,
                                  "certs_same_as_prev": same}, indent=0) + "\n")
 if sfile.exists():
     sj = json.loads(sfile.read_text())
@@ -301,8 +302,10 @@ if sfile.exists():
           + " gates and constraints evaluated at a block on average")
     for h in kinds["over the work limit"]:
         print(f"  over the work limit: {star[h]['name'][:30]} {sim[h]['line']}")
-    if sj.get("mdp_32_12_cells"):
-        a, b = sj["mdp_32_12_cells"]
+    # the records of the runs up to 30 November have the key with the solver's word of those days
+    counted = sj.get("mdp_32_12_table_gates") or sj.get("mdp_32_12_cells")
+    if counted:
+        a, b = counted
         print(f"  mdp-32-12-unsat: {a} gates with table 208 in its certificate, {b} of them cite exactly the four clauses of z = w and (not u or v)")
 
 # This run against the run of 29 November, whose sweeps evaluated every gate

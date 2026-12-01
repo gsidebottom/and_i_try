@@ -24,7 +24,7 @@ expect "s VERIFIED UNSAT" adder12.cnf adder12_built.esim
 expect "s VERIFIED UNSAT" adder8_pinned.cnf adder8_pinned.esim
 expect "s VERIFIED UNSAT" adder8_pinned.cnf adder8_pinned_built.esim
 # parity with noise, as in the competition's mdp family: XORs on four
-# variables and counter cells, gates given by tables (`g t` lines)
+# variables and the counter's table gates, all of them `g t` lines
 expect "s VERIFIED UNSAT" mdp12.cnf mdp12.esim
 expect "s VERIFIED UNSAT" mdp12.cnf mdp12_built.esim
 # a gate of four inputs, a and majority(b, c, d), in a miter (`g u` line)

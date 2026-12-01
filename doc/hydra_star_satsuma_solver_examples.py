@@ -63,11 +63,11 @@ def miter(bug, closed=False):
                + xor2(d, x, y) + [[d]] + ([[-a, -b, c], [-a, b, -c]] if closed else []))
 
 
-def cell():
+def tablegate():
     """z = w and (not u or v) written as four clauses, one function of three
     variables and no AND/OR gate, against the same function as two gates.
-    The four clauses are those of a counter cell of mdp-32-12-unsat.  The two
-    are compared by m = not (z xor z2), asked to be false: the certificate
+    The four clauses are those of a gate of mdp-32-12-unsat's counter.  The
+    two are compared by m = not (z xor z2), asked to be false: the certificate
     has a constant that is false and an XOR gate with k = 1."""
     u, v, w, z, t, z2, m = range(1, 8)
     return 7, ([[-u, v, -z], [w, -z], [u, -w, z], [-v, -w, z]]
@@ -76,8 +76,8 @@ def cell():
 
 def maj():
     """x = a and majority(b, c, d) written as seven clauses, one function of
-    four arguments, against the same function as a majority cell and an AND
-    gate (the formula of sim.rs's test cells_of_five_variables)."""
+    four arguments, against the same function as a majority gate and an AND
+    gate (the formula of sim.rs's test table_gates_of_five_variables)."""
     a, b, c, d, x, m, y, o = range(1, 9)
     return 8, ([[-x, a], [-x, b, c], [-x, b, d], [-x, c, d], [x, -a, -b, -c], [x, -a, -b, -d], [x, -a, -c, -d],
                 [-b, -c, m], [-b, -d, m], [-c, -d, m], [b, c, -m], [b, d, -m], [c, d, -m]]
@@ -95,7 +95,7 @@ def pinned(units):
 
 EXAMPLES = [("miter", miter(False), "UNSATISFIABLE"), ("miter_bug", miter(True), "SATISFIABLE"),
             ("miter_bug_closed", miter(True, closed=True), "UNSATISFIABLE"),
-            ("cell", cell(), "UNSATISFIABLE"), ("maj", maj(), "UNSATISFIABLE"),
+            ("tablegate", tablegate(), "UNSATISFIABLE"), ("maj", maj(), "UNSATISFIABLE"),
             ("pinned", pinned(True), "UNSATISFIABLE"), ("pinned_no_units", pinned(False), "SATISFIABLE")]
 
 

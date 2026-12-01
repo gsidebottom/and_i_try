@@ -3,22 +3,26 @@
 
 Reads the run of hydra_star_satsuma's stages on the list the 2026 main track
 was scored on, its hand-offs scored with satsuma's results of the paired run
-of 28 November (doc/competition/main_2026_scored_star_full/, copied from
+of 28 November (doc/competition/main_2026_scored_star_full2/, copied from
 sat_benchmarks/runs/ when the run ended); the rerun of hydra_circuit_satsuma's
 stages on the same list (doc/competition/main_2026_scored_stages/); the
-organizers' per-instance results (sc_results/2026/scores.csv); and the
-external checks of every stage answer (certs.jsonl of the run).
+organizers' per-instance results (sc_results/2026/scores.csv); the
+external checks of every stage answer (certs.jsonl of the run); and, for
+what the sweep's changes of 30 November did, the same run of the day before
+(doc/competition/main_2026_scored_star_full/).
 
     doc/hydra_star_satsuma_solver_figures.py            # prints the tables
     doc/hydra_star_satsuma_solver_figures.py --cactus   # also writes doc/hydra_star_satsuma_solver_cactus.pdf
 
 The time each tactic took on the instances it handed on is read from the
-run's logs in sat_benchmarks/runs/main_2026_scored_star_full/logs when they
+run's logs in sat_benchmarks/runs/main_2026_scored_star_full2/logs when they
 are there, and kept in stage_times.json beside the copied results.  The
 numbers of section 3.2 on what sim did in the run come from sim's log line
-for each instance, kept the same way in sim_lines.json.  The word operations
-of the same sweeps taken from block to block (section 3.2) are in
-sim_block_order.json, written by tools/prototypes/simab/sweeps.py report.
+for each instance, kept the same way in sim_lines.json, with the number of
+ESIM certificates that are byte for byte those of the run of the day
+before.  The word operations of each sweep by the tactic alone, with the
+patterns it tests before a model, are in sim_block_order.json beside the
+earlier run, written by tools/prototypes/simab/sweeps.py report.
 """
 import csv
 import json
@@ -29,9 +33,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 D = ROOT / "doc" / "competition"
-STAR = D / "main_2026_scored_star_full"
+STAR = D / "main_2026_scored_star_full2"
+PREV = D / "main_2026_scored_star_full"  # the run of 29 November: every gate at every block
 STAGES = D / "main_2026_scored_stages"
-LOGS = Path("/Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full/logs")
+RUNS = Path("/Users/greg/projects/sat_benchmarks/runs")
+LOGS = RUNS / "main_2026_scored_star_full2" / "logs"
 SCORES = Path("/Users/greg/projects/sat_benchmarks/sc_results/2026/scores.csv")
 WINNER = "anders_satsuma-iter-kissat[main]"
 T = 5000.0
@@ -179,6 +185,17 @@ print("  the largest: " + ", ".join(f"{star[h]['name'][:36]} {star[h]['prefix_s'
 # mdp-32-12-unsat are counted from its certificate and the benchmark file.
 sfile = STAR / "sim_lines.json"
 CERTS = LOGS.parent / "certs"
+PREV_CERTS = RUNS / "main_2026_scored_star_full" / "certs"
+
+
+def row_log2(inputs, signals):
+    """The words of a row as a power of two, as sim.rs picks it."""
+    lw = min(7, max(inputs - 6, 0))
+    while lw > 5 and (signals << (lw + 3)) > (4 << 20):
+        lw -= 1
+    return lw
+
+
 MDP = Path("/Users/greg/projects/sat_benchmarks/425c81fc3af7f5124b6282583d80df11-mdp-32-12-unsat.cnf.xz")
 BWMDM = "a08d0fcc98fe0ce9c53b2fd0c69ccc4b"  # bwmdm_28_2
 if LOGS.exists():
@@ -224,7 +241,16 @@ if LOGS.exists():
                 for v in on:
                     count[v] += 1
         deps = sorted(count.values())
-    sfile.write_text(json.dumps({"instances": inst, "mdp_32_12_cells": cells, "bwmdm_28_2_dependents": deps}, indent=0) + "\n")
+    same = None  # ESIM certificates that the run of 29 November also has, and those byte for byte the same
+    if PREV_CERTS.exists():
+        same = [0, 0]
+        for h, e in inst.items():
+            c, pc = CERTS / f"{h}.hydra_star_satsuma.proof", PREV_CERTS / f"{h}.hydra_star_satsuma.proof"
+            if "gates" in e and pc.exists():
+                same[0] += 1
+                same[1] += c.read_bytes() == pc.read_bytes()
+    sfile.write_text(json.dumps({"instances": inst, "mdp_32_12_cells": cells, "bwmdm_28_2_dependents": deps,
+                                 "certs_same_as_prev": same}, indent=0) + "\n")
 if sfile.exists():
     sj = json.loads(sfile.read_text())
     sim = sj["instances"]
@@ -247,40 +273,97 @@ if sfile.exists():
     frac = sorted(float(a) / float(b) for a, b in
                   (re.search(r"model at pattern (\S+) of (\S+)", sim[h]["line"]).groups() for h in kinds["model"]))
     print(f"  the {len(frac)} sweeps that ended at a model stopped after {frac[0]:.1%} to {frac[-1]:.1%} of the patterns")
-    print("  exhausted sweeps of 20 s or more: instance, inputs, variables, gates, constraints, word operations, s, per s, words a block")
+    print("  exhausted sweeps of 5 s or more: instance, inputs, variables, gates, constraints, word operations of the sweep, "
+          "with every gate at every block, s, of the sweep per s, words a row")
     rates = []
+    swept = {}  # the word operations of each exhausted sweep, and what every gate at every block would be
     for h in sorted(kinds["exhausted"], key=lambda h: star[h]["name"]):
         e = sim[h]
         n, cons, secs = re.search(r"(\d+) inputs: no input pattern satisfies the (\d+) constraints \(([0-9.]+)s", e["line"]).groups()
         n, cons, secs = int(n), int(cons), float(secs)
-        if secs < 20 or "gates" not in e:
+        m = re.search(r"(\S+) of (\S+) word operations", e["line"])
+        if m:
+            swept[h] = (float(m.group(1)), float(m.group(2)))
+        if secs < 5 or "gates" not in e:
             continue
-        ops = 2 ** (n - 6) * (e["gates"] + cons)
-        lw = 0  # the block size, as sim.rs picks it
-        while lw < 10 and (e["vars"] << (lw + 4)) <= (1 << 20) and 6 + lw < n:
-            lw += 1
+        ops, full = swept[h]
+        assert abs(full / (2 ** (n - 6) * (e["gates"] + cons)) - 1) < 1e-3
         rates.append(ops / secs)
-        print(f"    {star[h]['name'][:36]:36} {n:2d} {e['vars']:5d} {e['gates']:5d} {cons:2d} {ops:.3e} {secs:5.1f} {ops / secs:.2e} {1 << lw:4d}")
+        print(f"    {star[h]['name'][:36]:36} {n:2d} {e['vars']:5d} {e['gates']:5d} {cons:2d} {ops:.3e} {full:.3e} {secs:5.1f} "
+              f"{ops / secs:.2e} {1 << row_log2(n, e['vars']):4d}")
     print(f"  {len(rates)} sweeps: {min(rates):.2e} to {max(rates):.2e} word operations per second; "
           f"1e12 word operations take {1e12 / max(rates):.0f} to {1e12 / min(rates):.0f} s")
+    ex = [h for h in kinds["exhausted"] if h in swept]
+    print(f"  the {len(ex)} exhausted sweeps with a count in their line: {sum(swept[h][0] for h in ex):.3e} word operations, "
+          f"{sum(swept[h][1] for h in ex):.3e} with every gate at every block")
     print("  the work limit of 1e12 word operations admits, by inputs: "
-          + ", ".join(f"{n}: {int(1e12 // 2 ** (n - 6)):,}" for n in (28, 30, 32, 34, 36, 38, 40)) + " gates and constraints")
+          + ", ".join(f"{n}: {int(1e12 // 2 ** (n - 6)):,}" for n in (28, 30, 32, 34, 36, 38, 40))
+          + " gates and constraints evaluated at a block on average")
+    for h in kinds["over the work limit"]:
+        print(f"  over the work limit: {star[h]['name'][:30]} {sim[h]['line']}")
     if sj.get("mdp_32_12_cells"):
         a, b = sj["mdp_32_12_cells"]
         print(f"  mdp-32-12-unsat: {a} gates with table 208 in its certificate, {b} of them cite exactly the four clauses of z = w and (not u or v)")
 
+# This run against the run of 29 November, whose sweeps evaluated every gate
+# at every block of at most 1 MiB (sec:sim): answers, certificates, and
+# sim's time on the sweeps both runs made.
+pfile = PREV / "sim_lines.json"
+if sfile.exists() and pfile.exists():
+    psim = json.loads(pfile.read_text())["instances"]
+    prev = load(PREV / "results.jsonl", "hydra_star_satsuma")
+    secs = lambda ln: float(re.search(r"\(([0-9.]+)s", ln).group(1))
+    print("\n== sim: this run against the run of 29 November, made with every gate at every block")
+    diff = [h for h in H if star[h]["result"] != prev[h]["result"]]
+    print(f"  answers that differ on the 400 instances: {len(diff)} "
+          + ", ".join(f"{star[h]['name'][:30]} {prev[h]['result']} then, {star[h]['result']} now" for h in diff))
+    tool = [h for h in H if star[h].get("prover") != prev[h].get("prover")]
+    print(f"  answers from another stage than then: {len(tool)} "
+          + ", ".join(f"{star[h]['name'][:30]} {prev[h].get('prover')} then, {star[h].get('prover')} now" for h in tool))
+    same = sj.get("certs_same_as_prev")
+    if same:
+        print(f"  ESIM certificates that both runs have: {same[0]}; byte for byte the same: {same[1]}")
+    for kind, word in (("exhausted", "no input pattern"), ("model", "model at pattern")):
+        both = sorted((h for h in kinds[kind] if h in psim and word in psim[h]["line"]), key=lambda h: star[h]["name"])
+        a = {h: secs(psim[h]["line"]) for h in both}
+        b = {h: secs(sim[h]["line"]) for h in both}
+        only = [star[h]["name"][:30] for h in kinds[kind] if h not in both]
+        print(f"  {kind} in both runs: {len(both)}; sim's time on them {sum(a.values()):.1f} s then, {sum(b.values()):.1f} s now; "
+              f"in this run only: {only}")
+        if kind == "exhausted":
+            long = [h for h in both if a[h] >= 20]
+            r = sorted(a[h] / b[h] for h in long)
+            print(f"    the {len(long)} of 20 s or more then: {min(a[h] for h in long):.1f} to {max(a[h] for h in long):.1f} s then, "
+                  f"{min(b[h] for h in long):.1f} to {max(b[h] for h in long):.1f} s now; then over now {r[0]:.1f} to {r[-1]:.1f}, "
+                  f"median {st.median(r):.1f}; in all {sum(a[h] for h in long):.0f} s then, {sum(b[h] for h in long):.0f} s now")
+            print("    by family: sweeps, inputs, s then, s now")
+            for f in sorted({star[h].get("family") or "?" for h in both}):
+                g = [h for h in both if (star[h].get("family") or "?") == f]
+                ins = sorted(int(re.search(r"(\d+) inputs", sim[h]["line"]).group(1)) for h in g)
+                print(f"      {f[:36]:36} {len(g):2d}  {ins[0]:2d} to {ins[-1]:2d}  {sum(a[h] for h in g):7.1f}  {sum(b[h] for h in g):7.1f}")
+            for h in long:
+                print(f"      {star[h]['name'][:40]:40} {a[h]:6.1f} {b[h]:6.1f}  {a[h] / b[h]:5.1f}")
+        else:
+            frac = lambda ln: (lambda m: float(m.group(1)) / float(m.group(2)))(re.search(r"model at pattern (\S+) of (\S+)", ln))
+            fa = sorted(frac(psim[h]["line"]) for h in both)
+            fb = sorted(frac(sim[h]["line"]) for h in both)
+            sooner = sum(1 for h in both if b[h] < a[h])
+            print(f"    they stop after {fb[0]:.1%} to {fb[-1]:.1%} of the patterns, mean {sum(fb) / len(fb):.0%}; then {fa[0]:.1%} to {fa[-1]:.1%}, "
+                  f"mean {sum(fa) / len(fa):.0%}; {sooner} of {len(both)} take less time than then; "
+                  f"longest {max(b.values()):.1f} s now, {max(a.values()):.1f} s then")
+            for h in both:
+                print(f"      {star[h]['name'][:40]:40} {a[h]:6.1f} {b[h]:6.1f}  {frac(psim[h]['line']):6.1%} {frac(sim[h]['line']):6.1%}")
+
 # The sweep from block to block (sec:sim): what the order of the inputs is on
-# bwmdm_28_2, and the word operations of the run's sweeps redone that way.
-bfile = STAR / "sim_block_order.json"
+# bwmdm_28_2, and the word operations of each sweep by the tactic alone.
+bfile = PREV / "sim_block_order.json"
 if sfile.exists() and bfile.exists():
     print("\n== sim: from block to block")
     deps = json.loads(sfile.read_text()).get("bwmdm_28_2_dependents")
     bo = json.loads(bfile.read_text())["instances"]
     if deps:
         e = sim[BWMDM]
-        lw = 0
-        while lw < 10 and (e["vars"] << (lw + 4)) <= (1 << 20) and 6 + lw < len(deps):
-            lw += 1
+        lw = row_log2(len(deps), e["vars"])
         outer = deps[:len(deps) - 6 - lw]
         gates = sum(d / 2 ** (c + 1) for c, d in enumerate(outer))
         r = bo[BWMDM]
@@ -378,7 +461,7 @@ if cfile.exists():
             print(f"  NOT VERIFIED: {r['name']} {r['check']}")
     # the ESIM refutations one by one: the header of each kept certificate
     # (esim 1 nv inputs constants gates checks), the solve and both checks
-    cdir = Path("/Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full/certs")
+    cdir = CERTS
     print("  ESIM refutations: instance, inputs, gates, certificate, solve, Lean check, Verus check (wall-clock s)")
     es = [r for r in certs.values() if r.get("proof_format") == "esim"]
     for r in sorted(es, key=lambda r: r["name"]):

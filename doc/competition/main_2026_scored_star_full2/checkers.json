@@ -1,0 +1,35 @@
+{
+ "veripb": {
+  "path": "/Users/greg/.cargo/bin/veripb",
+  "sha256": "dcc774be994a4253ad5f595e42b49267e729ceee9d50f93b5d028e7efa977494"
+ },
+ "drat-trim": {
+  "path": "/Users/greg/.cargo/bin/drat-trim",
+  "sha256": "f58f63b0f76945d4c4c9ff6e87afaf870f579e67c0f7cca589492df8fc7ebd47"
+ },
+ "gratgen": {
+  "path": "/Users/greg/.cargo/bin/gratgen",
+  "sha256": "6d66638b9e75fe966471cb497b31aadd6465921c20c12dcf3cbf740ff2bea023"
+ },
+ "gratchk": {
+  "path": "/Users/greg/.cargo/bin/gratchk",
+  "sha256": "6fb3cbcde53355875b46c9ce0d2b338013d6f17933c1fe35e4fd2361ffd736c0"
+ },
+ "linp_check": {
+  "path": "/Users/greg/projects/and_i_try/proof/.lake/build/bin/linp_check",
+  "sha256": "bbbf2be1a95bba49671aabb662428295ceecbe711fc1463b1bfa1e99108c5f48"
+ },
+ "esim_check": {
+  "path": "/Users/greg/projects/and_i_try/proof/.lake/build/bin/esim_check",
+  "sha256": "924d57f8016fcbb7594a9137a58c2b5114f04b1acdbd4fe551a81962c4a80563"
+ },
+ "linp_check_rs": {
+  "path": "/Users/greg/projects/and_i_try/verus/target/release/linp_check_rs",
+  "sha256": "ea8efc2bc5250ab94aae02fc693fcce218b2ba8029614a2e4699a83cb1f5523f"
+ },
+ "esim_check_rs": {
+  "path": "/Users/greg/projects/and_i_try/verus/target/release/esim_check_rs",
+  "sha256": "a08e57ffa2adec143c0dce389bdf41e2d6f585d1d03d1509e6ca08bfc6b8d0f0"
+ },
+ "background": false
+}

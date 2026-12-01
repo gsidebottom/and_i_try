@@ -1,0 +1,1130 @@
+2026-11-30T20:59:22 created: 400 instances, backends ['satsuma', 'hydra_star_satsuma'], timeout 5000, checks off, sat at 3539a6d, binary /Users/greg/projects/sat_benchmarks/runs/bin/sat.ait-3539a6d (sha256 4e32f2ea4bf00dc1), certificates kept
+2026-11-30T20:59:22 copied 400 satsuma rows and logs from /Users/greg/projects/sat_benchmarks/runs/main_2026_scored_duo
+2026-11-30T20:59:22 reuse: hydra_star_satsuma runs its stages only and takes satsuma's result on a hand-off
+2026-11-30T20:59:22 scheduler up, pid 67869, 400 jobs queued
+2026-11-30T20:59:22 resumed
+2026-11-30T20:59:24 start ntil-90d-47.sanitized hydra_star_satsuma pid 67893
+2026-11-30T20:59:24 start g2-T97.2.1 hydra_star_satsuma pid 67894
+2026-11-30T20:59:24 start mulsol.i.1.48.sanitized hydra_star_satsuma pid 67895
+2026-11-30T20:59:24 start mdp-32-11-sat hydra_star_satsuma pid 67896
+2026-11-30T20:59:24 start as-p123-l39-o0-rot-II-4682-i.sanitized hydra_star_satsuma pid 67897
+2026-11-30T20:59:24 start homer18.shuffled hydra_star_satsuma pid 67898
+2026-11-30T20:59:24 start DSC125.9.25.sanitized hydra_star_satsuma pid 67899
+2026-11-30T20:59:24 start crusti_g2io_200_0.1_127_14.af_151.sanitized hydra_star_satsuma pid 67900
+2026-11-30T20:59:24 start 128.smt2 hydra_star_satsuma pid 67901
+2026-11-30T20:59:26 hand-off ntil-90d-47.sanitized hydra_star_satsuma after 1.3532 s; result from satsuma
+2026-11-30T20:59:26 done ntil-90d-47.sanitized hydra_star_satsuma TIMEOUT 4998.3174 (from satsuma)
+2026-11-30T20:59:26 hand-off g2-T97.2.1 hydra_star_satsuma after 0.06409999999999999 s; result from satsuma
+2026-11-30T20:59:26 done g2-T97.2.1 hydra_star_satsuma UNSAT 1994.3279 (from satsuma)
+2026-11-30T20:59:26 hand-off mulsol.i.1.48.sanitized hydra_star_satsuma after 0.16069999999999998 s; result from satsuma
+2026-11-30T20:59:26 done mulsol.i.1.48.sanitized hydra_star_satsuma UNSAT 0.8286 (from satsuma)
+2026-11-30T20:59:26 hand-off homer18.shuffled hydra_star_satsuma after 0.0039 s; result from satsuma
+2026-11-30T20:59:26 done homer18.shuffled hydra_star_satsuma UNSAT 0.2811 (from satsuma)
+2026-11-30T20:59:26 hand-off DSC125.9.25.sanitized hydra_star_satsuma after 0.1247 s; result from satsuma
+2026-11-30T20:59:26 done DSC125.9.25.sanitized hydra_star_satsuma UNSAT 0.5299 (from satsuma)
+2026-11-30T20:59:26 hand-off crusti_g2io_200_0.1_127_14.af_151.sanitized hydra_star_satsuma after 0.9602 s; result from satsuma
+2026-11-30T20:59:26 done crusti_g2io_200_0.1_127_14.af_151.sanitized hydra_star_satsuma UNSAT 38.4355 (from satsuma)
+2026-11-30T20:59:26 hand-off 128.smt2 hydra_star_satsuma after 1.3023 s; result from satsuma
+2026-11-30T20:59:26 done 128.smt2 hydra_star_satsuma TIMEOUT 4998.4074 (from satsuma)
+2026-11-30T20:59:28 start par32-4-c.shuffled hydra_star_satsuma pid 67962
+2026-11-30T20:59:28 start newpol32-4 hydra_star_satsuma pid 67963
+2026-11-30T20:59:28 start php_sudoku_p15_h14.sanitized hydra_star_satsuma pid 67964
+2026-11-30T20:59:28 start oski15a01b15s_opt hydra_star_satsuma pid 67975
+2026-11-30T20:59:28 start homer11.shuffled hydra_star_satsuma pid 67981
+2026-11-30T20:59:28 start SDP_106_15_2616.sanitized hydra_star_satsuma pid 67987
+2026-11-30T20:59:28 start SDP_120_17_1675.sanitized hydra_star_satsuma pid 67993
+2026-11-30T20:59:30 start 7.xz.sanitized hydra_star_satsuma pid 68004
+2026-11-30T20:59:30 hand-off newpol32-4 hydra_star_satsuma after 0.042 s; result from satsuma
+2026-11-30T20:59:30 done newpol32-4 hydra_star_satsuma UNSAT 313.8005 (from satsuma)
+2026-11-30T20:59:30 done php_sudoku_p15_h14.sanitized hydra_star_satsuma UNSAT 0.001
+2026-11-30T20:59:30 hand-off oski15a01b15s_opt hydra_star_satsuma after 1.4875 s; result from satsuma
+2026-11-30T20:59:30 done oski15a01b15s_opt hydra_star_satsuma UNSAT 476.3156 (from satsuma)
+2026-11-30T20:59:30 hand-off homer11.shuffled hydra_star_satsuma after 0.0022 s; result from satsuma
+2026-11-30T20:59:30 done homer11.shuffled hydra_star_satsuma UNSAT 0.326 (from satsuma)
+2026-11-30T20:59:30 hand-off SDP_106_15_2616.sanitized hydra_star_satsuma after 0.5361 s; result from satsuma
+2026-11-30T20:59:30 done SDP_106_15_2616.sanitized hydra_star_satsuma SAT 278.5608 (from satsuma)
+2026-11-30T20:59:30 hand-off SDP_120_17_1675.sanitized hydra_star_satsuma after 0.8635 s; result from satsuma
+2026-11-30T20:59:30 done SDP_120_17_1675.sanitized hydra_star_satsuma SAT 97.9284 (from satsuma)
+2026-11-30T20:59:32 done mdp-32-11-sat hydra_star_satsuma SAT 6.1709
+2026-11-30T20:59:32 hand-off as-p123-l39-o0-rot-II-4682-i.sanitized hydra_star_satsuma after 5.4829 s; result from satsuma
+2026-11-30T20:59:32 done as-p123-l39-o0-rot-II-4682-i.sanitized hydra_star_satsuma SAT 1348.4484 (from satsuma)
+2026-11-30T20:59:32 start mexam_25_20_2.sanitized hydra_star_satsuma pid 68016
+2026-11-30T20:59:32 start x9-11033.sat.sanitized hydra_star_satsuma pid 68017
+2026-11-30T20:59:32 start 6.sanitized hydra_star_satsuma pid 68022
+2026-11-30T20:59:32 start mp1-bsat201-707 hydra_star_satsuma pid 68027
+2026-11-30T20:59:32 start Carry_Bits_Fast_12 hydra_star_satsuma pid 68031
+2026-11-30T20:59:32 start clqcl_25_8_7.normalised hydra_star_satsuma pid 68041
+2026-11-30T20:59:34 hand-off mexam_25_20_2.sanitized hydra_star_satsuma after 0.0305 s; result from satsuma
+2026-11-30T20:59:34 done mexam_25_20_2.sanitized hydra_star_satsuma UNSAT 2.9766 (from satsuma)
+2026-11-30T20:59:34 hand-off x9-11033.sat.sanitized hydra_star_satsuma after 0.004 s; result from satsuma
+2026-11-30T20:59:34 done x9-11033.sat.sanitized hydra_star_satsuma SAT 270.1534 (from satsuma)
+2026-11-30T20:59:34 done 6.sanitized hydra_star_satsuma SAT 0.035
+2026-11-30T20:59:34 hand-off mp1-bsat201-707 hydra_star_satsuma after 0.015099999999999999 s; result from satsuma
+2026-11-30T20:59:34 done mp1-bsat201-707 hydra_star_satsuma UNSAT 233.7927 (from satsuma)
+2026-11-30T20:59:34 done Carry_Bits_Fast_12 hydra_star_satsuma SAT 0.0622
+2026-11-30T20:59:34 done clqcl_25_8_7.normalised hydra_star_satsuma UNSAT 0.111
+2026-11-30T20:59:34 start SCPC-500-19 hydra_star_satsuma pid 68054
+2026-11-30T20:59:34 start cabp-M-bcsstk06.mtx.rnd-k36.sanitized hydra_star_satsuma pid 68055
+2026-11-30T20:59:36 hand-off 7.xz.sanitized hydra_star_satsuma after 0.1913 s; result from satsuma
+2026-11-30T20:59:36 done 7.xz.sanitized hydra_star_satsuma SAT 10.6795 (from satsuma)
+2026-11-30T20:59:36 done par32-4-c.shuffled hydra_star_satsuma SAT 7.278
+2026-11-30T20:59:36 hand-off SCPC-500-19 hydra_star_satsuma after 0.0144 s; result from satsuma
+2026-11-30T20:59:36 done SCPC-500-19 hydra_star_satsuma UNSAT 17.0425 (from satsuma)
+2026-11-30T20:59:36 start reconf20_50_grid10_1_6141 hydra_star_satsuma pid 68072
+2026-11-30T20:59:36 start bwodo_28_7.sanitized hydra_star_satsuma pid 68073
+2026-11-30T20:59:36 start BubbleVsPancakeSort_7_7 hydra_star_satsuma pid 68074
+2026-11-30T20:59:36 start cabp-X-can__715.mtx.rnd-k108.sanitized hydra_star_satsuma pid 68085
+2026-11-30T20:59:36 start lattice-20.19.sanitized hydra_star_satsuma pid 68086
+2026-11-30T20:59:36 start cabp-V-nos6.mtx.rnd-k290.sanitized hydra_star_satsuma pid 68094
+2026-11-30T20:59:38 hand-off reconf20_50_grid10_1_6141 hydra_star_satsuma after 0.8134 s; result from satsuma
+2026-11-30T20:59:38 done reconf20_50_grid10_1_6141 hydra_star_satsuma TIMEOUT 4998.3594 (from satsuma)
+2026-11-30T20:59:38 hand-off BubbleVsPancakeSort_7_7 hydra_star_satsuma after 0.07390000000000001 s; result from satsuma
+2026-11-30T20:59:38 done BubbleVsPancakeSort_7_7 hydra_star_satsuma UNSAT 309.8697 (from satsuma)
+2026-11-30T20:59:38 hand-off cabp-X-can__715.mtx.rnd-k108.sanitized hydra_star_satsuma after 0.048799999999999996 s; result from satsuma
+2026-11-30T20:59:38 done cabp-X-can__715.mtx.rnd-k108.sanitized hydra_star_satsuma SAT 458.6766 (from satsuma)
+2026-11-30T20:59:38 hand-off lattice-20.19.sanitized hydra_star_satsuma after 0.1359 s; result from satsuma
+2026-11-30T20:59:38 done lattice-20.19.sanitized hydra_star_satsuma UNSAT 2.6664 (from satsuma)
+2026-11-30T20:59:38 start SDP_126_17_1585.sanitized hydra_star_satsuma pid 68116
+2026-11-30T20:59:38 start 4.sanitized hydra_star_satsuma pid 68117
+2026-11-30T20:59:38 start vdwb_k6_n350.sanitized hydra_star_satsuma pid 68120
+2026-11-30T20:59:40 hand-off cabp-M-bcsstk06.mtx.rnd-k36.sanitized hydra_star_satsuma after 5.1558 s; result from satsuma
+2026-11-30T20:59:40 done cabp-M-bcsstk06.mtx.rnd-k36.sanitized hydra_star_satsuma TIMEOUT 4998.6165 (from satsuma)
+2026-11-30T20:59:40 hand-off SDP_126_17_1585.sanitized hydra_star_satsuma after 0.8634 s; result from satsuma
+2026-11-30T20:59:40 done SDP_126_17_1585.sanitized hydra_star_satsuma TIMEOUT 4998.303 (from satsuma)
+2026-11-30T20:59:40 done 4.sanitized hydra_star_satsuma SAT 0.0391
+2026-11-30T20:59:40 hand-off vdwb_k6_n350.sanitized hydra_star_satsuma after 0.0129 s; result from satsuma
+2026-11-30T20:59:40 done vdwb_k6_n350.sanitized hydra_star_satsuma TIMEOUT 4998.3032 (from satsuma)
+2026-11-30T20:59:40 start cabp-V-nos6.mtx.rnd-k297.sanitized hydra_star_satsuma pid 68138
+2026-11-30T20:59:40 start adv_gc_n50_k14_UNSAT_s42.sanitized hydra_star_satsuma pid 68139
+2026-11-30T20:59:40 start spg_200_301 hydra_star_satsuma pid 68140
+2026-11-30T20:59:40 start xorshift_r14_110.sanitized hydra_star_satsuma pid 68149
+2026-11-30T20:59:42 hand-off adv_gc_n50_k14_UNSAT_s42.sanitized hydra_star_satsuma after 0.013800000000000002 s; result from satsuma
+2026-11-30T20:59:42 done adv_gc_n50_k14_UNSAT_s42.sanitized hydra_star_satsuma TIMEOUT 4998.2881 (from satsuma)
+2026-11-30T20:59:42 start SDP_118_16_5515.sanitized hydra_star_satsuma pid 68166
+2026-11-30T20:59:42 start count_p3_M19.sanitized hydra_star_satsuma pid 68167
+2026-11-30T20:59:42 start 1x1x14_1x2x9_pair_2_0_0_2_1_1.sanitized hydra_star_satsuma pid 68168
+2026-11-30T20:59:42 start constraints_17_0.5_2.sanitized hydra_star_satsuma pid 68177
+2026-11-30T20:59:44 hand-off spg_200_301 hydra_star_satsuma after 3.0650999999999997 s; result from satsuma
+2026-11-30T20:59:44 done spg_200_301 hydra_star_satsuma UNSAT 435.7092 (from satsuma)
+2026-11-30T20:59:44 hand-off SDP_118_16_5515.sanitized hydra_star_satsuma after 0.9547 s; result from satsuma
+2026-11-30T20:59:44 done SDP_118_16_5515.sanitized hydra_star_satsuma SAT 4058.1641 (from satsuma)
+2026-11-30T20:59:44 hand-off count_p3_M19.sanitized hydra_star_satsuma after 0.2045 s; result from satsuma
+2026-11-30T20:59:44 done count_p3_M19.sanitized hydra_star_satsuma UNSAT 0.7183 (from satsuma)
+2026-11-30T20:59:44 hand-off 1x1x14_1x2x9_pair_2_0_0_2_1_1.sanitized hydra_star_satsuma after 0.7554 s; result from satsuma
+2026-11-30T20:59:44 done 1x1x14_1x2x9_pair_2_0_0_2_1_1.sanitized hydra_star_satsuma SAT 118.5371 (from satsuma)
+2026-11-30T20:59:44 hand-off constraints_17_0.5_2.sanitized hydra_star_satsuma after 0.7449 s; result from satsuma
+2026-11-30T20:59:44 done constraints_17_0.5_2.sanitized hydra_star_satsuma UNSAT 56.0496 (from satsuma)
+2026-11-30T20:59:44 start SocialGolfers-6-6-7-cp_c18 hydra_star_satsuma pid 68197
+2026-11-30T20:59:46 done bwodo_28_7.sanitized hydra_star_satsuma UNSAT 8.9379
+2026-11-30T20:59:46 hand-off cabp-V-nos6.mtx.rnd-k290.sanitized hydra_star_satsuma after 8.845 s; result from satsuma
+2026-11-30T20:59:46 done cabp-V-nos6.mtx.rnd-k290.sanitized hydra_star_satsuma SAT 1276.7237 (from satsuma)
+2026-11-30T20:59:46 done xorshift_r14_110.sanitized hydra_star_satsuma SAT 5.6637
+2026-11-30T20:59:46 hand-off SocialGolfers-6-6-7-cp_c18 hydra_star_satsuma after 0.8086 s; result from satsuma
+2026-11-30T20:59:46 done SocialGolfers-6-6-7-cp_c18 hydra_star_satsuma TIMEOUT 4998.287 (from satsuma)
+2026-11-30T20:59:46 start snw_16_9_Encpre hydra_star_satsuma pid 68208
+2026-11-30T20:59:46 start as-p141-l39-o0-rot-rfl-680-i.sanitized hydra_star_satsuma pid 68209
+2026-11-30T20:59:46 start T90.2.0 hydra_star_satsuma pid 68210
+2026-11-30T20:59:46 start 9.sanitized hydra_star_satsuma pid 68221
+2026-11-30T20:59:46 start vdwb_k7_n3703.sanitized hydra_star_satsuma pid 68227
+2026-11-30T20:59:48 hand-off T90.2.0 hydra_star_satsuma after 0.0588 s; result from satsuma
+2026-11-30T20:59:48 done T90.2.0 hydra_star_satsuma UNSAT 214.3948 (from satsuma)
+2026-11-30T20:59:48 done 9.sanitized hydra_star_satsuma SAT 0.0386
+2026-11-30T20:59:48 hand-off vdwb_k7_n3703.sanitized hydra_star_satsuma after 1.379 s; result from satsuma
+2026-11-30T20:59:48 done vdwb_k7_n3703.sanitized hydra_star_satsuma TIMEOUT 4998.6058 (from satsuma)
+2026-11-30T20:59:48 start 1x1x13_1x3x6_pair_2_1_1_4_2_0.sanitized hydra_star_satsuma pid 68242
+2026-11-30T20:59:48 start shuffling-1-s1719683924-of-bench-sat04-310.used-as.sat04-467 hydra_star_satsuma pid 68243
+2026-11-30T20:59:48 start StConn_7_128.sanitized hydra_star_satsuma pid 68244
+2026-11-30T20:59:50 hand-off cabp-V-nos6.mtx.rnd-k297.sanitized hydra_star_satsuma after 8.893799999999999 s; result from satsuma
+2026-11-30T20:59:50 done cabp-V-nos6.mtx.rnd-k297.sanitized hydra_star_satsuma SAT 1194.3302 (from satsuma)
+2026-11-30T20:59:50 hand-off snw_16_9_Encpre hydra_star_satsuma after 2.7631 s; result from satsuma
+2026-11-30T20:59:50 done snw_16_9_Encpre hydra_star_satsuma TIMEOUT 4998.3847 (from satsuma)
+2026-11-30T20:59:50 hand-off 1x1x13_1x3x6_pair_2_1_1_4_2_0.sanitized hydra_star_satsuma after 0.5435 s; result from satsuma
+2026-11-30T20:59:50 done 1x1x13_1x3x6_pair_2_1_1_4_2_0.sanitized hydra_star_satsuma SAT 4614.8896 (from satsuma)
+2026-11-30T20:59:50 hand-off shuffling-1-s1719683924-of-bench-sat04-310.used-as.sat04-467 hydra_star_satsuma after 1.2934 s; result from satsuma
+2026-11-30T20:59:50 done shuffling-1-s1719683924-of-bench-sat04-310.used-as.sat04-467 hydra_star_satsuma TIMEOUT 4998.3068 (from satsuma)
+2026-11-30T20:59:50 hand-off StConn_7_128.sanitized hydra_star_satsuma after 0.6263 s; result from satsuma
+2026-11-30T20:59:50 done StConn_7_128.sanitized hydra_star_satsuma TIMEOUT 4998.325 (from satsuma)
+2026-11-30T20:59:50 start xorshift_r16_119.sanitized hydra_star_satsuma pid 68263
+2026-11-30T20:59:50 start SC23_Timetable_C_481_E_50_Cl_32_D_6_T_50 hydra_star_satsuma pid 68264
+2026-11-30T20:59:50 start 170225812 hydra_star_satsuma pid 68267
+2026-11-30T20:59:52 start 13.normalised hydra_star_satsuma pid 68295
+2026-11-30T20:59:52 hand-off 170225812 hydra_star_satsuma after 0.023399999999999997 s; result from satsuma
+2026-11-30T20:59:52 done 170225812 hydra_star_satsuma SAT 4.9133 (from satsuma)
+2026-11-30T20:59:52 start 4pipe hydra_star_satsuma pid 68296
+2026-11-30T20:59:52 start count_p2_M21.sanitized hydra_star_satsuma pid 68302
+2026-11-30T20:59:52 start sembuster_7500.af_74.sanitized hydra_star_satsuma pid 68308
+2026-11-30T20:59:52 start aes_equiv_encry_3_rounds.debugged hydra_star_satsuma pid 68314
+2026-11-30T20:59:52 start constraints_16_0.5_1.sanitized hydra_star_satsuma pid 68320
+2026-11-30T20:59:54 hand-off 4pipe hydra_star_satsuma after 0.8741 s; result from satsuma
+2026-11-30T20:59:54 done 4pipe hydra_star_satsuma UNSAT 2.9634 (from satsuma)
+2026-11-30T20:59:54 hand-off count_p2_M21.sanitized hydra_star_satsuma after 0.0057 s; result from satsuma
+2026-11-30T20:59:54 done count_p2_M21.sanitized hydra_star_satsuma UNSAT 0.3123 (from satsuma)
+2026-11-30T20:59:54 hand-off sembuster_7500.af_74.sanitized hydra_star_satsuma after 0.863 s; result from satsuma
+2026-11-30T20:59:54 done sembuster_7500.af_74.sanitized hydra_star_satsuma SAT 2.6154 (from satsuma)
+2026-11-30T20:59:54 hand-off constraints_16_0.5_1.sanitized hydra_star_satsuma after 0.32330000000000003 s; result from satsuma
+2026-11-30T20:59:54 done constraints_16_0.5_1.sanitized hydra_star_satsuma UNSAT 54.5754 (from satsuma)
+2026-11-30T20:59:54 start case10 hydra_star_satsuma pid 68332
+2026-11-30T20:59:56 hand-off as-p141-l39-o0-rot-rfl-680-i.sanitized hydra_star_satsuma after 7.3395 s; result from satsuma
+2026-11-30T20:59:56 done as-p141-l39-o0-rot-rfl-680-i.sanitized hydra_star_satsuma SAT 1869.4149 (from satsuma)
+2026-11-30T20:59:56 hand-off 13.normalised hydra_star_satsuma after 0.13290000000000002 s; result from satsuma
+2026-11-30T20:59:56 done 13.normalised hydra_star_satsuma SAT 7.3195 (from satsuma)
+2026-11-30T20:59:56 hand-off aes_equiv_encry_3_rounds.debugged hydra_star_satsuma after 1.8845 s; result from satsuma
+2026-11-30T20:59:56 done aes_equiv_encry_3_rounds.debugged hydra_star_satsuma UNSAT 264.9966 (from satsuma)
+2026-11-30T20:59:56 hand-off case10 hydra_star_satsuma after 0.136 s; result from satsuma
+2026-11-30T20:59:56 done case10 hydra_star_satsuma SAT 436.0091 (from satsuma)
+2026-11-30T20:59:56 start sbdp4_61_2.sanitized hydra_star_satsuma pid 68342
+2026-11-30T20:59:56 start sembuster_4200.af_72.sanitized hydra_star_satsuma pid 68343
+2026-11-30T20:59:56 start adv_gc_n50_k12_UNSAT_s42.sanitized hydra_star_satsuma pid 68349
+2026-11-30T20:59:56 start vdwb_k6_n250.sanitized hydra_star_satsuma pid 68355
+2026-11-30T20:59:58 done sbdp4_61_2.sanitized hydra_star_satsuma UNSAT 0.0958
+2026-11-30T20:59:58 hand-off adv_gc_n50_k12_UNSAT_s42.sanitized hydra_star_satsuma after 0.009800000000000001 s; result from satsuma
+2026-11-30T20:59:58 done adv_gc_n50_k12_UNSAT_s42.sanitized hydra_star_satsuma UNSAT 82.5656 (from satsuma)
+2026-11-30T20:59:58 hand-off vdwb_k6_n250.sanitized hydra_star_satsuma after 0.0067 s; result from satsuma
+2026-11-30T20:59:58 done vdwb_k6_n250.sanitized hydra_star_satsuma SAT 771.3863 (from satsuma)
+2026-11-30T20:59:58 start 1x1x13_1x3x6_pair_2_2_1_3_2_0.sanitized hydra_star_satsuma pid 68379
+2026-11-30T20:59:58 start GreenTao_2-3-5_528 hydra_star_satsuma pid 68380
+2026-11-30T20:59:58 start exam_75_65.sanitized hydra_star_satsuma pid 68386
+2026-11-30T20:59:58 start SDP_96_14_3612.sanitized hydra_star_satsuma pid 68392
+2026-11-30T21:00:00 done xorshift_r16_119.sanitized hydra_star_satsuma SAT 8.6382
+2026-11-30T21:00:00 hand-off SC23_Timetable_C_481_E_50_Cl_32_D_6_T_50 hydra_star_satsuma after 8.099 s; result from satsuma
+2026-11-30T21:00:00 done SC23_Timetable_C_481_E_50_Cl_32_D_6_T_50 hydra_star_satsuma SAT 20.7161 (from satsuma)
+2026-11-30T21:00:00 hand-off sembuster_4200.af_72.sanitized hydra_star_satsuma after 2.5034 s; result from satsuma
+2026-11-30T21:00:00 done sembuster_4200.af_72.sanitized hydra_star_satsuma SAT 5.5363 (from satsuma)
+2026-11-30T21:00:00 hand-off 1x1x13_1x3x6_pair_2_2_1_3_2_0.sanitized hydra_star_satsuma after 0.5537000000000001 s; result from satsuma
+2026-11-30T21:00:00 done 1x1x13_1x3x6_pair_2_2_1_3_2_0.sanitized hydra_star_satsuma SAT 3608.0793 (from satsuma)
+2026-11-30T21:00:00 hand-off GreenTao_2-3-5_528 hydra_star_satsuma after 0.0237 s; result from satsuma
+2026-11-30T21:00:00 done GreenTao_2-3-5_528 hydra_star_satsuma UNSAT 135.8503 (from satsuma)
+2026-11-30T21:00:00 done exam_75_65.sanitized hydra_star_satsuma UNSAT 0.0665
+2026-11-30T21:00:00 hand-off SDP_96_14_3612.sanitized hydra_star_satsuma after 0.4119 s; result from satsuma
+2026-11-30T21:00:00 done SDP_96_14_3612.sanitized hydra_star_satsuma SAT 32.1934 (from satsuma)
+2026-11-30T21:00:00 start vdwb_k5_n260.sanitized hydra_star_satsuma pid 68406
+2026-11-30T21:00:00 start clique_n5_k10.sanitized hydra_star_satsuma pid 68407
+2026-11-30T21:00:00 start 1x1x13_1x3x6_pair_2_2_1_3_4_0.sanitized hydra_star_satsuma pid 68408
+2026-11-30T21:00:02 hand-off vdwb_k5_n260.sanitized hydra_star_satsuma after 0.012199999999999999 s; result from satsuma
+2026-11-30T21:00:02 done vdwb_k5_n260.sanitized hydra_star_satsuma UNSAT 17.4687 (from satsuma)
+2026-11-30T21:00:02 hand-off clique_n5_k10.sanitized hydra_star_satsuma after 0.0157 s; result from satsuma
+2026-11-30T21:00:02 done clique_n5_k10.sanitized hydra_star_satsuma UNSAT 1.3642 (from satsuma)
+2026-11-30T21:00:02 hand-off 1x1x13_1x3x6_pair_2_2_1_3_4_0.sanitized hydra_star_satsuma after 0.4618 s; result from satsuma
+2026-11-30T21:00:02 done 1x1x13_1x3x6_pair_2_2_1_3_4_0.sanitized hydra_star_satsuma SAT 3030.4049 (from satsuma)
+2026-11-30T21:00:02 start SDP_136_18_712.sanitized hydra_star_satsuma pid 68431
+2026-11-30T21:00:02 start schooltt-5-5-10-2-4-5-10-0.1-0.2-seed5.sanitized hydra_star_satsuma pid 68432
+2026-11-30T21:00:02 start QuasiGroup-4-12_c18 hydra_star_satsuma pid 68433
+2026-11-30T21:00:02 start as-p43-l16-o9-567.sanitized hydra_star_satsuma pid 68442
+2026-11-30T21:00:02 start xorshift_r15_113.sanitized hydra_star_satsuma pid 68450
+2026-11-30T21:00:02 start Medium-result_b29.af_78.sanitized hydra_star_satsuma pid 68456
+2026-11-30T21:00:02 start sbdp4_140_2.sanitized hydra_star_satsuma pid 68459
+2026-11-30T21:00:04 hand-off SDP_136_18_712.sanitized hydra_star_satsuma after 1.1224 s; result from satsuma
+2026-11-30T21:00:04 done SDP_136_18_712.sanitized hydra_star_satsuma TIMEOUT 4998.3288 (from satsuma)
+2026-11-30T21:00:04 hand-off schooltt-5-5-10-2-4-5-10-0.1-0.2-seed5.sanitized hydra_star_satsuma after 1.5497999999999998 s; result from satsuma
+2026-11-30T21:00:04 done schooltt-5-5-10-2-4-5-10-0.1-0.2-seed5.sanitized hydra_star_satsuma TIMEOUT 4998.3271 (from satsuma)
+2026-11-30T21:00:04 hand-off QuasiGroup-4-12_c18 hydra_star_satsuma after 0.2732 s; result from satsuma
+2026-11-30T21:00:04 done QuasiGroup-4-12_c18 hydra_star_satsuma SAT 832.5221 (from satsuma)
+2026-11-30T21:00:04 hand-off Medium-result_b29.af_78.sanitized hydra_star_satsuma after 0.44989999999999997 s; result from satsuma
+2026-11-30T21:00:04 done Medium-result_b29.af_78.sanitized hydra_star_satsuma SAT 25.9881 (from satsuma)
+2026-11-30T21:00:04 start vdw_4_7_n109.sanitized hydra_star_satsuma pid 68476
+2026-11-30T21:00:04 start cabp-V-nos6.mtx.rnd-k331.sanitized hydra_star_satsuma pid 68477
+2026-11-30T21:00:04 start bwoawm_28_5.sanitized hydra_star_satsuma pid 68483
+2026-11-30T21:00:06 hand-off as-p43-l16-o9-567.sanitized hydra_star_satsuma after 2.2725999999999997 s; result from satsuma
+2026-11-30T21:00:06 done as-p43-l16-o9-567.sanitized hydra_star_satsuma SAT 358.9251 (from satsuma)
+2026-11-30T21:00:06 hand-off vdw_4_7_n109.sanitized hydra_star_satsuma after 0.0031 s; result from satsuma
+2026-11-30T21:00:06 done vdw_4_7_n109.sanitized hydra_star_satsuma UNSAT 172.1449 (from satsuma)
+2026-11-30T21:00:06 start 16_16_booth_dadda_mapped_and_and_wallace_origin_bit28 hydra_star_satsuma pid 68498
+2026-11-30T21:00:06 start MM-23-2-2-3-B hydra_star_satsuma pid 68499
+2026-11-30T21:00:06 start linvrinv5.shuffled-as.sat05-564 hydra_star_satsuma pid 68505
+2026-11-30T21:00:06 start cabp-V-nos6.mtx.rnd-k275.sanitized hydra_star_satsuma pid 68506
+2026-11-30T21:00:08 hand-off MM-23-2-2-3-B hydra_star_satsuma after 0.5202 s; result from satsuma
+2026-11-30T21:00:08 done MM-23-2-2-3-B hydra_star_satsuma TIMEOUT 4998.2864 (from satsuma)
+2026-11-30T21:00:08 hand-off linvrinv5.shuffled-as.sat05-564 hydra_star_satsuma after 0.0018 s; result from satsuma
+2026-11-30T21:00:08 done linvrinv5.shuffled-as.sat05-564 hydra_star_satsuma UNSAT 856.5346 (from satsuma)
+2026-11-30T21:00:08 start mexam_23_20_2.sanitized hydra_star_satsuma pid 68524
+2026-11-30T21:00:08 start exam_90_70.sanitized hydra_star_satsuma pid 68525
+2026-11-30T21:00:10 hand-off mexam_23_20_2.sanitized hydra_star_satsuma after 0.03 s; result from satsuma
+2026-11-30T21:00:10 done mexam_23_20_2.sanitized hydra_star_satsuma UNSAT 2.5854 (from satsuma)
+2026-11-30T21:00:10 done exam_90_70.sanitized hydra_star_satsuma UNSAT 0.1081
+2026-11-30T21:00:10 start adv_gc_n100_k10_UNSAT_s42.sanitized hydra_star_satsuma pid 68538
+2026-11-30T21:00:10 start Medium-result_b30.af_61.sanitized hydra_star_satsuma pid 68539
+2026-11-30T21:00:12 hand-off adv_gc_n100_k10_UNSAT_s42.sanitized hydra_star_satsuma after 0.015099999999999999 s; result from satsuma
+2026-11-30T21:00:12 done adv_gc_n100_k10_UNSAT_s42.sanitized hydra_star_satsuma UNSAT 0.8958 (from satsuma)
+2026-11-30T21:00:12 start gensys-ukn004.shuffled-as.sat05-3844 hydra_star_satsuma pid 68552
+2026-11-30T21:00:12 start SGI_30_70_21_70_7-log.shuffled-as.sat03-153 hydra_star_satsuma pid 68553
+2026-11-30T21:00:14 done sbdp4_140_2.sanitized hydra_star_satsuma UNSAT 10.6974
+2026-11-30T21:00:14 hand-off Medium-result_b30.af_61.sanitized hydra_star_satsuma after 2.3712 s; result from satsuma
+2026-11-30T21:00:14 done Medium-result_b30.af_61.sanitized hydra_star_satsuma SAT 62.629 (from satsuma)
+2026-11-30T21:00:14 hand-off gensys-ukn004.shuffled-as.sat05-3844 hydra_star_satsuma after 0.07440000000000001 s; result from satsuma
+2026-11-30T21:00:14 done gensys-ukn004.shuffled-as.sat05-3844 hydra_star_satsuma UNSAT 423.4535 (from satsuma)
+2026-11-30T21:00:14 hand-off SGI_30_70_21_70_7-log.shuffled-as.sat03-153 hydra_star_satsuma after 0.0402 s; result from satsuma
+2026-11-30T21:00:14 done SGI_30_70_21_70_7-log.shuffled-as.sat03-153 hydra_star_satsuma TIMEOUT 4998.2804 (from satsuma)
+2026-11-30T21:00:14 start vdwb_k6_n300.sanitized hydra_star_satsuma pid 68565
+2026-11-30T21:00:16 hand-off cabp-V-nos6.mtx.rnd-k331.sanitized hydra_star_satsuma after 9.4754 s; result from satsuma
+2026-11-30T21:00:16 done cabp-V-nos6.mtx.rnd-k331.sanitized hydra_star_satsuma TIMEOUT 4998.6976 (from satsuma)
+2026-11-30T21:00:16 done bwoawm_28_5.sanitized hydra_star_satsuma UNSAT 11.6356
+2026-11-30T21:00:16 hand-off cabp-V-nos6.mtx.rnd-k275.sanitized hydra_star_satsuma after 8.9924 s; result from satsuma
+2026-11-30T21:00:16 done cabp-V-nos6.mtx.rnd-k275.sanitized hydra_star_satsuma SAT 241.9734 (from satsuma)
+2026-11-30T21:00:16 hand-off vdwb_k6_n300.sanitized hydra_star_satsuma after 0.0099 s; result from satsuma
+2026-11-30T21:00:16 done vdwb_k6_n300.sanitized hydra_star_satsuma TIMEOUT 4998.2775 (from satsuma)
+2026-11-30T21:00:16 start minandmaxor128 hydra_star_satsuma pid 68577
+2026-11-30T21:00:16 start xorshift_r16_180.sanitized hydra_star_satsuma pid 68578
+2026-11-30T21:00:16 start vdw_3_13_n160.sanitized hydra_star_satsuma pid 68584
+2026-11-30T21:00:16 start FmlaImplyChain_3_7_8.sanitized hydra_star_satsuma pid 68589
+2026-11-30T21:00:18 done 16_16_booth_dadda_mapped_and_and_wallace_origin_bit28 hydra_star_satsuma UNSAT 11.3584
+2026-11-30T21:00:18 hand-off minandmaxor128 hydra_star_satsuma after 0.8943 s; result from satsuma
+2026-11-30T21:00:18 done minandmaxor128 hydra_star_satsuma UNSAT 508.1767 (from satsuma)
+2026-11-30T21:00:18 hand-off vdw_3_13_n160.sanitized hydra_star_satsuma after 0.0115 s; result from satsuma
+2026-11-30T21:00:18 done vdw_3_13_n160.sanitized hydra_star_satsuma UNSAT 425.8176 (from satsuma)
+2026-11-30T21:00:18 start as-p41-l15-o10-567.sanitized hydra_star_satsuma pid 68606
+2026-11-30T21:00:18 start mexam_20_18_2.sanitized hydra_star_satsuma pid 68607
+2026-11-30T21:00:18 start count_p2_M45.sanitized hydra_star_satsuma pid 68613
+2026-11-30T21:00:18 start preimage_80r_486m_160h_seed_306 hydra_star_satsuma pid 68619
+2026-11-30T21:00:20 hand-off mexam_20_18_2.sanitized hydra_star_satsuma after 0.0193 s; result from satsuma
+2026-11-30T21:00:20 done mexam_20_18_2.sanitized hydra_star_satsuma UNSAT 1.4297 (from satsuma)
+2026-11-30T21:00:20 hand-off count_p2_M45.sanitized hydra_star_satsuma after 0.0366 s; result from satsuma
+2026-11-30T21:00:20 done count_p2_M45.sanitized hydra_star_satsuma UNSAT 1.3813 (from satsuma)
+2026-11-30T21:00:20 start count_p2_M25.sanitized hydra_star_satsuma pid 68633
+2026-11-30T21:00:20 start DLTM_twitter634_77_13 hydra_star_satsuma pid 68634
+2026-11-30T21:00:20 start ais8.mis-97.debugged hydra_star_satsuma pid 68640
+2026-11-30T21:00:22 hand-off FmlaImplyChain_3_7_8.sanitized hydra_star_satsuma after 5.4896 s; result from satsuma
+2026-11-30T21:00:22 done FmlaImplyChain_3_7_8.sanitized hydra_star_satsuma TIMEOUT 4998.3166 (from satsuma)
+2026-11-30T21:00:22 hand-off as-p41-l15-o10-567.sanitized hydra_star_satsuma after 2.1652 s; result from satsuma
+2026-11-30T21:00:22 done as-p41-l15-o10-567.sanitized hydra_star_satsuma SAT 25.8741 (from satsuma)
+2026-11-30T21:00:22 hand-off count_p2_M25.sanitized hydra_star_satsuma after 0.0070999999999999995 s; result from satsuma
+2026-11-30T21:00:22 done count_p2_M25.sanitized hydra_star_satsuma UNSAT 0.3864 (from satsuma)
+2026-11-30T21:00:22 hand-off ais8.mis-97.debugged hydra_star_satsuma after 0.15280000000000002 s; result from satsuma
+2026-11-30T21:00:22 done ais8.mis-97.debugged hydra_star_satsuma UNSAT 1.7802 (from satsuma)
+2026-11-30T21:00:22 start ntil-90d-33.sanitized hydra_star_satsuma pid 68653
+2026-11-30T21:00:22 start chnl-030x091.sanitized hydra_star_satsuma pid 68654
+2026-11-30T21:00:24 hand-off preimage_80r_486m_160h_seed_306 hydra_star_satsuma after 4.873 s; result from satsuma
+2026-11-30T21:00:24 done preimage_80r_486m_160h_seed_306 hydra_star_satsuma TIMEOUT 4998.3162 (from satsuma)
+2026-11-30T21:00:24 hand-off DLTM_twitter634_77_13 hydra_star_satsuma after 2.2753 s; result from satsuma
+2026-11-30T21:00:24 done DLTM_twitter634_77_13 hydra_star_satsuma UNSAT 2610.7382 (from satsuma)
+2026-11-30T21:00:24 hand-off ntil-90d-33.sanitized hydra_star_satsuma after 0.5197999999999999 s; result from satsuma
+2026-11-30T21:00:24 done ntil-90d-33.sanitized hydra_star_satsuma SAT 238.277 (from satsuma)
+2026-11-30T21:00:24 hand-off chnl-030x091.sanitized hydra_star_satsuma after 0.2053 s; result from satsuma
+2026-11-30T21:00:24 done chnl-030x091.sanitized hydra_star_satsuma UNSAT 0.6652 (from satsuma)
+2026-11-30T21:00:24 start ntil-90d-46.sanitized hydra_star_satsuma pid 68669
+2026-11-30T21:00:24 start bdmbwm_28_94.sanitized hydra_star_satsuma pid 68670
+2026-11-30T21:00:24 start as-p93-l27-o6-rot-rfl-5682-i.sanitized hydra_star_satsuma pid 68671
+2026-11-30T21:00:24 start x9-10032.sat.sanitized hydra_star_satsuma pid 68682
+2026-11-30T21:00:26 hand-off x9-10032.sat.sanitized hydra_star_satsuma after 0.0037 s; result from satsuma
+2026-11-30T21:00:26 done x9-10032.sat.sanitized hydra_star_satsuma SAT 47.8188 (from satsuma)
+2026-11-30T21:00:26 start baseballcover11with22_and2positions hydra_star_satsuma pid 68697
+2026-11-30T21:00:26 start ntil-90d-44.sanitized hydra_star_satsuma pid 68698
+2026-11-30T21:00:26 start AProVE07-01 hydra_star_satsuma pid 68704
+2026-11-30T21:00:26 start Large-result_b23.af_303.sanitized hydra_star_satsuma pid 68706
+2026-11-30T21:00:29 hand-off ntil-90d-46.sanitized hydra_star_satsuma after 3.2129000000000003 s; result from satsuma
+2026-11-30T21:00:29 done ntil-90d-46.sanitized hydra_star_satsuma TIMEOUT 4998.3259 (from satsuma)
+2026-11-30T21:00:29 hand-off AProVE07-01 hydra_star_satsuma after 0.13369999999999999 s; result from satsuma
+2026-11-30T21:00:29 done AProVE07-01 hydra_star_satsuma UNSAT 1258.6654 (from satsuma)
+2026-11-30T21:00:29 start ak128modbtbg2msisc hydra_star_satsuma pid 68722
+2026-11-30T21:00:31 hand-off ntil-90d-44.sanitized hydra_star_satsuma after 2.5812 s; result from satsuma
+2026-11-30T21:00:31 done ntil-90d-44.sanitized hydra_star_satsuma TIMEOUT 4998.2975 (from satsuma)
+2026-11-30T21:00:31 hand-off ak128modbtbg2msisc hydra_star_satsuma after 1.4984000000000002 s; result from satsuma
+2026-11-30T21:00:31 done ak128modbtbg2msisc hydra_star_satsuma SAT 2.7932 (from satsuma)
+2026-11-30T21:00:31 start vdw_4_7_n110.sanitized hydra_star_satsuma pid 68730
+2026-11-30T21:00:31 start as-p51-l19-o8-II-568.sanitized hydra_star_satsuma pid 68731
+2026-11-30T21:00:33 hand-off Large-result_b23.af_303.sanitized hydra_star_satsuma after 4.6491999999999996 s; result from satsuma
+2026-11-30T21:00:33 done Large-result_b23.af_303.sanitized hydra_star_satsuma SAT 775.9994 (from satsuma)
+2026-11-30T21:00:33 hand-off vdw_4_7_n110.sanitized hydra_star_satsuma after 0.0045 s; result from satsuma
+2026-11-30T21:00:33 done vdw_4_7_n110.sanitized hydra_star_satsuma UNSAT 169.484 (from satsuma)
+2026-11-30T21:00:33 start crn_40_1521_s hydra_star_satsuma pid 68744
+2026-11-30T21:00:33 start shuffling-2-s158913847-of-bench-sat04-306.used-as.sat04-610 hydra_star_satsuma pid 68745
+2026-11-30T21:00:35 hand-off crn_40_1521_s hydra_star_satsuma after 0.9581000000000001 s; result from satsuma
+2026-11-30T21:00:35 done crn_40_1521_s hydra_star_satsuma TIMEOUT 4998.3041 (from satsuma)
+2026-11-30T21:00:35 hand-off shuffling-2-s158913847-of-bench-sat04-306.used-as.sat04-610 hydra_star_satsuma after 1.5032999999999999 s; result from satsuma
+2026-11-30T21:00:35 done shuffling-2-s158913847-of-bench-sat04-306.used-as.sat04-610 hydra_star_satsuma TIMEOUT 4998.312 (from satsuma)
+2026-11-30T21:00:35 start Medium-result_b9.af_268.sanitized hydra_star_satsuma pid 68758
+2026-11-30T21:00:35 start zeroin.i.3.29.sanitized hydra_star_satsuma pid 68759
+2026-11-30T21:00:37 done xorshift_r15_113.sanitized hydra_star_satsuma SAT 34.1057
+2026-11-30T21:00:37 done bdmbwm_28_94.sanitized hydra_star_satsuma UNSAT 11.3349
+2026-11-30T21:00:37 hand-off as-p93-l27-o6-rot-rfl-5682-i.sanitized hydra_star_satsuma after 11.174 s; result from satsuma
+2026-11-30T21:00:37 done as-p93-l27-o6-rot-rfl-5682-i.sanitized hydra_star_satsuma SAT 181.0902 (from satsuma)
+2026-11-30T21:00:37 hand-off as-p51-l19-o8-II-568.sanitized hydra_star_satsuma after 4.7498000000000005 s; result from satsuma
+2026-11-30T21:00:37 done as-p51-l19-o8-II-568.sanitized hydra_star_satsuma SAT 3149.723 (from satsuma)
+2026-11-30T21:00:37 hand-off zeroin.i.3.29.sanitized hydra_star_satsuma after 0.0877 s; result from satsuma
+2026-11-30T21:00:37 done zeroin.i.3.29.sanitized hydra_star_satsuma UNSAT 0.4703 (from satsuma)
+2026-11-30T21:00:37 start le450_25b.col.25 hydra_star_satsuma pid 68772
+2026-11-30T21:00:37 start schooltt-5-5-8-2-4-5-10-0.1-0.2-seed2.sanitized hydra_star_satsuma pid 68773
+2026-11-30T21:00:39 hand-off Medium-result_b9.af_268.sanitized hydra_star_satsuma after 3.1081 s; result from satsuma
+2026-11-30T21:00:39 done Medium-result_b9.af_268.sanitized hydra_star_satsuma SAT 26.9004 (from satsuma)
+2026-11-30T21:00:39 hand-off le450_25b.col.25 hydra_star_satsuma after 0.1779 s; result from satsuma
+2026-11-30T21:00:39 done le450_25b.col.25 hydra_star_satsuma UNSAT 0.6745 (from satsuma)
+2026-11-30T21:00:39 hand-off schooltt-5-5-8-2-4-5-10-0.1-0.2-seed2.sanitized hydra_star_satsuma after 0.8324 s; result from satsuma
+2026-11-30T21:00:39 done schooltt-5-5-8-2-4-5-10-0.1-0.2-seed2.sanitized hydra_star_satsuma TIMEOUT 4998.3986 (from satsuma)
+2026-11-30T21:00:39 start vdw_3_13_n161.sanitized hydra_star_satsuma pid 68789
+2026-11-30T21:00:39 start scc_6087_19_0.3_0.1_20.af_130.sanitized hydra_star_satsuma pid 68790
+2026-11-30T21:00:39 start cabp-M-bcsstk06.mtx.rnd-k33.sanitized hydra_star_satsuma pid 68796
+2026-11-30T21:00:39 start knight_18 hydra_star_satsuma pid 68802
+2026-11-30T21:00:41 hand-off vdw_3_13_n161.sanitized hydra_star_satsuma after 0.011800000000000001 s; result from satsuma
+2026-11-30T21:00:41 done vdw_3_13_n161.sanitized hydra_star_satsuma UNSAT 421.2099 (from satsuma)
+2026-11-30T21:00:41 hand-off scc_6087_19_0.3_0.1_20.af_130.sanitized hydra_star_satsuma after 0.5819 s; result from satsuma
+2026-11-30T21:00:41 done scc_6087_19_0.3_0.1_20.af_130.sanitized hydra_star_satsuma UNSAT 8.1962 (from satsuma)
+2026-11-30T21:00:41 start count_p2_M33.sanitized hydra_star_satsuma pid 68816
+2026-11-30T21:00:41 start constraints_25_4_5_12_12_0_0_0.sanitized hydra_star_satsuma pid 68817
+2026-11-30T21:00:43 hand-off baseballcover11with22_and2positions hydra_star_satsuma after 14.422600000000001 s; result from satsuma
+2026-11-30T21:00:43 done baseballcover11with22_and2positions hydra_star_satsuma SAT 279.2142 (from satsuma)
+2026-11-30T21:00:43 hand-off knight_18 hydra_star_satsuma after 2.4741999999999997 s; result from satsuma
+2026-11-30T21:00:43 done knight_18 hydra_star_satsuma SAT 125.273 (from satsuma)
+2026-11-30T21:00:43 hand-off count_p2_M33.sanitized hydra_star_satsuma after 0.0155 s; result from satsuma
+2026-11-30T21:00:43 done count_p2_M33.sanitized hydra_star_satsuma UNSAT 0.5063 (from satsuma)
+2026-11-30T21:00:43 hand-off constraints_25_4_5_12_12_0_0_0.sanitized hydra_star_satsuma after 0.4595 s; result from satsuma
+2026-11-30T21:00:43 done constraints_25_4_5_12_12_0_0_0.sanitized hydra_star_satsuma UNSAT 86.2624 (from satsuma)
+2026-11-30T21:00:43 start mdp-36-10-unsat hydra_star_satsuma pid 68830
+2026-11-30T21:00:45 start snw_16_9_preOpt_pre hydra_star_satsuma pid 68840
+2026-11-30T21:00:45 start xorshift_r14_7.sanitized hydra_star_satsuma pid 68841
+2026-11-30T21:00:45 start w19-20.0 hydra_star_satsuma pid 68843
+2026-11-30T21:00:45 start SGI_30_70_22_70_7-dir.shuffled-as.sat03-154 hydra_star_satsuma pid 68853
+2026-11-30T21:00:47 done xorshift_r16_180.sanitized hydra_star_satsuma SAT 28.2666
+2026-11-30T21:00:47 hand-off cabp-M-bcsstk06.mtx.rnd-k33.sanitized hydra_star_satsuma after 5.5012 s; result from satsuma
+2026-11-30T21:00:47 done cabp-M-bcsstk06.mtx.rnd-k33.sanitized hydra_star_satsuma SAT 291.8281 (from satsuma)
+2026-11-30T21:00:47 start 10.xz.sanitized hydra_star_satsuma pid 68864
+2026-11-30T21:00:47 hand-off SGI_30_70_22_70_7-dir.shuffled-as.sat03-154 hydra_star_satsuma after 0.038700000000000005 s; result from satsuma
+2026-11-30T21:00:47 done SGI_30_70_22_70_7-dir.shuffled-as.sat03-154 hydra_star_satsuma UNSAT 2784.6858 (from satsuma)
+2026-11-30T21:00:49 start 8.xz.sanitized hydra_star_satsuma pid 68873
+2026-11-30T21:00:49 hand-off w19-20.0 hydra_star_satsuma after 1.9547 s; result from satsuma
+2026-11-30T21:00:49 done w19-20.0 hydra_star_satsuma UNSAT 81.8296 (from satsuma)
+2026-11-30T21:00:49 start shuffling-2-s504782760-of-bench-sat04-312.used-as.sat04-604 hydra_star_satsuma pid 68874
+2026-11-30T21:00:49 start quad_res_r30_m35 hydra_star_satsuma pid 68880
+2026-11-30T21:00:51 hand-off shuffling-2-s504782760-of-bench-sat04-312.used-as.sat04-604 hydra_star_satsuma after 1.5639 s; result from satsuma
+2026-11-30T21:00:51 done shuffling-2-s504782760-of-bench-sat04-312.used-as.sat04-604 hydra_star_satsuma TIMEOUT 4998.362 (from satsuma)
+2026-11-30T21:00:51 hand-off quad_res_r30_m35 hydra_star_satsuma after 0.1002 s; result from satsuma
+2026-11-30T21:00:51 done quad_res_r30_m35 hydra_star_satsuma TIMEOUT 4998.3954 (from satsuma)
+2026-11-30T21:00:51 start cabp-X-can__715.mtx.rnd-k102.sanitized hydra_star_satsuma pid 68901
+2026-11-30T21:00:53 start lru_7.sanitized hydra_star_satsuma pid 68909
+2026-11-30T21:00:53 hand-off snw_16_9_preOpt_pre hydra_star_satsuma after 5.7799 s; result from satsuma
+2026-11-30T21:00:53 done snw_16_9_preOpt_pre hydra_star_satsuma SAT 106.3641 (from satsuma)
+2026-11-30T21:00:53 start crusti_g2io_350_0.5_255_12.af_290.sanitized hydra_star_satsuma pid 68910
+2026-11-30T21:00:53 hand-off cabp-X-can__715.mtx.rnd-k102.sanitized hydra_star_satsuma after 0.0443 s; result from satsuma
+2026-11-30T21:00:53 done cabp-X-can__715.mtx.rnd-k102.sanitized hydra_star_satsuma SAT 136.4047 (from satsuma)
+2026-11-30T21:00:53 start mulsol.i.2.30.sanitized hydra_star_satsuma pid 68921
+2026-11-30T21:00:53 start adv_gc_n300_k12_UNSAT_s42.sanitized hydra_star_satsuma pid 68922
+2026-11-30T21:00:55 hand-off 10.xz.sanitized hydra_star_satsuma after 0.24430000000000002 s; result from satsuma
+2026-11-30T21:00:55 done 10.xz.sanitized hydra_star_satsuma SAT 14.1254 (from satsuma)
+2026-11-30T21:00:55 hand-off 8.xz.sanitized hydra_star_satsuma after 0.2062 s; result from satsuma
+2026-11-30T21:00:55 done 8.xz.sanitized hydra_star_satsuma SAT 11.0791 (from satsuma)
+2026-11-30T21:00:55 hand-off mulsol.i.2.30.sanitized hydra_star_satsuma after 0.1042 s; result from satsuma
+2026-11-30T21:00:55 done mulsol.i.2.30.sanitized hydra_star_satsuma UNSAT 0.5277 (from satsuma)
+2026-11-30T21:00:55 hand-off adv_gc_n300_k12_UNSAT_s42.sanitized hydra_star_satsuma after 0.06570000000000001 s; result from satsuma
+2026-11-30T21:00:55 done adv_gc_n300_k12_UNSAT_s42.sanitized hydra_star_satsuma UNSAT 273.7111 (from satsuma)
+2026-11-30T21:00:55 start adv_gc_n100_k13_UNSAT_s42.sanitized hydra_star_satsuma pid 68935
+2026-11-30T21:00:55 start 13.sanitized hydra_star_satsuma pid 68936
+2026-11-30T21:00:57 done xorshift_r14_7.sanitized hydra_star_satsuma SAT 10.7772
+2026-11-30T21:00:57 hand-off adv_gc_n100_k13_UNSAT_s42.sanitized hydra_star_satsuma after 0.0232 s; result from satsuma
+2026-11-30T21:00:57 done adv_gc_n100_k13_UNSAT_s42.sanitized hydra_star_satsuma TIMEOUT 4998.2734 (from satsuma)
+2026-11-30T21:00:57 done 13.sanitized hydra_star_satsuma SAT 0.0421
+2026-11-30T21:00:57 start fastlec_cep_14_T27_58.sanitized hydra_star_satsuma pid 68961
+2026-11-30T21:00:57 start qwh.60.1728.shuffled-as.sat03-1659 hydra_star_satsuma pid 68962
+2026-11-30T21:00:57 start schooltt-5-3-9-2-4-5-10-0.1-0.2-seed4.sanitized hydra_star_satsuma pid 68966
+2026-11-30T21:00:57 start 1x1x13_1x3x6_pair_4_1_0_2_3_0.sanitized hydra_star_satsuma pid 68974
+2026-11-30T21:00:59 hand-off crusti_g2io_350_0.5_255_12.af_290.sanitized hydra_star_satsuma after 0.22169999999999998 s; result from satsuma
+2026-11-30T21:00:59 done crusti_g2io_350_0.5_255_12.af_290.sanitized hydra_star_satsuma SAT 6.6103 (from satsuma)
+2026-11-30T21:00:59 done fastlec_cep_14_T27_58.sanitized hydra_star_satsuma UNSAT 0.1063
+2026-11-30T21:00:59 hand-off qwh.60.1728.shuffled-as.sat03-1659 hydra_star_satsuma after 0.8102999999999999 s; result from satsuma
+2026-11-30T21:00:59 done qwh.60.1728.shuffled-as.sat03-1659 hydra_star_satsuma SAT 35.5298 (from satsuma)
+2026-11-30T21:00:59 hand-off schooltt-5-3-9-2-4-5-10-0.1-0.2-seed4.sanitized hydra_star_satsuma after 0.507 s; result from satsuma
+2026-11-30T21:00:59 done schooltt-5-3-9-2-4-5-10-0.1-0.2-seed4.sanitized hydra_star_satsuma UNSAT 49.8527 (from satsuma)
+2026-11-30T21:00:59 hand-off 1x1x13_1x3x6_pair_4_1_0_2_3_0.sanitized hydra_star_satsuma after 0.5784 s; result from satsuma
+2026-11-30T21:00:59 done 1x1x13_1x3x6_pair_4_1_0_2_3_0.sanitized hydra_star_satsuma SAT 33.7376 (from satsuma)
+2026-11-30T21:00:59 start schooltt-5-3-8-2-4-5-10-0.1-0.2-seed4.sanitized hydra_star_satsuma pid 68988
+2026-11-30T21:00:59 start GreenTao_2-3-7_13850 hydra_star_satsuma pid 68989
+2026-11-30T21:00:59 start DSC125.9.30.sanitized hydra_star_satsuma pid 68990
+2026-11-30T21:01:01 hand-off schooltt-5-3-8-2-4-5-10-0.1-0.2-seed4.sanitized hydra_star_satsuma after 0.379 s; result from satsuma
+2026-11-30T21:01:01 done schooltt-5-3-8-2-4-5-10-0.1-0.2-seed4.sanitized hydra_star_satsuma UNSAT 78.8952 (from satsuma)
+2026-11-30T21:01:01 hand-off DSC125.9.30.sanitized hydra_star_satsuma after 0.1439 s; result from satsuma
+2026-11-30T21:01:01 done DSC125.9.30.sanitized hydra_star_satsuma UNSAT 1.0489 (from satsuma)
+2026-11-30T21:01:01 start par32-4.shuffled hydra_star_satsuma pid 69011
+2026-11-30T21:01:01 start stable-400-0.1-7-9876543214007 hydra_star_satsuma pid 69012
+2026-11-30T21:01:01 start mdp-32-12-unsat hydra_star_satsuma pid 69018
+2026-11-30T21:01:01 start mexam_15_12_2.sanitized hydra_star_satsuma pid 69021
+2026-11-30T21:01:01 start hitag2-8-60-0-0xdcdbc8bf368ee73-37 hydra_star_satsuma pid 69030
+2026-11-30T21:01:03 hand-off lru_7.sanitized hydra_star_satsuma after 0.4293 s; result from satsuma
+2026-11-30T21:01:03 done lru_7.sanitized hydra_star_satsuma SAT 34.0748 (from satsuma)
+2026-11-30T21:01:03 hand-off stable-400-0.1-7-9876543214007 hydra_star_satsuma after 0.055799999999999995 s; result from satsuma
+2026-11-30T21:01:03 done stable-400-0.1-7-9876543214007 hydra_star_satsuma SAT 636.3642 (from satsuma)
+2026-11-30T21:01:03 hand-off mexam_15_12_2.sanitized hydra_star_satsuma after 0.0078 s; result from satsuma
+2026-11-30T21:01:03 done mexam_15_12_2.sanitized hydra_star_satsuma UNSAT 0.5042 (from satsuma)
+2026-11-30T21:01:03 hand-off hitag2-8-60-0-0xdcdbc8bf368ee73-37 hydra_star_satsuma after 0.0438 s; result from satsuma
+2026-11-30T21:01:03 done hitag2-8-60-0-0xdcdbc8bf368ee73-37 hydra_star_satsuma UNSAT 564.7986 (from satsuma)
+2026-11-30T21:01:03 start bdobwm_28_54.sanitized hydra_star_satsuma pid 69043
+2026-11-30T21:01:03 start exam_95_70.sanitized hydra_star_satsuma pid 69044
+2026-11-30T21:01:05 done exam_95_70.sanitized hydra_star_satsuma UNSAT 0.1255
+2026-11-30T21:01:05 start 001 hydra_star_satsuma pid 69069
+2026-11-30T21:01:05 start mulsol.i.4.30.sanitized hydra_star_satsuma pid 69070
+2026-11-30T21:01:05 start as-p99-l33-o6-rot-rfl-568-i.sanitized hydra_star_satsuma pid 69076
+2026-11-30T21:01:05 start arles_thres20_p10_r7533 hydra_star_satsuma pid 69079
+2026-11-30T21:01:07 hand-off 001 hydra_star_satsuma after 0.22169999999999998 s; result from satsuma
+2026-11-30T21:01:07 done 001 hydra_star_satsuma SAT 1341.7712 (from satsuma)
+2026-11-30T21:01:07 hand-off mulsol.i.4.30.sanitized hydra_star_satsuma after 0.1088 s; result from satsuma
+2026-11-30T21:01:07 done mulsol.i.4.30.sanitized hydra_star_satsuma UNSAT 0.5775 (from satsuma)
+2026-11-30T21:01:07 hand-off arles_thres20_p10_r7533 hydra_star_satsuma after 0.21630000000000002 s; result from satsuma
+2026-11-30T21:01:07 done arles_thres20_p10_r7533 hydra_star_satsuma UNSAT 0.4906 (from satsuma)
+2026-11-30T21:01:07 start mdp-32-14-unsat hydra_star_satsuma pid 69094
+2026-11-30T21:01:09 hand-off GreenTao_2-3-7_13850 hydra_star_satsuma after 8.4145 s; result from satsuma
+2026-11-30T21:01:09 done GreenTao_2-3-7_13850 hydra_star_satsuma TIMEOUT 4998.896 (from satsuma)
+2026-11-30T21:01:09 start bwodm_28_5.sanitized hydra_star_satsuma pid 69123
+2026-11-30T21:01:09 start chnl-020x101.sanitized hydra_star_satsuma pid 69125
+2026-11-30T21:01:09 start ntil-90d-43.sanitized hydra_star_satsuma pid 69131
+2026-11-30T21:01:11 done par32-4.shuffled hydra_star_satsuma SAT 8.5593
+2026-11-30T21:01:11 hand-off chnl-020x101.sanitized hydra_star_satsuma after 0.173 s; result from satsuma
+2026-11-30T21:01:11 done chnl-020x101.sanitized hydra_star_satsuma UNSAT 0.6119 (from satsuma)
+2026-11-30T21:01:11 start rbsat-v945c61409gyes9-sc2009 hydra_star_satsuma pid 69151
+2026-11-30T21:01:13 hand-off as-p99-l33-o6-rot-rfl-568-i.sanitized hydra_star_satsuma after 6.167 s; result from satsuma
+2026-11-30T21:01:13 done as-p99-l33-o6-rot-rfl-568-i.sanitized hydra_star_satsuma SAT 145.6489 (from satsuma)
+2026-11-30T21:01:13 hand-off ntil-90d-43.sanitized hydra_star_satsuma after 1.9673 s; result from satsuma
+2026-11-30T21:01:13 done ntil-90d-43.sanitized hydra_star_satsuma TIMEOUT 4998.3306 (from satsuma)
+2026-11-30T21:01:13 hand-off rbsat-v945c61409gyes9-sc2009 hydra_star_satsuma after 0.052899999999999996 s; result from satsuma
+2026-11-30T21:01:13 done rbsat-v945c61409gyes9-sc2009 hydra_star_satsuma SAT 53.8243 (from satsuma)
+2026-11-30T21:01:13 start vdw_4_8_n147.sanitized hydra_star_satsuma pid 69159
+2026-11-30T21:01:13 start exam_75_70.sanitized hydra_star_satsuma pid 69160
+2026-11-30T21:01:15 done bdobwm_28_54.sanitized hydra_star_satsuma UNSAT 11.332
+2026-11-30T21:01:15 hand-off vdw_4_8_n147.sanitized hydra_star_satsuma after 0.0057 s; result from satsuma
+2026-11-30T21:01:15 done vdw_4_8_n147.sanitized hydra_star_satsuma TIMEOUT 4998.2774 (from satsuma)
+2026-11-30T21:01:15 done exam_75_70.sanitized hydra_star_satsuma UNSAT 0.0778
+2026-11-30T21:01:15 start smulo128 hydra_star_satsuma pid 69174
+2026-11-30T21:01:15 start EDP3-60000 hydra_star_satsuma pid 69175
+2026-11-30T21:01:15 start lightsout_sat_23_unbounded_direct_random50_2_unsat.sanitized hydra_star_satsuma pid 69181
+2026-11-30T21:01:17 done mdp-32-12-unsat hydra_star_satsuma UNSAT 15.1239
+2026-11-30T21:01:17 hand-off smulo128 hydra_star_satsuma after 0.5945 s; result from satsuma
+2026-11-30T21:01:17 done smulo128 hydra_star_satsuma TIMEOUT 4998.3193 (from satsuma)
+2026-11-30T21:01:17 done lightsout_sat_23_unbounded_direct_random50_2_unsat.sanitized hydra_star_satsuma UNSAT 0.1585
+2026-11-30T21:01:17 start fermat-931960058139995587 hydra_star_satsuma pid 69195
+2026-11-30T21:01:17 start php_sudoku_p20_h19.sanitized hydra_star_satsuma pid 69196
+2026-11-30T21:01:17 start quad_res_r33_m36 hydra_star_satsuma pid 69202
+2026-11-30T21:01:19 hand-off fermat-931960058139995587 hydra_star_satsuma after 0.136 s; result from satsuma
+2026-11-30T21:01:19 done fermat-931960058139995587 hydra_star_satsuma TIMEOUT 4998.2441 (from satsuma)
+2026-11-30T21:01:19 done php_sudoku_p20_h19.sanitized hydra_star_satsuma UNSAT 0.0087
+2026-11-30T21:01:19 hand-off quad_res_r33_m36 hydra_star_satsuma after 0.0888 s; result from satsuma
+2026-11-30T21:01:19 done quad_res_r33_m36 hydra_star_satsuma TIMEOUT 4998.3069 (from satsuma)
+2026-11-30T21:01:19 start x2_64.shuffled-as.sat03-1603.mis-125.debugged hydra_star_satsuma pid 69217
+2026-11-30T21:01:19 start AProVE07-26-sc2007 hydra_star_satsuma pid 69219
+2026-11-30T21:01:19 start SDP_140_19_8786.sanitized hydra_star_satsuma pid 69222
+2026-11-30T21:01:21 hand-off x2_64.shuffled-as.sat03-1603.mis-125.debugged hydra_star_satsuma after 0.3424 s; result from satsuma
+2026-11-30T21:01:21 done x2_64.shuffled-as.sat03-1603.mis-125.debugged hydra_star_satsuma TIMEOUT 4998.2784 (from satsuma)
+2026-11-30T21:01:21 hand-off AProVE07-26-sc2007 hydra_star_satsuma after 0.4177 s; result from satsuma
+2026-11-30T21:01:21 done AProVE07-26-sc2007 hydra_star_satsuma TIMEOUT 4998.3192 (from satsuma)
+2026-11-30T21:01:21 hand-off SDP_140_19_8786.sanitized hydra_star_satsuma after 1.2692 s; result from satsuma
+2026-11-30T21:01:21 done SDP_140_19_8786.sanitized hydra_star_satsuma SAT 1614.2437 (from satsuma)
+2026-11-30T21:01:21 start bdoawm_28_4.sanitized hydra_star_satsuma pid 69239
+2026-11-30T21:01:21 start 1x1x13_1x3x6_pair_4_2_0_2_5_0.sanitized hydra_star_satsuma pid 69240
+2026-11-30T21:01:21 start schooltt-5-3-9-2-4-5-10-0.1-0.1-seed3.sanitized hydra_star_satsuma pid 69246
+2026-11-30T21:01:23 done bwodm_28_5.sanitized hydra_star_satsuma UNSAT 13.4173
+2026-11-30T21:01:23 hand-off EDP3-60000 hydra_star_satsuma after 7.4618 s; result from satsuma
+2026-11-30T21:01:23 done EDP3-60000 hydra_star_satsuma TIMEOUT 4998.5958 (from satsuma)
+2026-11-30T21:01:23 hand-off 1x1x13_1x3x6_pair_4_2_0_2_5_0.sanitized hydra_star_satsuma after 0.5794 s; result from satsuma
+2026-11-30T21:01:23 done 1x1x13_1x3x6_pair_4_2_0_2_5_0.sanitized hydra_star_satsuma SAT 1423.8238 (from satsuma)
+2026-11-30T21:01:23 hand-off schooltt-5-3-9-2-4-5-10-0.1-0.1-seed3.sanitized hydra_star_satsuma after 0.6189 s; result from satsuma
+2026-11-30T21:01:23 done schooltt-5-3-9-2-4-5-10-0.1-0.1-seed3.sanitized hydra_star_satsuma UNSAT 27.1341 (from satsuma)
+2026-11-30T21:01:23 start bdodo_28_6.sanitized hydra_star_satsuma pid 69260
+2026-11-30T21:01:23 start xorshift_r14_42.sanitized hydra_star_satsuma pid 69261
+2026-11-30T21:01:23 start asconhashv12_opt64_H7_M2-K1zfAs8_m0_3_U5.c hydra_star_satsuma pid 69267
+2026-11-30T21:01:25 hand-off asconhashv12_opt64_H7_M2-K1zfAs8_m0_3_U5.c hydra_star_satsuma after 0.6807000000000001 s; result from satsuma
+2026-11-30T21:01:25 done asconhashv12_opt64_H7_M2-K1zfAs8_m0_3_U5.c hydra_star_satsuma UNSAT 80.727 (from satsuma)
+2026-11-30T21:01:25 start lightsout_sat_23_unbounded_totalizer_corner_0_unsat.sanitized hydra_star_satsuma pid 69282
+2026-11-30T21:01:25 start p160_1 hydra_star_satsuma pid 69283
+2026-11-30T21:01:25 start 1x1x14_1x2x9_pair_4_1_0_2_1_0.sanitized hydra_star_satsuma pid 69284
+2026-11-30T21:01:25 start schooltt-5-7-12-2-4-1.4-2.6-0.8-0.9-seed2.sanitized hydra_star_satsuma pid 69295
+2026-11-30T21:01:27 done lightsout_sat_23_unbounded_totalizer_corner_0_unsat.sanitized hydra_star_satsuma UNSAT 0.0824
+2026-11-30T21:01:27 hand-off p160_1 hydra_star_satsuma after 0.014 s; result from satsuma
+2026-11-30T21:01:27 done p160_1 hydra_star_satsuma TIMEOUT 4998.2743 (from satsuma)
+2026-11-30T21:01:27 hand-off 1x1x14_1x2x9_pair_4_1_0_2_1_0.sanitized hydra_star_satsuma after 0.7167 s; result from satsuma
+2026-11-30T21:01:27 done 1x1x14_1x2x9_pair_4_1_0_2_1_0.sanitized hydra_star_satsuma SAT 1025.9512 (from satsuma)
+2026-11-30T21:01:27 hand-off schooltt-5-7-12-2-4-1.4-2.6-0.8-0.9-seed2.sanitized hydra_star_satsuma after 1.7721 s; result from satsuma
+2026-11-30T21:01:27 done schooltt-5-7-12-2-4-1.4-2.6-0.8-0.9-seed2.sanitized hydra_star_satsuma SAT 26.6875 (from satsuma)
+2026-11-30T21:01:27 start clqcl_25_7_6.normalised hydra_star_satsuma pid 69307
+2026-11-30T21:01:29 done clqcl_25_7_6.normalised hydra_star_satsuma UNSAT 0.0964
+2026-11-30T21:01:29 start hitag2-7-60-0-0xe8fa35372ed37e2-80 hydra_star_satsuma pid 69317
+2026-11-30T21:01:29 start adv_gc_n200_k15_UNSAT_s42.sanitized hydra_star_satsuma pid 69318
+2026-11-30T21:01:29 start bwmdm_28_2.sanitized hydra_star_satsuma pid 69319
+2026-11-30T21:01:29 start sbdp4_138.sanitized hydra_star_satsuma pid 69330
+2026-11-30T21:01:31 hand-off hitag2-7-60-0-0xe8fa35372ed37e2-80 hydra_star_satsuma after 0.0441 s; result from satsuma
+2026-11-30T21:01:31 done hitag2-7-60-0-0xe8fa35372ed37e2-80 hydra_star_satsuma UNSAT 846.781 (from satsuma)
+2026-11-30T21:01:31 hand-off adv_gc_n200_k15_UNSAT_s42.sanitized hydra_star_satsuma after 0.0726 s; result from satsuma
+2026-11-30T21:01:31 done adv_gc_n200_k15_UNSAT_s42.sanitized hydra_star_satsuma TIMEOUT 4998.2433 (from satsuma)
+2026-11-30T21:01:31 start 51-136961 hydra_star_satsuma pid 69342
+2026-11-30T21:01:33 done xorshift_r14_42.sanitized hydra_star_satsuma SAT 9.9915
+2026-11-30T21:01:33 start size_5_5_5_i116_r12 hydra_star_satsuma pid 69350
+2026-11-30T21:01:33 start mrpp_8x8_20_14 hydra_star_satsuma pid 69351
+2026-11-30T21:01:35 done bdoawm_28_4.sanitized hydra_star_satsuma UNSAT 12.7438
+2026-11-30T21:01:35 done bdodo_28_6.sanitized hydra_star_satsuma UNSAT 10.5177
+2026-11-30T21:01:35 hand-off 51-136961 hydra_star_satsuma after 2.8673 s; result from satsuma
+2026-11-30T21:01:35 done 51-136961 hydra_star_satsuma SAT 136.6061 (from satsuma)
+2026-11-30T21:01:35 hand-off size_5_5_5_i116_r12 hydra_star_satsuma after 0.032100000000000004 s; result from satsuma
+2026-11-30T21:01:35 done size_5_5_5_i116_r12 hydra_star_satsuma SAT 50.8754 (from satsuma)
+2026-11-30T21:01:35 hand-off mrpp_8x8_20_14 hydra_star_satsuma after 1.4832 s; result from satsuma
+2026-11-30T21:01:35 done mrpp_8x8_20_14 hydra_star_satsuma SAT 9.2548 (from satsuma)
+2026-11-30T21:01:35 start n320p5q2_n.af_239.sanitized hydra_star_satsuma pid 69364
+2026-11-30T21:01:37 done mdp-32-14-unsat hydra_star_satsuma UNSAT 28.8845
+2026-11-30T21:01:37 hand-off n320p5q2_n.af_239.sanitized hydra_star_satsuma after 0.013099999999999999 s; result from satsuma
+2026-11-30T21:01:37 done n320p5q2_n.af_239.sanitized hydra_star_satsuma SAT 1.3551 (from satsuma)
+2026-11-30T21:01:37 start cabp-X-can__715.mtx.rnd-k118.sanitized hydra_star_satsuma pid 69385
+2026-11-30T21:01:37 start em_8_4_5_fbc hydra_star_satsuma pid 69386
+2026-11-30T21:01:37 start Medium-result_b30.af_80.sanitized hydra_star_satsuma pid 69391
+2026-11-30T21:01:37 start ER_500_50_1.af.sanitized hydra_star_satsuma pid 69398
+2026-11-30T21:01:37 start GreenTao_2-4-5_4231 hydra_star_satsuma pid 69404
+2026-11-30T21:01:39 hand-off cabp-X-can__715.mtx.rnd-k118.sanitized hydra_star_satsuma after 0.044 s; result from satsuma
+2026-11-30T21:01:39 done cabp-X-can__715.mtx.rnd-k118.sanitized hydra_star_satsuma SAT 4695.8333 (from satsuma)
+2026-11-30T21:01:39 hand-off em_8_4_5_fbc hydra_star_satsuma after 0.2939 s; result from satsuma
+2026-11-30T21:01:39 done em_8_4_5_fbc hydra_star_satsuma SAT 189.2557 (from satsuma)
+2026-11-30T21:01:39 hand-off Medium-result_b30.af_80.sanitized hydra_star_satsuma after 1.0045 s; result from satsuma
+2026-11-30T21:01:39 done Medium-result_b30.af_80.sanitized hydra_star_satsuma SAT 40.9949 (from satsuma)
+2026-11-30T21:01:39 hand-off ER_500_50_1.af.sanitized hydra_star_satsuma after 0.030600000000000002 s; result from satsuma
+2026-11-30T21:01:39 done ER_500_50_1.af.sanitized hydra_star_satsuma UNSAT 686.9827 (from satsuma)
+2026-11-30T21:01:39 hand-off GreenTao_2-4-5_4231 hydra_star_satsuma after 0.1479 s; result from satsuma
+2026-11-30T21:01:39 done GreenTao_2-4-5_4231 hydra_star_satsuma TIMEOUT 4998.2834 (from satsuma)
+2026-11-30T21:01:39 start af-synthesis_stb_50_120_4_unsat hydra_star_satsuma pid 69417
+2026-11-30T21:01:39 start openstacks-sequencedstrips-nonadl-nonnegated-os-sequencedstrips-p30_1.035-NOTKNOWN hydra_star_satsuma pid 69418
+2026-11-30T21:01:41 done sbdp4_138.sanitized hydra_star_satsuma UNSAT 11.1224
+2026-11-30T21:01:41 start two-trees-1023v.sanitized hydra_star_satsuma pid 69442
+2026-11-30T21:01:41 start atco_enc1_opt2_20_12 hydra_star_satsuma pid 69443
+2026-11-30T21:01:41 start inithx.i.2.30.sanitized hydra_star_satsuma pid 69449
+2026-11-30T21:01:41 start ntil-90d-45.sanitized hydra_star_satsuma pid 69455
+2026-11-30T21:01:41 start schooltt-5-7-12-2-4-1.4-2.6-0.2-0.9-seed2.sanitized hydra_star_satsuma pid 69461
+2026-11-30T21:01:43 done bwmdm_28_2.sanitized hydra_star_satsuma UNSAT 13.0922
+2026-11-30T21:01:43 hand-off af-synthesis_stb_50_120_4_unsat hydra_star_satsuma after 3.411 s; result from satsuma
+2026-11-30T21:01:43 done af-synthesis_stb_50_120_4_unsat hydra_star_satsuma UNSAT 319.7981 (from satsuma)
+2026-11-30T21:01:43 done two-trees-1023v.sanitized hydra_star_satsuma SAT 0.0049
+2026-11-30T21:01:43 hand-off inithx.i.2.30.sanitized hydra_star_satsuma after 0.5001 s; result from satsuma
+2026-11-30T21:01:43 done inithx.i.2.30.sanitized hydra_star_satsuma UNSAT 1.3826 (from satsuma)
+2026-11-30T21:01:43 hand-off schooltt-5-7-12-2-4-1.4-2.6-0.2-0.9-seed2.sanitized hydra_star_satsuma after 1.3869 s; result from satsuma
+2026-11-30T21:01:43 done schooltt-5-7-12-2-4-1.4-2.6-0.2-0.9-seed2.sanitized hydra_star_satsuma SAT 22.3288 (from satsuma)
+2026-11-30T21:01:43 start ntil-90d-34.sanitized hydra_star_satsuma pid 69473
+2026-11-30T21:01:45 hand-off openstacks-sequencedstrips-nonadl-nonnegated-os-sequencedstrips-p30_1.035-NOTKNOWN hydra_star_satsuma after 4.775399999999999 s; result from satsuma
+2026-11-30T21:01:45 done openstacks-sequencedstrips-nonadl-nonnegated-os-sequencedstrips-p30_1.035-NOTKNOWN hydra_star_satsuma TIMEOUT 4998.3359 (from satsuma)
+2026-11-30T21:01:45 hand-off ntil-90d-45.sanitized hydra_star_satsuma after 2.4134 s; result from satsuma
+2026-11-30T21:01:45 done ntil-90d-45.sanitized hydra_star_satsuma TIMEOUT 4998.5692 (from satsuma)
+2026-11-30T21:01:45 hand-off ntil-90d-34.sanitized hydra_star_satsuma after 0.5988 s; result from satsuma
+2026-11-30T21:01:45 done ntil-90d-34.sanitized hydra_star_satsuma SAT 37.7462 (from satsuma)
+2026-11-30T21:01:45 start color-19-4.shuffled-as.sat05-444 hydra_star_satsuma pid 69484
+2026-11-30T21:01:45 start adv_gc_n100_k11_UNSAT_s42.sanitized hydra_star_satsuma pid 69485
+2026-11-30T21:01:45 start clique_n2_k10.sanitized hydra_star_satsuma pid 69488
+2026-11-30T21:01:47 hand-off color-19-4.shuffled-as.sat05-444 hydra_star_satsuma after 0.15630000000000002 s; result from satsuma
+2026-11-30T21:01:47 done color-19-4.shuffled-as.sat05-444 hydra_star_satsuma TIMEOUT 4998.2977 (from satsuma)
+2026-11-30T21:01:47 start oddball_70_5_tto_zp.normalised hydra_star_satsuma pid 69505
+2026-11-30T21:01:47 hand-off adv_gc_n100_k11_UNSAT_s42.sanitized hydra_star_satsuma after 0.0173 s; result from satsuma
+2026-11-30T21:01:47 done adv_gc_n100_k11_UNSAT_s42.sanitized hydra_star_satsuma UNSAT 14.0177 (from satsuma)
+2026-11-30T21:01:47 hand-off clique_n2_k10.sanitized hydra_star_satsuma after 0.0025 s; result from satsuma
+2026-11-30T21:01:47 done clique_n2_k10.sanitized hydra_star_satsuma UNSAT 0.3783 (from satsuma)
+2026-11-30T21:01:47 start n384p5q2_vh.af_138.sanitized hydra_star_satsuma pid 69506
+2026-11-30T21:01:47 start bp5_CSO.normalised hydra_star_satsuma pid 69512
+2026-11-30T21:01:47 start adv_gc_n100_k14_UNSAT_s42.sanitized hydra_star_satsuma pid 69518
+2026-11-30T21:01:49 hand-off atco_enc1_opt2_20_12 hydra_star_satsuma after 6.8607 s; result from satsuma
+2026-11-30T21:01:49 done atco_enc1_opt2_20_12 hydra_star_satsuma UNSAT 746.689 (from satsuma)
+2026-11-30T21:01:49 hand-off n384p5q2_vh.af_138.sanitized hydra_star_satsuma after 0.0189 s; result from satsuma
+2026-11-30T21:01:49 done n384p5q2_vh.af_138.sanitized hydra_star_satsuma SAT 2.4837 (from satsuma)
+2026-11-30T21:01:49 hand-off adv_gc_n100_k14_UNSAT_s42.sanitized hydra_star_satsuma after 0.026 s; result from satsuma
+2026-11-30T21:01:49 done adv_gc_n100_k14_UNSAT_s42.sanitized hydra_star_satsuma UNSAT 474.4724 (from satsuma)
+2026-11-30T21:01:49 start as-p87-l30-o6-rot-II-5678-i.sanitized hydra_star_satsuma pid 69544
+2026-11-30T21:01:49 start baseballcover11with25_and6positions hydra_star_satsuma pid 69545
+2026-11-30T21:01:49 start Medium-result_b14.af_285.sanitized hydra_star_satsuma pid 69548
+2026-11-30T21:01:51 hand-off oddball_70_5_tto_zp.normalised hydra_star_satsuma after 0.216 s; result from satsuma
+2026-11-30T21:01:51 done oddball_70_5_tto_zp.normalised hydra_star_satsuma SAT 3461.8644 (from satsuma)
+2026-11-30T21:01:51 start 9.xz.sanitized hydra_star_satsuma pid 69565
+2026-11-30T21:01:51 start schooltt-5-3-8-2-4-5-10-0.1-0.2-seed2.sanitized hydra_star_satsuma pid 69566
+2026-11-30T21:01:51 start j3037_9_rggt_bm1 hydra_star_satsuma pid 69571
+2026-11-30T21:01:51 start 1x1x14_1x2x9_pair_2_4_0_3_1_0.sanitized hydra_star_satsuma pid 69578
+2026-11-30T21:01:53 hand-off bp5_CSO.normalised hydra_star_satsuma after 4.0697 s; result from satsuma
+2026-11-30T21:01:53 done bp5_CSO.normalised hydra_star_satsuma SAT 253.051 (from satsuma)
+2026-11-30T21:01:53 hand-off Medium-result_b14.af_285.sanitized hydra_star_satsuma after 2.9903000000000004 s; result from satsuma
+2026-11-30T21:01:53 done Medium-result_b14.af_285.sanitized hydra_star_satsuma SAT 44.5717 (from satsuma)
+2026-11-30T21:01:53 hand-off schooltt-5-3-8-2-4-5-10-0.1-0.2-seed2.sanitized hydra_star_satsuma after 0.5596 s; result from satsuma
+2026-11-30T21:01:53 done schooltt-5-3-8-2-4-5-10-0.1-0.2-seed2.sanitized hydra_star_satsuma UNSAT 88.829 (from satsuma)
+2026-11-30T21:01:53 hand-off 1x1x14_1x2x9_pair_2_4_0_3_1_0.sanitized hydra_star_satsuma after 0.7643 s; result from satsuma
+2026-11-30T21:01:53 done 1x1x14_1x2x9_pair_2_4_0_3_1_0.sanitized hydra_star_satsuma SAT 3161.0222 (from satsuma)
+2026-11-30T21:01:53 start or_randxor_k3_n600_m600 hydra_star_satsuma pid 69591
+2026-11-30T21:01:55 hand-off j3037_9_rggt_bm1 hydra_star_satsuma after 2.0362999999999998 s; result from satsuma
+2026-11-30T21:01:55 done j3037_9_rggt_bm1 hydra_star_satsuma TIMEOUT 4998.3114 (from satsuma)
+2026-11-30T21:01:55 hand-off or_randxor_k3_n600_m600 hydra_star_satsuma after 0.037200000000000004 s; result from satsuma
+2026-11-30T21:01:55 done or_randxor_k3_n600_m600 hydra_star_satsuma UNSAT 10.4931 (from satsuma)
+2026-11-30T21:01:55 start schooltt-5-3-9-2-4-5-10-0.1-0.2-seed3.sanitized hydra_star_satsuma pid 69601
+2026-11-30T21:01:55 start sha1__zeroOut_18__freeIn_22__seed_0 hydra_star_satsuma pid 69602
+2026-11-30T21:01:55 start 1x1x14_1x2x9_pair_2_2_0_3_2_1.sanitized hydra_star_satsuma pid 69608
+2026-11-30T21:01:57 hand-off 9.xz.sanitized hydra_star_satsuma after 0.2226 s; result from satsuma
+2026-11-30T21:01:57 done 9.xz.sanitized hydra_star_satsuma SAT 12.0189 (from satsuma)
+2026-11-30T21:01:57 hand-off as-p87-l30-o6-rot-II-5678-i.sanitized hydra_star_satsuma after 6.5439 s; result from satsuma
+2026-11-30T21:01:57 done as-p87-l30-o6-rot-II-5678-i.sanitized hydra_star_satsuma SAT 323.2793 (from satsuma)
+2026-11-30T21:01:57 hand-off schooltt-5-3-9-2-4-5-10-0.1-0.2-seed3.sanitized hydra_star_satsuma after 0.6727000000000001 s; result from satsuma
+2026-11-30T21:01:57 done schooltt-5-3-9-2-4-5-10-0.1-0.2-seed3.sanitized hydra_star_satsuma UNSAT 63.7316 (from satsuma)
+2026-11-30T21:01:57 start 1.xz.sanitized hydra_star_satsuma pid 69621
+2026-11-30T21:01:57 hand-off sha1__zeroOut_18__freeIn_22__seed_0 hydra_star_satsuma after 0.8428 s; result from satsuma
+2026-11-30T21:01:57 done sha1__zeroOut_18__freeIn_22__seed_0 hydra_star_satsuma SAT 2197.4245 (from satsuma)
+2026-11-30T21:01:57 hand-off 1x1x14_1x2x9_pair_2_2_0_3_2_1.sanitized hydra_star_satsuma after 0.6641 s; result from satsuma
+2026-11-30T21:01:57 done 1x1x14_1x2x9_pair_2_2_0_3_2_1.sanitized hydra_star_satsuma SAT 3161.5434 (from satsuma)
+2026-11-30T21:01:57 start sum_of_3_cubes_50_bits_91 hydra_star_satsuma pid 69622
+2026-11-30T21:01:57 start dobdm_14_1.sanitized hydra_star_satsuma pid 69628
+2026-11-30T21:01:59 hand-off 1.xz.sanitized hydra_star_satsuma after 0.0795 s; result from satsuma
+2026-11-30T21:01:59 done 1.xz.sanitized hydra_star_satsuma SAT 4.5682 (from satsuma)
+2026-11-30T21:01:59 hand-off sum_of_3_cubes_50_bits_91 hydra_star_satsuma after 1.7855 s; result from satsuma
+2026-11-30T21:01:59 done sum_of_3_cubes_50_bits_91 hydra_star_satsuma SAT 3.4467 (from satsuma)
+2026-11-30T21:01:59 done dobdm_14_1.sanitized hydra_star_satsuma UNSAT 0.0546
+2026-11-30T21:01:59 start vdw_4_8_n145.sanitized hydra_star_satsuma pid 69654
+2026-11-30T21:01:59 start xor_op_n40_d3 hydra_star_satsuma pid 69655
+2026-11-30T21:01:59 start ntil-90d-48.sanitized hydra_star_satsuma pid 69656
+2026-11-30T21:01:59 start 55-140792 hydra_star_satsuma pid 69665
+2026-11-30T21:02:01 hand-off vdw_4_8_n145.sanitized hydra_star_satsuma after 0.0046 s; result from satsuma
+2026-11-30T21:02:01 done vdw_4_8_n145.sanitized hydra_star_satsuma SAT 1395.3871 (from satsuma)
+2026-11-30T21:02:01 hand-off xor_op_n40_d3 hydra_star_satsuma after 0.3967 s; result from satsuma
+2026-11-30T21:02:01 done xor_op_n40_d3 hydra_star_satsuma UNSAT 78.4708 (from satsuma)
+2026-11-30T21:02:01 hand-off ntil-90d-48.sanitized hydra_star_satsuma after 1.684 s; result from satsuma
+2026-11-30T21:02:01 done ntil-90d-48.sanitized hydra_star_satsuma TIMEOUT 4998.3169 (from satsuma)
+2026-11-30T21:02:01 start coreMQTT_MQTT_ProcessLoop.dimacs hydra_star_satsuma pid 69681
+2026-11-30T21:02:01 start xorshift_r15_191.sanitized hydra_star_satsuma pid 69682
+2026-11-30T21:02:01 start simon-r22-1.sanitized hydra_star_satsuma pid 69686
+2026-11-30T21:02:03 start crusti_g2io_350_0.5_255_42.af_264.sanitized hydra_star_satsuma pid 69702
+2026-11-30T21:02:03 hand-off 55-140792 hydra_star_satsuma after 2.9471999999999996 s; result from satsuma
+2026-11-30T21:02:03 done 55-140792 hydra_star_satsuma TIMEOUT 4998.3474 (from satsuma)
+2026-11-30T21:02:03 start mod2-rand3bip-sat-250-3.shuffled-as.sat05-2220 hydra_star_satsuma pid 69703
+2026-11-30T21:02:03 start chnl-040x041.sanitized hydra_star_satsuma pid 69709
+2026-11-30T21:02:03 start 1.sanitized hydra_star_satsuma pid 69715
+2026-11-30T21:02:05 hand-off baseballcover11with25_and6positions hydra_star_satsuma after 13.4545 s; result from satsuma
+2026-11-30T21:02:05 done baseballcover11with25_and6positions hydra_star_satsuma SAT 438.7286 (from satsuma)
+2026-11-30T21:02:05 hand-off coreMQTT_MQTT_ProcessLoop.dimacs hydra_star_satsuma after 0.151 s; result from satsuma
+2026-11-30T21:02:05 done coreMQTT_MQTT_ProcessLoop.dimacs hydra_star_satsuma UNSAT 99.588 (from satsuma)
+2026-11-30T21:02:05 done mod2-rand3bip-sat-250-3.shuffled-as.sat05-2220 hydra_star_satsuma SAT 0.2195
+2026-11-30T21:02:05 hand-off chnl-040x041.sanitized hydra_star_satsuma after 0.058 s; result from satsuma
+2026-11-30T21:02:05 done chnl-040x041.sanitized hydra_star_satsuma UNSAT 0.3649 (from satsuma)
+2026-11-30T21:02:05 done 1.sanitized hydra_star_satsuma SAT 0.0389
+2026-11-30T21:02:05 start toughsat_22bits_0 hydra_star_satsuma pid 69727
+2026-11-30T21:02:08 hand-off toughsat_22bits_0 hydra_star_satsuma after 0.0256 s; result from satsuma
+2026-11-30T21:02:08 done toughsat_22bits_0 hydra_star_satsuma SAT 13.7334 (from satsuma)
+2026-11-30T21:02:08 start rphp_p25_r25 hydra_star_satsuma pid 69738
+2026-11-30T21:02:08 start SDP_104_15_107.sanitized hydra_star_satsuma pid 69739
+2026-11-30T21:02:08 start chnl-020x061.sanitized hydra_star_satsuma pid 69743
+2026-11-30T21:02:08 start mp1-klieber2017s-0490-024-t12 hydra_star_satsuma pid 69751
+2026-11-30T21:02:10 hand-off crusti_g2io_350_0.5_255_42.af_264.sanitized hydra_star_satsuma after 0.2122 s; result from satsuma
+2026-11-30T21:02:10 done crusti_g2io_350_0.5_255_42.af_264.sanitized hydra_star_satsuma SAT 6.8824 (from satsuma)
+2026-11-30T21:02:10 hand-off rphp_p25_r25 hydra_star_satsuma after 0.0157 s; result from satsuma
+2026-11-30T21:02:10 done rphp_p25_r25 hydra_star_satsuma UNSAT 0.3519 (from satsuma)
+2026-11-30T21:02:10 hand-off SDP_104_15_107.sanitized hydra_star_satsuma after 0.5865 s; result from satsuma
+2026-11-30T21:02:10 done SDP_104_15_107.sanitized hydra_star_satsuma SAT 14.1367 (from satsuma)
+2026-11-30T21:02:10 hand-off chnl-020x061.sanitized hydra_star_satsuma after 0.0565 s; result from satsuma
+2026-11-30T21:02:10 done chnl-020x061.sanitized hydra_star_satsuma UNSAT 0.4058 (from satsuma)
+2026-11-30T21:02:10 done mp1-klieber2017s-0490-024-t12 hydra_star_satsuma SAT 0.2767
+2026-11-30T21:02:10 start scc_9630_26_0.3_0.1_17.af_516.sanitized hydra_star_satsuma pid 69772
+2026-11-30T21:02:12 start 4.xz.sanitized hydra_star_satsuma pid 69786
+2026-11-30T21:02:12 hand-off scc_9630_26_0.3_0.1_17.af_516.sanitized hydra_star_satsuma after 1.6794 s; result from satsuma
+2026-11-30T21:02:12 done scc_9630_26_0.3_0.1_17.af_516.sanitized hydra_star_satsuma UNSAT 37.5522 (from satsuma)
+2026-11-30T21:02:12 start connm-ue-csp-sat-n600-d0.04-s1793042357.used-as.sat04-975 hydra_star_satsuma pid 69787
+2026-11-30T21:02:12 start factorize-1022117.sanitized hydra_star_satsuma pid 69793
+2026-11-30T21:02:12 start lightsout_sat_24_unbounded_direct_corner_0_unsat.sanitized hydra_star_satsuma pid 69799
+2026-11-30T21:02:12 start simon-r20-0.sanitized hydra_star_satsuma pid 69805
+2026-11-30T21:02:12 start bwobdm_28_56.sanitized hydra_star_satsuma pid 69807
+2026-11-30T21:02:14 done xorshift_r15_191.sanitized hydra_star_satsuma SAT 11.8434
+2026-11-30T21:02:14 hand-off connm-ue-csp-sat-n600-d0.04-s1793042357.used-as.sat04-975 hydra_star_satsuma after 0.093 s; result from satsuma
+2026-11-30T21:02:14 done connm-ue-csp-sat-n600-d0.04-s1793042357.used-as.sat04-975 hydra_star_satsuma UNSAT 16.4121 (from satsuma)
+2026-11-30T21:02:14 done factorize-1022117.sanitized hydra_star_satsuma UNSAT 0.0265
+2026-11-30T21:02:14 done lightsout_sat_24_unbounded_direct_corner_0_unsat.sanitized hydra_star_satsuma UNSAT 0.3369
+2026-11-30T21:02:14 start Circuit_multiplier36 hydra_star_satsuma pid 69823
+2026-11-30T21:02:16 hand-off 4.xz.sanitized hydra_star_satsuma after 0.1326 s; result from satsuma
+2026-11-30T21:02:16 done 4.xz.sanitized hydra_star_satsuma SAT 7.8825 (from satsuma)
+2026-11-30T21:02:16 hand-off Circuit_multiplier36 hydra_star_satsuma after 0.054299999999999994 s; result from satsuma
+2026-11-30T21:02:16 done Circuit_multiplier36 hydra_star_satsuma TIMEOUT 4998.2959 (from satsuma)
+2026-11-30T21:02:16 start E00X23 hydra_star_satsuma pid 69833
+2026-11-30T21:02:16 start korf-17 hydra_star_satsuma pid 69834
+2026-11-30T21:02:16 start 1x1x14_1x2x9_pair_2_4_0_3_3_0.sanitized hydra_star_satsuma pid 69840
+2026-11-30T21:02:16 start lightsout_sat_24_unbounded_totalizer_corner_0_unsat.sanitized hydra_star_satsuma pid 69846
+2026-11-30T21:02:18 done simon-r22-1.sanitized hydra_star_satsuma SAT 15.6189
+2026-11-30T21:02:18 hand-off korf-17 hydra_star_satsuma after 0.1539 s; result from satsuma
+2026-11-30T21:02:18 done korf-17 hydra_star_satsuma UNSAT 32.6855 (from satsuma)
+2026-11-30T21:02:18 hand-off 1x1x14_1x2x9_pair_2_4_0_3_3_0.sanitized hydra_star_satsuma after 0.6557999999999999 s; result from satsuma
+2026-11-30T21:02:18 done 1x1x14_1x2x9_pair_2_4_0_3_3_0.sanitized hydra_star_satsuma SAT 4666.2582 (from satsuma)
+2026-11-30T21:02:18 done lightsout_sat_24_unbounded_totalizer_corner_0_unsat.sanitized hydra_star_satsuma UNSAT 0.127
+2026-11-30T21:02:18 start hantzsche_wendt_unit_93 hydra_star_satsuma pid 69859
+2026-11-30T21:02:18 start ntil-90d-36.sanitized hydra_star_satsuma pid 69860
+2026-11-30T21:02:20 hand-off E00X23 hydra_star_satsuma after 2.1768 s; result from satsuma
+2026-11-30T21:02:20 done E00X23 hydra_star_satsuma UNSAT 1018.5928 (from satsuma)
+2026-11-30T21:02:20 hand-off hantzsche_wendt_unit_93 hydra_star_satsuma after 0.1172 s; result from satsuma
+2026-11-30T21:02:20 done hantzsche_wendt_unit_93 hydra_star_satsuma SAT 278.9292 (from satsuma)
+2026-11-30T21:02:20 hand-off ntil-90d-36.sanitized hydra_star_satsuma after 0.7195 s; result from satsuma
+2026-11-30T21:02:20 done ntil-90d-36.sanitized hydra_star_satsuma SAT 84.5542 (from satsuma)
+2026-11-30T21:02:20 start xorshift_r14_85.sanitized hydra_star_satsuma pid 69877
+2026-11-30T21:02:20 start SDP_132_18_9892.sanitized hydra_star_satsuma pid 69878
+2026-11-30T21:02:20 start post-cbmc-aes-ee-r2 hydra_star_satsuma pid 69884
+2026-11-30T21:02:20 start vdwb_k6_n400.sanitized hydra_star_satsuma pid 69890
+2026-11-30T21:02:22 hand-off SDP_132_18_9892.sanitized hydra_star_satsuma after 1.0760999999999998 s; result from satsuma
+2026-11-30T21:02:22 done SDP_132_18_9892.sanitized hydra_star_satsuma TIMEOUT 4998.3002 (from satsuma)
+2026-11-30T21:02:22 hand-off post-cbmc-aes-ee-r2 hydra_star_satsuma after 0.9626 s; result from satsuma
+2026-11-30T21:02:22 done post-cbmc-aes-ee-r2 hydra_star_satsuma UNSAT 86.6208 (from satsuma)
+2026-11-30T21:02:22 hand-off vdwb_k6_n400.sanitized hydra_star_satsuma after 0.0169 s; result from satsuma
+2026-11-30T21:02:22 done vdwb_k6_n400.sanitized hydra_star_satsuma TIMEOUT 4998.3012 (from satsuma)
+2026-11-30T21:02:22 start 60-135969 hydra_star_satsuma pid 69913
+2026-11-30T21:02:22 start 2.sanitized hydra_star_satsuma pid 69914
+2026-11-30T21:02:22 start scc_7216_12_0.5_0.2_11.af.sanitized hydra_star_satsuma pid 69917
+2026-11-30T21:02:24 done bwobdm_28_56.sanitized hydra_star_satsuma UNSAT 10.7748
+2026-11-30T21:02:24 done 2.sanitized hydra_star_satsuma SAT 0.0396
+2026-11-30T21:02:24 start 56-126575 hydra_star_satsuma pid 69934
+2026-11-30T21:02:24 start adv_gc_n100_k12_UNSAT_s42.sanitized hydra_star_satsuma pid 69935
+2026-11-30T21:02:26 hand-off 60-135969 hydra_star_satsuma after 3.1606 s; result from satsuma
+2026-11-30T21:02:26 done 60-135969 hydra_star_satsuma TIMEOUT 4998.3521 (from satsuma)
+2026-11-30T21:02:26 hand-off scc_7216_12_0.5_0.2_11.af.sanitized hydra_star_satsuma after 2.9543000000000004 s; result from satsuma
+2026-11-30T21:02:26 done scc_7216_12_0.5_0.2_11.af.sanitized hydra_star_satsuma SAT 10.3617 (from satsuma)
+2026-11-30T21:02:26 start as-p153-l57-o0-rot-rfl-II-68-i.sanitized hydra_star_satsuma pid 69948
+2026-11-30T21:02:26 hand-off adv_gc_n100_k12_UNSAT_s42.sanitized hydra_star_satsuma after 0.019899999999999998 s; result from satsuma
+2026-11-30T21:02:26 done adv_gc_n100_k12_UNSAT_s42.sanitized hydra_star_satsuma UNSAT 39.2701 (from satsuma)
+2026-11-30T21:02:26 start grain-53-80-0s0-seed-125-4-init-35 hydra_star_satsuma pid 69949
+2026-11-30T21:02:26 start bench_1277.smt2 hydra_star_satsuma pid 69955
+2026-11-30T21:02:28 hand-off as-p153-l57-o0-rot-rfl-II-68-i.sanitized hydra_star_satsuma after 0.0624 s; result from satsuma
+2026-11-30T21:02:28 done as-p153-l57-o0-rot-rfl-II-68-i.sanitized hydra_star_satsuma SAT 3299.7707 (from satsuma)
+2026-11-30T21:02:28 hand-off 56-126575 hydra_star_satsuma after 2.601 s; result from satsuma
+2026-11-30T21:02:28 done 56-126575 hydra_star_satsuma SAT 241.7746 (from satsuma)
+2026-11-30T21:02:28 hand-off grain-53-80-0s0-seed-125-4-init-35 hydra_star_satsuma after 0.0357 s; result from satsuma
+2026-11-30T21:02:28 done grain-53-80-0s0-seed-125-4-init-35 hydra_star_satsuma UNSAT 135.8968 (from satsuma)
+2026-11-30T21:02:28 hand-off bench_1277.smt2 hydra_star_satsuma after 0.8351000000000001 s; result from satsuma
+2026-11-30T21:02:28 done bench_1277.smt2 hydra_star_satsuma SAT 69.7298 (from satsuma)
+2026-11-30T21:02:28 start j3045_4_rggt_bm1 hydra_star_satsuma pid 69969
+2026-11-30T21:02:28 start T92.2.0 hydra_star_satsuma pid 69970
+2026-11-30T21:02:28 start 1x1x13_1x3x6_pair_0_0_0_2_2_1.sanitized hydra_star_satsuma pid 69972
+2026-11-30T21:02:30 hand-off j3045_4_rggt_bm1 hydra_star_satsuma after 1.265 s; result from satsuma
+2026-11-30T21:02:30 done j3045_4_rggt_bm1 hydra_star_satsuma UNSAT 235.0207 (from satsuma)
+2026-11-30T21:02:30 hand-off T92.2.0 hydra_star_satsuma after 0.0538 s; result from satsuma
+2026-11-30T21:02:30 done T92.2.0 hydra_star_satsuma UNSAT 221.2367 (from satsuma)
+2026-11-30T21:02:30 hand-off 1x1x13_1x3x6_pair_0_0_0_2_2_1.sanitized hydra_star_satsuma after 0.5278999999999999 s; result from satsuma
+2026-11-30T21:02:30 done 1x1x13_1x3x6_pair_0_0_0_2_2_1.sanitized hydra_star_satsuma SAT 250.7856 (from satsuma)
+2026-11-30T21:02:30 start jkkk-one-one-11-38-sat hydra_star_satsuma pid 69991
+2026-11-30T21:02:30 start as-p123-l39-o0-rot-II-4680-i.sanitized hydra_star_satsuma pid 69992
+2026-11-30T21:02:30 start 14.sanitized hydra_star_satsuma pid 69995
+2026-11-30T21:02:30 start BubbleVsPancakeSort_6_7 hydra_star_satsuma pid 70004
+2026-11-30T21:02:32 hand-off jkkk-one-one-11-38-sat hydra_star_satsuma after 1.7543 s; result from satsuma
+2026-11-30T21:02:32 done jkkk-one-one-11-38-sat hydra_star_satsuma SAT 103.514 (from satsuma)
+2026-11-30T21:02:32 done 14.sanitized hydra_star_satsuma SAT 0.0422
+2026-11-30T21:02:32 hand-off BubbleVsPancakeSort_6_7 hydra_star_satsuma after 0.0497 s; result from satsuma
+2026-11-30T21:02:32 done BubbleVsPancakeSort_6_7 hydra_star_satsuma UNSAT 38.5406 (from satsuma)
+2026-11-30T21:02:32 start cabp-X-can__715.mtx.rnd-k116.sanitized hydra_star_satsuma pid 70029
+2026-11-30T21:02:32 start goldb-heqc-k2mul hydra_star_satsuma pid 70030
+2026-11-30T21:02:32 start count_p2_M41.sanitized hydra_star_satsuma pid 70031
+2026-11-30T21:02:34 hand-off cabp-X-can__715.mtx.rnd-k116.sanitized hydra_star_satsuma after 0.0474 s; result from satsuma
+2026-11-30T21:02:34 done cabp-X-can__715.mtx.rnd-k116.sanitized hydra_star_satsuma TIMEOUT 4998.9457 (from satsuma)
+2026-11-30T21:02:34 hand-off goldb-heqc-k2mul hydra_star_satsuma after 0.4517 s; result from satsuma
+2026-11-30T21:02:34 done goldb-heqc-k2mul hydra_star_satsuma UNSAT 10.5252 (from satsuma)
+2026-11-30T21:02:34 hand-off count_p2_M41.sanitized hydra_star_satsuma after 0.028 s; result from satsuma
+2026-11-30T21:02:34 done count_p2_M41.sanitized hydra_star_satsuma UNSAT 0.9358 (from satsuma)
+2026-11-30T21:02:34 start case19.normalised hydra_star_satsuma pid 70050
+2026-11-30T21:02:34 start mp1-Nb7T08 hydra_star_satsuma pid 70051
+2026-11-30T21:02:34 start st_540_25_12_12_9.af.sanitized hydra_star_satsuma pid 70057
+2026-11-30T21:02:36 done xorshift_r14_85.sanitized hydra_star_satsuma SAT 14.7079
+2026-11-30T21:02:36 hand-off mp1-Nb7T08 hydra_star_satsuma after 0.07859999999999999 s; result from satsuma
+2026-11-30T21:02:36 done mp1-Nb7T08 hydra_star_satsuma TIMEOUT 4998.3011 (from satsuma)
+2026-11-30T21:02:36 hand-off st_540_25_12_12_9.af.sanitized hydra_star_satsuma after 0.0742 s; result from satsuma
+2026-11-30T21:02:36 done st_540_25_12_12_9.af.sanitized hydra_star_satsuma TIMEOUT 4998.2684 (from satsuma)
+2026-11-30T21:02:36 start 1x1x14_1x2x9_pair_4_3_0_2_3_1.sanitized hydra_star_satsuma pid 70071
+2026-11-30T21:02:36 start xorshift_r14_31.sanitized hydra_star_satsuma pid 70072
+2026-11-30T21:02:36 start mp1-tri_ali_s11_c35_bail_UNS hydra_star_satsuma pid 70073
+2026-11-30T21:02:38 hand-off as-p123-l39-o0-rot-II-4680-i.sanitized hydra_star_satsuma after 5.5485 s; result from satsuma
+2026-11-30T21:02:38 done as-p123-l39-o0-rot-II-4680-i.sanitized hydra_star_satsuma SAT 2157.86 (from satsuma)
+2026-11-30T21:02:38 hand-off 1x1x14_1x2x9_pair_4_3_0_2_3_1.sanitized hydra_star_satsuma after 0.6717000000000001 s; result from satsuma
+2026-11-30T21:02:38 done 1x1x14_1x2x9_pair_4_3_0_2_3_1.sanitized hydra_star_satsuma SAT 2220.0294 (from satsuma)
+2026-11-30T21:02:38 hand-off mp1-tri_ali_s11_c35_bail_UNS hydra_star_satsuma after 0.0574 s; result from satsuma
+2026-11-30T21:02:38 done mp1-tri_ali_s11_c35_bail_UNS hydra_star_satsuma UNSAT 24.7322 (from satsuma)
+2026-11-30T21:02:38 start fpsol2.i.2.29.sanitized hydra_star_satsuma pid 70094
+2026-11-30T21:02:38 start xorshift_r15_175.sanitized hydra_star_satsuma pid 70095
+2026-11-30T21:02:38 start grs-96-192 hydra_star_satsuma pid 70101
+2026-11-30T21:02:40 done simon-r20-0.sanitized hydra_star_satsuma SAT 26.8485
+2026-11-30T21:02:40 hand-off case19.normalised hydra_star_satsuma after 5.3841 s; result from satsuma
+2026-11-30T21:02:40 done case19.normalised hydra_star_satsuma SAT 42.2083 (from satsuma)
+2026-11-30T21:02:40 done xorshift_r14_31.sanitized hydra_star_satsuma SAT 2.6046
+2026-11-30T21:02:40 hand-off fpsol2.i.2.29.sanitized hydra_star_satsuma after 0.2088 s; result from satsuma
+2026-11-30T21:02:40 done fpsol2.i.2.29.sanitized hydra_star_satsuma UNSAT 0.8166 (from satsuma)
+2026-11-30T21:02:40 start stable-400-0.1-12-98765432140012 hydra_star_satsuma pid 70115
+2026-11-30T21:02:40 start homer20.shuffled hydra_star_satsuma pid 70116
+2026-11-30T21:02:42 hand-off grs-96-192 hydra_star_satsuma after 2.853 s; result from satsuma
+2026-11-30T21:02:42 done grs-96-192 hydra_star_satsuma UNSAT 2878.8135 (from satsuma)
+2026-11-30T21:02:42 hand-off stable-400-0.1-12-98765432140012 hydra_star_satsuma after 0.053399999999999996 s; result from satsuma
+2026-11-30T21:02:42 done stable-400-0.1-12-98765432140012 hydra_star_satsuma SAT 3138.886 (from satsuma)
+2026-11-30T21:02:42 hand-off homer20.shuffled hydra_star_satsuma after 0.0058 s; result from satsuma
+2026-11-30T21:02:42 done homer20.shuffled hydra_star_satsuma UNSAT 0.3089 (from satsuma)
+2026-11-30T21:02:42 start 1x1x14_1x2x9_pair_2_4_0_3_2_0.sanitized hydra_star_satsuma pid 70141
+2026-11-30T21:02:42 start 41-119494 hydra_star_satsuma pid 70142
+2026-11-30T21:02:42 start sbdp4_65.sanitized hydra_star_satsuma pid 70143
+2026-11-30T21:02:42 start latin_square_10.15.sanitized hydra_star_satsuma pid 70154
+2026-11-30T21:02:44 start 5.xz.sanitized hydra_star_satsuma pid 70168
+2026-11-30T21:02:44 hand-off 1x1x14_1x2x9_pair_2_4_0_3_2_0.sanitized hydra_star_satsuma after 0.6457999999999999 s; result from satsuma
+2026-11-30T21:02:44 done 1x1x14_1x2x9_pair_2_4_0_3_2_0.sanitized hydra_star_satsuma SAT 709.9476 (from satsuma)
+2026-11-30T21:02:44 done sbdp4_65.sanitized hydra_star_satsuma UNSAT 0.0544
+2026-11-30T21:02:44 start schooltt-5-7-11-2-4-1.4-2.6-0.8-0.9-seed2.sanitized hydra_star_satsuma pid 70169
+2026-11-30T21:02:44 start WS_500_16_70_10.apx_2_DS-ST hydra_star_satsuma pid 70175
+2026-11-30T21:02:44 start lightsout_sat_22_unbounded_direct_planted150_4_sat.sanitized hydra_star_satsuma pid 70181
+2026-11-30T21:02:46 hand-off 41-119494 hydra_star_satsuma after 2.3948 s; result from satsuma
+2026-11-30T21:02:46 done 41-119494 hydra_star_satsuma SAT 50.5208 (from satsuma)
+2026-11-30T21:02:46 hand-off latin_square_10.15.sanitized hydra_star_satsuma after 2.8571 s; result from satsuma
+2026-11-30T21:02:46 done latin_square_10.15.sanitized hydra_star_satsuma UNSAT 15.8368 (from satsuma)
+2026-11-30T21:02:46 hand-off schooltt-5-7-11-2-4-1.4-2.6-0.8-0.9-seed2.sanitized hydra_star_satsuma after 1.2227000000000001 s; result from satsuma
+2026-11-30T21:02:46 done schooltt-5-7-11-2-4-1.4-2.6-0.8-0.9-seed2.sanitized hydra_star_satsuma SAT 28.4544 (from satsuma)
+2026-11-30T21:02:46 hand-off WS_500_16_70_10.apx_2_DS-ST hydra_star_satsuma after 0.18969999999999998 s; result from satsuma
+2026-11-30T21:02:46 done WS_500_16_70_10.apx_2_DS-ST hydra_star_satsuma SAT 67.3416 (from satsuma)
+2026-11-30T21:02:46 done lightsout_sat_22_unbounded_direct_planted150_4_sat.sanitized hydra_star_satsuma SAT 0.0518
+2026-11-30T21:02:46 start 1x1x13_1x3x6_pair_4_2_0_2_0_0.sanitized hydra_star_satsuma pid 70194
+2026-11-30T21:02:46 start DivS_862_11.sanitized hydra_star_satsuma pid 70195
+2026-11-30T21:02:48 hand-off 5.xz.sanitized hydra_star_satsuma after 0.1363 s; result from satsuma
+2026-11-30T21:02:48 done 5.xz.sanitized hydra_star_satsuma SAT 8.5123 (from satsuma)
+2026-11-30T21:02:48 hand-off 1x1x13_1x3x6_pair_4_2_0_2_0_0.sanitized hydra_star_satsuma after 0.5297999999999999 s; result from satsuma
+2026-11-30T21:02:48 done 1x1x13_1x3x6_pair_4_2_0_2_0_0.sanitized hydra_star_satsuma SAT 2336.8114 (from satsuma)
+2026-11-30T21:02:48 hand-off DivS_862_11.sanitized hydra_star_satsuma after 0.8623 s; result from satsuma
+2026-11-30T21:02:48 done DivS_862_11.sanitized hydra_star_satsuma SAT 15.6702 (from satsuma)
+2026-11-30T21:02:48 start newpol23-4 hydra_star_satsuma pid 70211
+2026-11-30T21:02:48 start exam_85_70.sanitized hydra_star_satsuma pid 70212
+2026-11-30T21:02:48 start snw_17_9_CCSpreOptEncpre hydra_star_satsuma pid 70218
+2026-11-30T21:02:48 start sqrt-mitern168 hydra_star_satsuma pid 70224
+2026-11-30T21:02:50 done exam_85_70.sanitized hydra_star_satsuma UNSAT 0.0872
+2026-11-30T21:02:50 hand-off sqrt-mitern168 hydra_star_satsuma after 0.12190000000000001 s; result from satsuma
+2026-11-30T21:02:50 done sqrt-mitern168 hydra_star_satsuma UNSAT 606.402 (from satsuma)
+2026-11-30T21:02:50 start chnl-030x061.sanitized hydra_star_satsuma pid 70239
+2026-11-30T21:02:50 start cabp-P-can__445.mtx.rnd-k96.sanitized hydra_star_satsuma pid 70240
+2026-11-30T21:02:50 start chnl-050x051.sanitized hydra_star_satsuma pid 70246
+2026-11-30T21:02:52 hand-off newpol23-4 hydra_star_satsuma after 3.4189000000000003 s; result from satsuma
+2026-11-30T21:02:52 done newpol23-4 hydra_star_satsuma UNSAT 186.2004 (from satsuma)
+2026-11-30T21:02:52 start crusti_g2io_350_0.5_255_21.af_299.sanitized hydra_star_satsuma pid 70270
+2026-11-30T21:02:52 hand-off chnl-030x061.sanitized hydra_star_satsuma after 0.0813 s; result from satsuma
+2026-11-30T21:02:52 done chnl-030x061.sanitized hydra_star_satsuma UNSAT 0.4645 (from satsuma)
+2026-11-30T21:02:52 hand-off chnl-050x051.sanitized hydra_star_satsuma after 0.1077 s; result from satsuma
+2026-11-30T21:02:52 done chnl-050x051.sanitized hydra_star_satsuma UNSAT 0.4522 (from satsuma)
+2026-11-30T21:02:52 start genurq7Sat.shuffled-as.sat03-1513.mis-135.debugged hydra_star_satsuma pid 70271
+2026-11-30T21:02:52 start 289-unsat-13x32 hydra_star_satsuma pid 70277
+2026-11-30T21:02:54 hand-off snw_17_9_CCSpreOptEncpre hydra_star_satsuma after 4.9375 s; result from satsuma
+2026-11-30T21:02:54 done snw_17_9_CCSpreOptEncpre hydra_star_satsuma TIMEOUT 4998.4781 (from satsuma)
+2026-11-30T21:02:54 hand-off genurq7Sat.shuffled-as.sat03-1513.mis-135.debugged hydra_star_satsuma after 0.32889999999999997 s; result from satsuma
+2026-11-30T21:02:54 done genurq7Sat.shuffled-as.sat03-1513.mis-135.debugged hydra_star_satsuma TIMEOUT 4998.3235 (from satsuma)
+2026-11-30T21:02:54 hand-off 289-unsat-13x32 hydra_star_satsuma after 0.1559 s; result from satsuma
+2026-11-30T21:02:54 done 289-unsat-13x32 hydra_star_satsuma TIMEOUT 4998.2796 (from satsuma)
+2026-11-30T21:02:54 start sted5_0x1e3-20 hydra_star_satsuma pid 70291
+2026-11-30T21:02:54 start schooltt-5-5-9-2-4-5-10-0.1-0.2-seed2.sanitized hydra_star_satsuma pid 70292
+2026-11-30T21:02:54 start sbdp4_138_2.sanitized hydra_star_satsuma pid 70295
+2026-11-30T21:02:56 hand-off cabp-P-can__445.mtx.rnd-k96.sanitized hydra_star_satsuma after 4.290100000000001 s; result from satsuma
+2026-11-30T21:02:56 done cabp-P-can__445.mtx.rnd-k96.sanitized hydra_star_satsuma SAT 155.7869 (from satsuma)
+2026-11-30T21:02:56 hand-off sted5_0x1e3-20 hydra_star_satsuma after 0.0446 s; result from satsuma
+2026-11-30T21:02:56 done sted5_0x1e3-20 hydra_star_satsuma TIMEOUT 4998.2897 (from satsuma)
+2026-11-30T21:02:56 hand-off schooltt-5-5-9-2-4-5-10-0.1-0.2-seed2.sanitized hydra_star_satsuma after 0.9698 s; result from satsuma
+2026-11-30T21:02:56 done schooltt-5-5-9-2-4-5-10-0.1-0.2-seed2.sanitized hydra_star_satsuma TIMEOUT 4998.3014 (from satsuma)
+2026-11-30T21:02:56 start ntil-90d-40.sanitized hydra_star_satsuma pid 70312
+2026-11-30T21:02:56 start scc_9630_26_0.3_0.1_17.af_76.sanitized hydra_star_satsuma pid 70313
+2026-11-30T21:02:56 start lattice-25.24.sanitized hydra_star_satsuma pid 70314
+2026-11-30T21:02:58 hand-off crusti_g2io_350_0.5_255_21.af_299.sanitized hydra_star_satsuma after 0.2091 s; result from satsuma
+2026-11-30T21:02:58 done crusti_g2io_350_0.5_255_21.af_299.sanitized hydra_star_satsuma SAT 7.1591 (from satsuma)
+2026-11-30T21:02:58 hand-off ntil-90d-40.sanitized hydra_star_satsuma after 1.3818 s; result from satsuma
+2026-11-30T21:02:58 done ntil-90d-40.sanitized hydra_star_satsuma TIMEOUT 4998.3165 (from satsuma)
+2026-11-30T21:02:58 hand-off lattice-25.24.sanitized hydra_star_satsuma after 0.30460000000000004 s; result from satsuma
+2026-11-30T21:02:58 done lattice-25.24.sanitized hydra_star_satsuma UNSAT 7.6005 (from satsuma)
+2026-11-30T21:02:58 start ntil-90d-38.sanitized hydra_star_satsuma pid 70333
+2026-11-30T21:02:58 start sat-bench-trig-bhaskara hydra_star_satsuma pid 70334
+2026-11-30T21:02:58 start puzzle32_sat hydra_star_satsuma pid 70336
+2026-11-30T21:03:00 hand-off scc_9630_26_0.3_0.1_17.af_76.sanitized hydra_star_satsuma after 2.1321999999999997 s; result from satsuma
+2026-11-30T21:03:00 done scc_9630_26_0.3_0.1_17.af_76.sanitized hydra_star_satsuma SAT 6.0809 (from satsuma)
+2026-11-30T21:03:00 hand-off ntil-90d-38.sanitized hydra_star_satsuma after 1.0363 s; result from satsuma
+2026-11-30T21:03:00 done ntil-90d-38.sanitized hydra_star_satsuma SAT 901.1331 (from satsuma)
+2026-11-30T21:03:00 hand-off puzzle32_sat hydra_star_satsuma after 1.3819000000000001 s; result from satsuma
+2026-11-30T21:03:00 done puzzle32_sat hydra_star_satsuma SAT 2513.2656 (from satsuma)
+2026-11-30T21:03:00 start lightsout_sat_25_unbounded_totalizer_planted150_3_sat.sanitized hydra_star_satsuma pid 70354
+2026-11-30T21:03:00 start 12.sanitized hydra_star_satsuma pid 70355
+2026-11-30T21:03:00 start toughsat_factoring_inf hydra_star_satsuma pid 70356
+2026-11-30T21:03:02 done lightsout_sat_25_unbounded_totalizer_planted150_3_sat.sanitized hydra_star_satsuma SAT 0.0021
+2026-11-30T21:03:02 done 12.sanitized hydra_star_satsuma SAT 0.0366
+2026-11-30T21:03:02 done toughsat_factoring_inf hydra_star_satsuma SAT 0.3864
+2026-11-30T21:03:02 start marg6x6.shuffled-as.sat03-1456.mis-119.debugged hydra_star_satsuma pid 70386
+2026-11-30T21:03:02 start 16_16_booth_dadda_origin_and_default_mapped_ultra_bit29 hydra_star_satsuma pid 70387
+2026-11-30T21:03:02 start bwoadm_28_5.sanitized hydra_star_satsuma pid 70393
+2026-11-30T21:03:04 hand-off sat-bench-trig-bhaskara hydra_star_satsuma after 4.0831 s; result from satsuma
+2026-11-30T21:03:04 done sat-bench-trig-bhaskara hydra_star_satsuma UNSAT 338.0385 (from satsuma)
+2026-11-30T21:03:04 hand-off marg6x6.shuffled-as.sat03-1456.mis-119.debugged hydra_star_satsuma after 0.22369999999999998 s; result from satsuma
+2026-11-30T21:03:04 done marg6x6.shuffled-as.sat03-1456.mis-119.debugged hydra_star_satsuma TIMEOUT 4998.28 (from satsuma)
+2026-11-30T21:03:04 start Medium-result_b10.af_252.sanitized hydra_star_satsuma pid 70407
+2026-11-30T21:03:04 start cabp-T-dwt__592.mtx.rnd-k145.sanitized hydra_star_satsuma pid 70408
+2026-11-30T21:03:04 start arles_thres20_p20_r4109 hydra_star_satsuma pid 70413
+2026-11-30T21:03:06 done sbdp4_138_2.sanitized hydra_star_satsuma UNSAT 10.4846
+2026-11-30T21:03:06 hand-off arles_thres20_p20_r4109 hydra_star_satsuma after 0.2833 s; result from satsuma
+2026-11-30T21:03:06 done arles_thres20_p20_r4109 hydra_star_satsuma UNSAT 0.6566 (from satsuma)
+2026-11-30T21:03:06 start ACG-20-10p1 hydra_star_satsuma pid 70427
+2026-11-30T21:03:08 hand-off Medium-result_b10.af_252.sanitized hydra_star_satsuma after 2.3024 s; result from satsuma
+2026-11-30T21:03:08 done Medium-result_b10.af_252.sanitized hydra_star_satsuma SAT 29.3206 (from satsuma)
+2026-11-30T21:03:08 start ex095_8 hydra_star_satsuma pid 70435
+2026-11-30T21:03:08 start asconhashv12_opt64_H10_M2-BPHqhzNzqi_m5_6_U14.c hydra_star_satsuma pid 70436
+2026-11-30T21:03:10 hand-off ACG-20-10p1 hydra_star_satsuma after 2.8676 s; result from satsuma
+2026-11-30T21:03:10 done ACG-20-10p1 hydra_star_satsuma SAT 104.3391 (from satsuma)
+2026-11-30T21:03:10 start 3.xz.sanitized hydra_star_satsuma pid 70448
+2026-11-30T21:03:10 hand-off ex095_8 hydra_star_satsuma after 0.0482 s; result from satsuma
+2026-11-30T21:03:10 done ex095_8 hydra_star_satsuma UNSAT 2595.2173 (from satsuma)
+2026-11-30T21:03:10 hand-off asconhashv12_opt64_H10_M2-BPHqhzNzqi_m5_6_U14.c hydra_star_satsuma after 0.8294 s; result from satsuma
+2026-11-30T21:03:10 done asconhashv12_opt64_H10_M2-BPHqhzNzqi_m5_6_U14.c hydra_star_satsuma UNSAT 281.1802 (from satsuma)
+2026-11-30T21:03:10 start marijn-philips hydra_star_satsuma pid 70454
+2026-11-30T21:03:12 done 16_16_booth_dadda_origin_and_default_mapped_ultra_bit29 hydra_star_satsuma UNSAT 8.0801
+2026-11-30T21:03:12 done marijn-philips hydra_star_satsuma UNSAT 0.0077
+2026-11-30T21:03:12 start 59-134241 hydra_star_satsuma pid 70474
+2026-11-30T21:03:12 start ntil-90d-37.sanitized hydra_star_satsuma pid 70475
+2026-11-30T21:03:12 start gus-md5-08 hydra_star_satsuma pid 70476
+2026-11-30T21:03:14 hand-off cabp-T-dwt__592.mtx.rnd-k145.sanitized hydra_star_satsuma after 8.248700000000001 s; result from satsuma
+2026-11-30T21:03:14 done cabp-T-dwt__592.mtx.rnd-k145.sanitized hydra_star_satsuma TIMEOUT 4998.7686 (from satsuma)
+2026-11-30T21:03:14 hand-off 3.xz.sanitized hydra_star_satsuma after 0.1336 s; result from satsuma
+2026-11-30T21:03:14 done 3.xz.sanitized hydra_star_satsuma SAT 6.5963 (from satsuma)
+2026-11-30T21:03:14 hand-off 59-134241 hydra_star_satsuma after 0.8179 s; result from satsuma
+2026-11-30T21:03:14 done 59-134241 hydra_star_satsuma TIMEOUT 4998.3545 (from satsuma)
+2026-11-30T21:03:14 hand-off ntil-90d-37.sanitized hydra_star_satsuma after 0.9776 s; result from satsuma
+2026-11-30T21:03:14 done ntil-90d-37.sanitized hydra_star_satsuma SAT 2423.779 (from satsuma)
+2026-11-30T21:03:14 start as-p111-l36-o3-rot-II-5680-i.sanitized hydra_star_satsuma pid 70494
+2026-11-30T21:03:14 start linked_list_swap_contents_safety_unwind45 hydra_star_satsuma pid 70495
+2026-11-30T21:03:16 done xorshift_r15_175.sanitized hydra_star_satsuma SAT 37.2797
+2026-11-30T21:03:16 done bwoadm_28_5.sanitized hydra_star_satsuma UNSAT 12.2067
+2026-11-30T21:03:16 hand-off linked_list_swap_contents_safety_unwind45 hydra_star_satsuma after 0.0708 s; result from satsuma
+2026-11-30T21:03:16 done linked_list_swap_contents_safety_unwind45 hydra_star_satsuma UNSAT 24.0315 (from satsuma)
+2026-11-30T21:03:16 start lightsout_sat_25_unbounded_direct_planted250_4_sat.sanitized hydra_star_satsuma pid 70510
+2026-11-30T21:03:16 start satcoin-genesis-UNSAT-7200 hydra_star_satsuma pid 70511
+2026-11-30T21:03:16 start BubbleVsPancakeSort_8_5 hydra_star_satsuma pid 70517
+2026-11-30T21:03:16 start snw_16_9_CCSpre hydra_star_satsuma pid 70519
+2026-11-30T21:03:18 done gus-md5-08 hydra_star_satsuma UNSAT 4.7019
+2026-11-30T21:03:18 done lightsout_sat_25_unbounded_direct_planted250_4_sat.sanitized hydra_star_satsuma SAT 0.1779
+2026-11-30T21:03:18 hand-off BubbleVsPancakeSort_8_5 hydra_star_satsuma after 0.0648 s; result from satsuma
+2026-11-30T21:03:18 done BubbleVsPancakeSort_8_5 hydra_star_satsuma UNSAT 1079.6182 (from satsuma)
+2026-11-30T21:03:18 start mexam_14_12_2.sanitized hydra_star_satsuma pid 70537
+2026-11-30T21:03:18 start bdmdm_28_1.sanitized hydra_star_satsuma pid 70538
+2026-11-30T21:03:18 start DivS_568_11.sanitized hydra_star_satsuma pid 70544
+2026-11-30T21:03:20 hand-off satcoin-genesis-UNSAT-7200 hydra_star_satsuma after 3.1026 s; result from satsuma
+2026-11-30T21:03:20 done satcoin-genesis-UNSAT-7200 hydra_star_satsuma UNSAT 315.6916 (from satsuma)
+2026-11-30T21:03:20 hand-off mexam_14_12_2.sanitized hydra_star_satsuma after 0.0067 s; result from satsuma
+2026-11-30T21:03:20 done mexam_14_12_2.sanitized hydra_star_satsuma UNSAT 0.4558 (from satsuma)
+2026-11-30T21:03:20 hand-off DivS_568_11.sanitized hydra_star_satsuma after 0.5456 s; result from satsuma
+2026-11-30T21:03:20 done DivS_568_11.sanitized hydra_star_satsuma SAT 16.2366 (from satsuma)
+2026-11-30T21:03:20 start schooltt-5-3-8-2-4-5-10-0.1-0.2-seed1.sanitized hydra_star_satsuma pid 70558
+2026-11-30T21:03:20 start 15.sanitized hydra_star_satsuma pid 70559
+2026-11-30T21:03:22 hand-off as-p111-l36-o3-rot-II-5680-i.sanitized hydra_star_satsuma after 6.0333000000000006 s; result from satsuma
+2026-11-30T21:03:22 done as-p111-l36-o3-rot-II-5680-i.sanitized hydra_star_satsuma SAT 503.042 (from satsuma)
+2026-11-30T21:03:22 hand-off snw_16_9_CCSpre hydra_star_satsuma after 5.1158 s; result from satsuma
+2026-11-30T21:03:22 done snw_16_9_CCSpre hydra_star_satsuma TIMEOUT 4998.5067 (from satsuma)
+2026-11-30T21:03:22 hand-off schooltt-5-3-8-2-4-5-10-0.1-0.2-seed1.sanitized hydra_star_satsuma after 0.5463 s; result from satsuma
+2026-11-30T21:03:22 done schooltt-5-3-8-2-4-5-10-0.1-0.2-seed1.sanitized hydra_star_satsuma UNSAT 123.8931 (from satsuma)
+2026-11-30T21:03:22 done 15.sanitized hydra_star_satsuma SAT 0.0445
+2026-11-30T21:03:22 start 2.xz.sanitized hydra_star_satsuma pid 70583
+2026-11-30T21:03:22 start exam_90_80.sanitized hydra_star_satsuma pid 70584
+2026-11-30T21:03:22 start SC21_Timetable_C_527_E_71_Cl_35_S_35 hydra_star_satsuma pid 70590
+2026-11-30T21:03:22 start as-p81-l27-o6-rot-568.sanitized hydra_star_satsuma pid 70596
+2026-11-30T21:03:24 done exam_90_80.sanitized hydra_star_satsuma UNSAT 0.1173
+2026-11-30T21:03:24 start cabp-V-nos6.mtx.rnd-k274.sanitized hydra_star_satsuma pid 70611
+2026-11-30T21:03:24 start 16.sanitized hydra_star_satsuma pid 70612
+2026-11-30T21:03:24 start stable-400-0.1-2-9876543214002 hydra_star_satsuma pid 70613
+2026-11-30T21:03:24 start mp1-squ_any_s09x07_c27_abix_UNS hydra_star_satsuma pid 70624
+2026-11-30T21:03:26 hand-off 2.xz.sanitized hydra_star_satsuma after 0.09820000000000001 s; result from satsuma
+2026-11-30T21:03:26 done 2.xz.sanitized hydra_star_satsuma SAT 5.5698 (from satsuma)
+2026-11-30T21:03:26 done 16.sanitized hydra_star_satsuma SAT 0.0369
+2026-11-30T21:03:26 hand-off stable-400-0.1-2-9876543214002 hydra_star_satsuma after 0.054799999999999995 s; result from satsuma
+2026-11-30T21:03:26 done stable-400-0.1-2-9876543214002 hydra_star_satsuma SAT 120.9229 (from satsuma)
+2026-11-30T21:03:26 hand-off mp1-squ_any_s09x07_c27_abix_UNS hydra_star_satsuma after 0.0038 s; result from satsuma
+2026-11-30T21:03:26 done mp1-squ_any_s09x07_c27_abix_UNS hydra_star_satsuma UNSAT 223.262 (from satsuma)
+2026-11-30T21:03:26 start adv_gc_n300_k13_UNSAT_s42.sanitized hydra_star_satsuma pid 70638
+2026-11-30T21:03:28 hand-off SC21_Timetable_C_527_E_71_Cl_35_S_35 hydra_star_satsuma after 5.3317 s; result from satsuma
+2026-11-30T21:03:28 done SC21_Timetable_C_527_E_71_Cl_35_S_35 hydra_star_satsuma SAT 74.2332 (from satsuma)
+2026-11-30T21:03:28 hand-off as-p81-l27-o6-rot-568.sanitized hydra_star_satsuma after 5.1755 s; result from satsuma
+2026-11-30T21:03:28 done as-p81-l27-o6-rot-568.sanitized hydra_star_satsuma TIMEOUT 4998.4514 (from satsuma)
+2026-11-30T21:03:28 hand-off adv_gc_n300_k13_UNSAT_s42.sanitized hydra_star_satsuma after 0.0688 s; result from satsuma
+2026-11-30T21:03:28 done adv_gc_n300_k13_UNSAT_s42.sanitized hydra_star_satsuma UNSAT 635.4494 (from satsuma)
+2026-11-30T21:03:28 start os_fwalk_12 hydra_star_satsuma pid 70648
+2026-11-30T21:03:28 start abw-K-dwt__234.mtx-w50 hydra_star_satsuma pid 70649
+2026-11-30T21:03:28 start 1x1x14_1x2x9_pair_4_2_0_2_3_0.sanitized hydra_star_satsuma pid 70655
+2026-11-30T21:03:28 start rpoc_xits_09_UNSAT hydra_star_satsuma pid 70661
+2026-11-30T21:03:30 hand-off os_fwalk_12 hydra_star_satsuma after 0.0033 s; result from satsuma
+2026-11-30T21:03:30 done os_fwalk_12 hydra_star_satsuma UNSAT 0.276 (from satsuma)
+2026-11-30T21:03:30 hand-off 1x1x14_1x2x9_pair_4_2_0_2_3_0.sanitized hydra_star_satsuma after 0.6263 s; result from satsuma
+2026-11-30T21:03:30 done 1x1x14_1x2x9_pair_4_2_0_2_3_0.sanitized hydra_star_satsuma TIMEOUT 4998.2885 (from satsuma)
+2026-11-30T21:03:30 hand-off rpoc_xits_09_UNSAT hydra_star_satsuma after 0.1389 s; result from satsuma
+2026-11-30T21:03:30 done rpoc_xits_09_UNSAT hydra_star_satsuma UNSAT 6.0945 (from satsuma)
+2026-11-30T21:03:30 start 168.smt2 hydra_star_satsuma pid 70675
+2026-11-30T21:03:30 start SC21_Timetable_C_512_E_66_Cl_34_S_35 hydra_star_satsuma pid 70676
+2026-11-30T21:03:30 start ntil-90d-41.sanitized hydra_star_satsuma pid 70677
+2026-11-30T21:03:32 done bdmdm_28_1.sanitized hydra_star_satsuma UNSAT 13.1062
+2026-11-30T21:03:32 hand-off ntil-90d-41.sanitized hydra_star_satsuma after 1.5010999999999999 s; result from satsuma
+2026-11-30T21:03:32 done ntil-90d-41.sanitized hydra_star_satsuma TIMEOUT 4998.3083 (from satsuma)
+2026-11-30T21:03:32 start 01-integer-programming-20-30-40 hydra_star_satsuma pid 70707
+2026-11-30T21:03:32 start adv_gc_n200_k12_UNSAT_s42.sanitized hydra_star_satsuma pid 70708
+2026-11-30T21:03:34 hand-off cabp-V-nos6.mtx.rnd-k274.sanitized hydra_star_satsuma after 8.8422 s; result from satsuma
+2026-11-30T21:03:34 done cabp-V-nos6.mtx.rnd-k274.sanitized hydra_star_satsuma SAT 365.2778 (from satsuma)
+2026-11-30T21:03:34 hand-off abw-K-dwt__234.mtx-w50 hydra_star_satsuma after 4.7155 s; result from satsuma
+2026-11-30T21:03:34 done abw-K-dwt__234.mtx-w50 hydra_star_satsuma SAT 3626.0655 (from satsuma)
+2026-11-30T21:03:34 hand-off 168.smt2 hydra_star_satsuma after 3.285 s; result from satsuma
+2026-11-30T21:03:34 done 168.smt2 hydra_star_satsuma TIMEOUT 4998.4477 (from satsuma)
+2026-11-30T21:03:34 hand-off adv_gc_n200_k12_UNSAT_s42.sanitized hydra_star_satsuma after 0.0394 s; result from satsuma
+2026-11-30T21:03:34 done adv_gc_n200_k12_UNSAT_s42.sanitized hydra_star_satsuma UNSAT 13.2553 (from satsuma)
+2026-11-30T21:03:34 start sudoku-N30-11 hydra_star_satsuma pid 70721
+2026-11-30T21:03:34 start 8.sanitized hydra_star_satsuma pid 70722
+2026-11-30T21:03:36 hand-off SC21_Timetable_C_512_E_66_Cl_34_S_35 hydra_star_satsuma after 5.1967 s; result from satsuma
+2026-11-30T21:03:36 done SC21_Timetable_C_512_E_66_Cl_34_S_35 hydra_star_satsuma TIMEOUT 4998.4221 (from satsuma)
+2026-11-30T21:03:36 start 6.xz.sanitized hydra_star_satsuma pid 70737
+2026-11-30T21:03:36 done 8.sanitized hydra_star_satsuma SAT 0.0491
+2026-11-30T21:03:36 start 10.sanitized hydra_star_satsuma pid 70738
+2026-11-30T21:03:36 start ntil-90d-39.sanitized hydra_star_satsuma pid 70744
+2026-11-30T21:03:36 start SDP_134_18_4334.sanitized hydra_star_satsuma pid 70745
+2026-11-30T21:03:36 start as-p147-l51-o0-rot-rfl-68-i.sanitized hydra_star_satsuma pid 70756
+2026-11-30T21:03:38 hand-off sudoku-N30-11 hydra_star_satsuma after 2.7116 s; result from satsuma
+2026-11-30T21:03:38 done sudoku-N30-11 hydra_star_satsuma UNSAT 2170.4591 (from satsuma)
+2026-11-30T21:03:38 done 10.sanitized hydra_star_satsuma SAT 0.0362
+2026-11-30T21:03:38 hand-off ntil-90d-39.sanitized hydra_star_satsuma after 0.9648 s; result from satsuma
+2026-11-30T21:03:38 done ntil-90d-39.sanitized hydra_star_satsuma TIMEOUT 4998.3142 (from satsuma)
+2026-11-30T21:03:38 hand-off SDP_134_18_4334.sanitized hydra_star_satsuma after 1.0703 s; result from satsuma
+2026-11-30T21:03:38 done SDP_134_18_4334.sanitized hydra_star_satsuma TIMEOUT 4998.2768 (from satsuma)
+2026-11-30T21:03:38 hand-off as-p147-l51-o0-rot-rfl-68-i.sanitized hydra_star_satsuma after 0.0489 s; result from satsuma
+2026-11-30T21:03:38 done as-p147-l51-o0-rot-rfl-68-i.sanitized hydra_star_satsuma TIMEOUT 4999.2403 (from satsuma)
+2026-11-30T21:03:38 start xorshift_r15_104.sanitized hydra_star_satsuma pid 70769
+2026-11-30T21:03:38 start soelberg_unit_223 hydra_star_satsuma pid 70770
+2026-11-30T21:03:40 hand-off 6.xz.sanitized hydra_star_satsuma after 0.15580000000000002 s; result from satsuma
+2026-11-30T21:03:40 done 6.xz.sanitized hydra_star_satsuma SAT 10.245 (from satsuma)
+2026-11-30T21:03:40 hand-off 01-integer-programming-20-30-40 hydra_star_satsuma after 6.3385 s; result from satsuma
+2026-11-30T21:03:40 done 01-integer-programming-20-30-40 hydra_star_satsuma SAT 616.9968 (from satsuma)
+2026-11-30T21:03:40 done xorshift_r15_104.sanitized hydra_star_satsuma SAT 0.429
+2026-11-30T21:03:40 start cabp-V-nos6.mtx.rnd-k333.sanitized hydra_star_satsuma pid 70786
+2026-11-30T21:03:40 start sgp_7-4-6.shuffled-as.sat05-2671 hydra_star_satsuma pid 70787
+2026-11-30T21:03:40 start manthey_single-ordered-initialized-w48-b9 hydra_star_satsuma pid 70788
+2026-11-30T21:03:40 start as-p75-l27-o6-rot-4568.sanitized hydra_star_satsuma pid 70799
+2026-11-30T21:03:40 start ntil-90d-42.sanitized hydra_star_satsuma pid 70805
+2026-11-30T21:03:42 hand-off soelberg_unit_223 hydra_star_satsuma after 3.3333000000000004 s; result from satsuma
+2026-11-30T21:03:42 done soelberg_unit_223 hydra_star_satsuma TIMEOUT 4998.3327 (from satsuma)
+2026-11-30T21:03:42 hand-off sgp_7-4-6.shuffled-as.sat05-2671 hydra_star_satsuma after 0.794 s; result from satsuma
+2026-11-30T21:03:42 done sgp_7-4-6.shuffled-as.sat05-2671 hydra_star_satsuma TIMEOUT 4998.2815 (from satsuma)
+2026-11-30T21:03:42 hand-off manthey_single-ordered-initialized-w48-b9 hydra_star_satsuma after 0.4732 s; result from satsuma
+2026-11-30T21:03:42 done manthey_single-ordered-initialized-w48-b9 hydra_star_satsuma UNSAT 466.1811 (from satsuma)
+2026-11-30T21:03:42 hand-off ntil-90d-42.sanitized hydra_star_satsuma after 1.8734000000000002 s; result from satsuma
+2026-11-30T21:03:42 done ntil-90d-42.sanitized hydra_star_satsuma SAT 1839.4948 (from satsuma)
+2026-11-30T21:03:42 start mexam_17_15_2.sanitized hydra_star_satsuma pid 70830
+2026-11-30T21:03:42 start miles1500.72.sanitized hydra_star_satsuma pid 70831
+2026-11-30T21:03:42 start cabp-M-bcsstk06.mtx.rnd-k37.sanitized hydra_star_satsuma pid 70832
+2026-11-30T21:03:44 hand-off mexam_17_15_2.sanitized hydra_star_satsuma after 0.0123 s; result from satsuma
+2026-11-30T21:03:44 done mexam_17_15_2.sanitized hydra_star_satsuma UNSAT 0.7408 (from satsuma)
+2026-11-30T21:03:44 hand-off miles1500.72.sanitized hydra_star_satsuma after 0.6937000000000001 s; result from satsuma
+2026-11-30T21:03:44 done miles1500.72.sanitized hydra_star_satsuma UNSAT 1.5878 (from satsuma)
+2026-11-30T21:03:44 start scc_7216_12_0.5_0.2_11.af_463.sanitized hydra_star_satsuma pid 70852
+2026-11-30T21:03:44 start cabp-M-bcsstk06.mtx.rnd-k39.sanitized hydra_star_satsuma pid 70853
+2026-11-30T21:03:44 start Large-result_b24.af_2238.sanitized hydra_star_satsuma pid 70855
+2026-11-30T21:03:44 start ntil-90d-35.sanitized hydra_star_satsuma pid 70865
+2026-11-30T21:03:46 hand-off as-p75-l27-o6-rot-4568.sanitized hydra_star_satsuma after 4.7751 s; result from satsuma
+2026-11-30T21:03:46 done as-p75-l27-o6-rot-4568.sanitized hydra_star_satsuma TIMEOUT 4998.4214 (from satsuma)
+2026-11-30T21:03:46 hand-off ntil-90d-35.sanitized hydra_star_satsuma after 0.6082000000000001 s; result from satsuma
+2026-11-30T21:03:46 done ntil-90d-35.sanitized hydra_star_satsuma SAT 411.4921 (from satsuma)
+2026-11-30T21:03:46 start SDP_108_15_6925.sanitized hydra_star_satsuma pid 70878
+2026-11-30T21:03:46 start 54-138766 hydra_star_satsuma pid 70879
+2026-11-30T21:03:48 hand-off cabp-M-bcsstk06.mtx.rnd-k37.sanitized hydra_star_satsuma after 5.2729 s; result from satsuma
+2026-11-30T21:03:48 done cabp-M-bcsstk06.mtx.rnd-k37.sanitized hydra_star_satsuma TIMEOUT 4998.6117 (from satsuma)
+2026-11-30T21:03:48 hand-off scc_7216_12_0.5_0.2_11.af_463.sanitized hydra_star_satsuma after 2.4817 s; result from satsuma
+2026-11-30T21:03:48 done scc_7216_12_0.5_0.2_11.af_463.sanitized hydra_star_satsuma UNSAT 10.4923 (from satsuma)
+2026-11-30T21:03:48 hand-off Large-result_b24.af_2238.sanitized hydra_star_satsuma after 0.1376 s; result from satsuma
+2026-11-30T21:03:48 done Large-result_b24.af_2238.sanitized hydra_star_satsuma SAT 4.4158 (from satsuma)
+2026-11-30T21:03:48 hand-off SDP_108_15_6925.sanitized hydra_star_satsuma after 0.5762999999999999 s; result from satsuma
+2026-11-30T21:03:48 done SDP_108_15_6925.sanitized hydra_star_satsuma SAT 900.553 (from satsuma)
+2026-11-30T21:03:48 hand-off 54-138766 hydra_star_satsuma after 0.8146 s; result from satsuma
+2026-11-30T21:03:48 done 54-138766 hydra_star_satsuma TIMEOUT 4998.3503 (from satsuma)
+2026-11-30T21:03:48 start adv_gc_n300_k10_UNSAT_s42.sanitized hydra_star_satsuma pid 70893
+2026-11-30T21:03:48 start mp1-squ_ali_s10x10_c39_bail_SAT hydra_star_satsuma pid 70894
+2026-11-30T21:03:50 hand-off cabp-V-nos6.mtx.rnd-k333.sanitized hydra_star_satsuma after 8.9965 s; result from satsuma
+2026-11-30T21:03:50 done cabp-V-nos6.mtx.rnd-k333.sanitized hydra_star_satsuma TIMEOUT 4998.7478 (from satsuma)
+2026-11-30T21:03:50 hand-off adv_gc_n300_k10_UNSAT_s42.sanitized hydra_star_satsuma after 0.0407 s; result from satsuma
+2026-11-30T21:03:50 done adv_gc_n300_k10_UNSAT_s42.sanitized hydra_star_satsuma UNSAT 1.299 (from satsuma)
+2026-11-30T21:03:50 hand-off mp1-squ_ali_s10x10_c39_bail_SAT hydra_star_satsuma after 0.0798 s; result from satsuma
+2026-11-30T21:03:50 done mp1-squ_ali_s10x10_c39_bail_SAT hydra_star_satsuma SAT 0.5197 (from satsuma)
+2026-11-30T21:03:50 start 1x1x14_1x2x9_pair_2_4_0_2_2_0.sanitized hydra_star_satsuma pid 70910
+2026-11-30T21:03:50 start SDP_98_14_7360.sanitized hydra_star_satsuma pid 70911
+2026-11-30T21:03:51 start as-p31-l12-o9-56.sanitized hydra_star_satsuma pid 70915
+2026-11-30T21:03:51 start sbdp4_136_2.sanitized hydra_star_satsuma pid 70923
+2026-11-30T21:03:51 start as-p61-l22-o8-II-568.sanitized hydra_star_satsuma pid 70929
+2026-11-30T21:03:53 hand-off cabp-M-bcsstk06.mtx.rnd-k39.sanitized hydra_star_satsuma after 5.3266 s; result from satsuma
+2026-11-30T21:03:53 done cabp-M-bcsstk06.mtx.rnd-k39.sanitized hydra_star_satsuma TIMEOUT 4998.7302 (from satsuma)
+2026-11-30T21:03:53 hand-off 1x1x14_1x2x9_pair_2_4_0_2_2_0.sanitized hydra_star_satsuma after 0.6351 s; result from satsuma
+2026-11-30T21:03:53 done 1x1x14_1x2x9_pair_2_4_0_2_2_0.sanitized hydra_star_satsuma SAT 2266.5844 (from satsuma)
+2026-11-30T21:03:53 hand-off SDP_98_14_7360.sanitized hydra_star_satsuma after 0.5115 s; result from satsuma
+2026-11-30T21:03:53 done SDP_98_14_7360.sanitized hydra_star_satsuma SAT 113.9626 (from satsuma)
+2026-11-30T21:03:53 hand-off as-p31-l12-o9-56.sanitized hydra_star_satsuma after 0.9065 s; result from satsuma
+2026-11-30T21:03:53 done as-p31-l12-o9-56.sanitized hydra_star_satsuma SAT 11.563 (from satsuma)
+2026-11-30T21:03:59 hand-off as-p61-l22-o8-II-568.sanitized hydra_star_satsuma after 6.804600000000001 s; result from satsuma
+2026-11-30T21:03:59 done as-p61-l22-o8-II-568.sanitized hydra_star_satsuma TIMEOUT 4998.3318 (from satsuma)
+2026-11-30T21:04:03 done sbdp4_136_2.sanitized hydra_star_satsuma UNSAT 10.2254
+2026-11-30T21:05:03 done mdp-36-10-unsat hydra_star_satsuma UNSAT 258.2959
+2026-11-30T21:05:03 all jobs done
+2026-11-30T21:05:03 reports written: /Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full2/report/competition-benchmark_main_track_2026_scored_5000_satsuma.md /Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full2/report/competition-benchmark_main_track_2026_scored_5000_satsuma.json /Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full2/report/competition-benchmark_main_track_2026_scored_5000_satsuma.png /Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full2/report/competition-benchmark_main_track_2026_scored_5000_hydra_star_satsuma.md /Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full2/report/competition-benchmark_main_track_2026_scored_5000_hydra_star_satsuma.json /Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full2/report/competition-benchmark_main_track_2026_scored_5000_hydra_star_satsuma.png /Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full2/report/duo_main_track_2026_scored_5000_satsuma_vs_hydra_star_satsuma.png /Users/greg/projects/sat_benchmarks/runs/main_2026_scored_star_full2/report/duo_main_track_2026_scored_5000_satsuma_vs_hydra_star_satsuma.md

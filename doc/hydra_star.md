@@ -105,8 +105,9 @@ pattern can be tried.
   that clause's literals is there instead.
 - Cells are read from the clauses no gate took: a set of at most five
   variables over which some variable is a function of the others. It is one
-  when, under every assignment of the others, a clause inside the set has
-  all its other literals false and so forces it. The counters of
+  when, under every assignment of the others, a clause inside the set
+  contains it and every literal the clause has on the others is false, so
+  that the clause forces it. The counters of
   cardinality encodings are made of cells, and so are the gates of four
   inputs of the datapath instances. A cell's clauses that say more than its
   function stay constraints.
@@ -126,12 +127,13 @@ pattern can be tried.
   with fewer constraints.
 - Unit clauses and clauses in no gate, of any length, are constraints.
 - The sweep may cost up to 10^12 word operations on one thread at a
-  5000 s limit, 5 to 6 minutes at the rate measured on a performance core;
-  a circuit that needs more is left to the engine. The count is with every
-  gate evaluated at every block.
-- The sweep evaluates 64 patterns a word in blocks that fit the cache, and
-  since 30 November it goes from block to block and evaluates only the
-  gates that depend on the input that changed (below).
+  5000 s limit: 3 to 7 minutes at the rates of the run of 30 November on
+  performance cores. A circuit that needs more is left to the engine. The
+  count is the sweep's own: the gates and constraints it evaluates at each
+  block.
+- The sweep evaluates 64 patterns a word, in blocks of 128 words for each
+  variable. Since 30 November it goes from block to block and evaluates
+  only the gates that depend on the input that changed (below).
 
 `doc/hydra_star_satsuma_solver.pdf`, section 3.2, follows the tactic on
 worked examples, with figures and the measured cost of the sweep. It also
@@ -186,11 +188,17 @@ inputs are fixed in it. Now:
   order and the gates in the orientation's order. The checkers evaluate
   every gate under every pattern, as before.
 
-The work limit is still on the count with every gate at every block, so
-the tactic sweeps the same formulas as before.
+The work limit counts the same way since that day. It is on the word
+operations of the sweep as it is made, the gates and constraints evaluated
+at each block, and no longer on every gate at every block. It is still
+10^12 a thread at a 5000 s time limit. `mdp-36-10-unsat`, 36 inputs, is
+7.9e11 by the sweep's count and 1.3e12 by the other, so one thread now
+sweeps it. The two `quad_res` circuits of the scored list are 2.5e12 and
+5.8e12 and are still left to the engine. The log line of a circuit over
+the limit gives its count and the limit.
 
 On `bwmdm_28_2` each of the 32 inputs has between 815 and 1,772 of the
-3,049 gates depending on it. The 11 with the most are the block's. A block
+3,049 gates depending on it. The 13 with the most are the block's. A block
 then evaluates 846 gates and constraints on average in place of 3,051:
 5.67e10 word operations in place of 2.05e11, 27.7%.
 
@@ -212,24 +220,106 @@ whose sweep ended in the run of 29 November
 | hard-cep | 1 | 28 | 9.4% |
 | minimum-disagreement-parity | 2 | 32 to 33 | 56.8% to 66.8% |
 | lights-out | 4 | 23 to 24 | 67.5% to 98.9% |
-| cryptography, graph-coloring, philips | 3 | 16 to 20 | 38.3% to 50.2% |
+| cryptography, graph-coloring, philips | 3 | 16 to 20 | 38.5% to 51.7% |
 
 - The 22 sweeps that end at a model meet it at another block than before:
-  after 1% to 85% of the patterns, 42% on average, where the run's stopped
-  after 3% to 96%, 37% on average. A block of these circuits costs 30% to
-  99% of its word operations: 85% to 91% in the 11 xor-shifting circuits,
-  where most gates depend on each input. The 22 sweeps cost 8.5e11 word
-  operations to their models in place of 1.1e12.
-- The three circuits over the work limit would cost 7.9e11 of 1.3e12 word
-  operations (`mdp-36-10-unsat`), 2.5e12 of 7.3e12 and 5.8e12 of 1.7e13
-  (the two `quad_res`).
+  between the first block and 98.5% of the patterns, after 40% on average,
+  where the run's stopped after 3% to 96%, 37% on average. A block of
+  these circuits costs 30% to 99% of its word operations: 85% to 91% in
+  the 11 xor-shifting circuits, where most gates depend on each input. The
+  22 sweeps cost 1.0e12 word operations to their models in place of 1.1e12.
+- The three circuits over the work limit in that run cost 7.9e11 of 1.3e12
+  word operations (`mdp-36-10-unsat`), 2.5e12 of 7.3e12 and 5.8e12 of
+  1.7e13 (the two `quad_res`).
 
-Timed on efficiency cores at background priority only, while the
-performance cores were busy (`sweeps.py ab`). The figure is the cycles of
-the whole process, reading the formula included, in the round of fewest
-cycles of two or three. Cycles and not seconds, because at background
-priority an efficiency core runs at one of two clock rates 2.5 times apart;
-the rounds agree within 5%, and within 15% on `marijn-philips`.
+##### Timed on the performance cores
+
+The old sweep is that of 29 November: every gate at every block, in blocks
+of at most 1 MiB. The new one goes from block to block with rows of 128
+words (the subsection on rows below). Both are the tactic alone,
+`tools/prototypes/simab`. The figures are the CPU seconds and the cycles of
+the whole process, reading the formula included.
+
+Ten sweeps at a time, as in the full runs (`sweeps.py run old 10` and
+`run new 10`):
+
+| family | sweeps | inputs | share of the word operations | CPU s, old | CPU s, new | cycles, old over new |
+|---|---|---|---|---|---|---|
+| multiplier-circuit-miters | 12 | 28 to 32 | 4.6% to 31.5% | 755.1 | 148.2 | 4.3 to 19.9 |
+| datapath-equivalence-checking | 6 | 28 to 33 | 4.9% to 26.6% | 310.9 | 49.7 | 5.2 to 15.8 |
+| multiplier-equivalence-checking | 2 | 32 | 20.5% to 27.3% | 141.5 | 24.0 | 5.2 to 6.6 |
+| hard-cep | 1 | 28 | 9.4% | 1.4 | 0.1 | 10.8 |
+| minimum-disagreement-parity | 2 | 32 to 33 | 56.8% to 66.8% | 74.2 | 46.9 | 1.4 to 1.5 |
+| lights-out | 4 | 23 to 24 | 67.5% to 98.9% | 0.7 | 0.6 | 1.0 to 1.8 |
+| cryptography, graph-coloring, philips | 3 | 16 to 20 | 38.5% to 51.7% | 0.4 | 0.2 | 1.5 to 1.8 |
+| all 30 exhausted sweeps | | | 26.7% | 1,284.2 | 269.6 | 4.7 |
+
+- The 19 sweeps that took 20 s or more take 10 to 32 s in place of 24 to
+  87 s. Their cycles are 1.4 to 7.0 times fewer, 5.0 times at the median.
+- The cycles fall by more than the word operations. The 11 miters of 32
+  inputs do 3.2 to 4.1 times fewer word operations in 4.3 to 5.9 times
+  fewer cycles. The difference is the longer rows, 128 words in place of
+  32.
+- The two mdp circuits gain least, 1.4 and 1.5 times: most of their gates
+  depend on every input.
+- The 22 sweeps that end at a model test 1.1 to 6.7 times the patterns per
+  cycle, 1.2 to 1.5 times on the 11 xor-shifting circuits. Where the model
+  is met decides the rest. 13 of the 22 take fewer cycles than before, and
+  together they take 263 s of CPU in place of 411 s. The longest takes
+  46 s (`xorshift_r15_175`, its model after 98.5% of the patterns) in
+  place of 68 s (`xorshift_r15_113`, after 95.8%).
+
+The solver itself, in the full run of 30 November on the scored list
+(and_i_try 3539a6d, `doc/competition/main_2026_scored_star_full2/`),
+against the same run of the day before with the old sweep
+(`main_2026_scored_star_full/`): sim takes 236 s on the 30 exhausted
+sweeps where it took 1,182 s, and 230 s on the 22 that end at a model
+where it took 346 s. The 26 ESIM certificates both runs have are the same
+byte for byte, and `mdp-36-10-unsat` is swept and refuted in 258 s. The
+report has the tables.
+
+Alone on a performance core (`sweeps.py ab`), the round of fewer cycles of
+two; the rounds agree within 1%:
+
+| sweep to its end | inputs | share of the word operations | cycles, old | cycles, new | old over new | CPU s, old | CPU s, new |
+|---|---|---|---|---|---|---|---|
+| dobdm_14_1 | 28 | 4.6% | 3.71e9 | 2.00e8 | 18.6 | 0.92 | 0.05 |
+| sbdp4_65 | 28 | 4.9% | 3.05e9 | 1.92e8 | 15.9 | 0.75 | 0.05 |
+| fastlec_cep_14_T27_58 | 28 | 9.4% | 3.96e9 | 3.75e8 | 10.6 | 0.98 | 0.09 |
+| sbdp4_61_2 | 28 | 7.3% | 3.10e9 | 3.71e8 | 8.4 | 0.77 | 0.09 |
+| sbdp4_136_2 | 33 | 13.8% | 2.81e11 | 4.02e10 | 7.0 | 70.1 | 10.0 |
+| 16_16_booth_dadda_origin_and_default_mapped_ultra_bit29 | 32 | 20.5% | 2.03e11 | 3.00e10 | 6.8 | 50.3 | 7.5 |
+| bwmdm_28_2 | 32 | 27.7% | 2.29e11 | 4.47e10 | 5.1 | 57.1 | 11.1 |
+| factorize-1022117 | 20 | 38.5% | 6.64e7 | 3.47e7 | 1.9 | 0.01 | 0.01 |
+| lightsout_sat_23_unbounded_totalizer_corner_0_unsat | 23 | 68.0% | 2.48e8 | 1.46e8 | 1.7 | 0.06 | 0.03 |
+| gus-md5-08 | 16 | 51.7% | 1.29e9 | 7.79e8 | 1.7 | 0.30 | 0.17 |
+| marijn-philips | 20 | 40.4% | 3.20e7 | 2.02e7 | 1.6 | 0.01 | 0.00 |
+| mdp-32-12-unsat | 32 | 66.8% | 7.04e10 | 5.15e10 | 1.4 | 17.5 | 12.8 |
+| lightsout_sat_24_unbounded_direct_corner_0_unsat | 24 | 98.9% | 1.14e9 | 1.18e9 | 0.97 | 0.28 | 0.29 |
+
+| sweep cut off after 10 s | inputs | share of the word operations | patterns per cycle, new over old |
+|---|---|---|---|
+| par32-4 | 32 | 54.0% | 2.11 |
+| simon-r22-1 | 32 | 75.4% | 1.65 |
+| xorshift_r14_85 | 32 | 88.9% | 1.43 |
+| mdp-32-11-sat | 32 | 71.5% | 1.39 |
+
+One sweep takes more cycles than before:
+`lightsout_sat_24_unbounded_direct_corner_0_unsat`, 3% more alone in both
+rounds and the same with ten at a time. 98.9% of its word operations
+remain, its rows were 128 words already, and the lists of gates and the
+groups of constraints cost that much. It is a sweep of 0.3 s.
+
+##### Timed on the efficiency cores
+
+Measured on 30 November while the performance cores were busy, at
+background priority, before the rows were set to 128 words: the new sweep
+here has blocks of at most 1 MiB, as the old one (`sweeps.py ab`). The
+figure is the cycles of the whole process, reading the formula included,
+in the round of fewest cycles of two or three. Cycles and not seconds,
+because at background priority an efficiency core runs at one of two clock
+rates 2.5 times apart; the rounds agree within 5%, and within 15% on
+`marijn-philips`.
 
 | sweep to its end | inputs | share of the word operations | cycles, every gate at every block | cycles, from block to block | ratio |
 |---|---|---|---|---|---|
@@ -254,24 +344,151 @@ the rounds agree within 5%, and within 15% on `marijn-philips`.
 | mdp-32-11-sat | 32 | 71.5% | 1.33 |
 | xorshift_r14_85 | 32 | 88.9% | 1.12 |
 
-No sweep measured takes more cycles than before. These are not
-performance-core figures: the sweeps have not been timed there since the
-change.
+No sweep measured takes more cycles than before. With blocks of up to
+2 MiB and 4 MiB in place of 1 MiB, one run each on the same cores, the
+sweep took 22% and 31% fewer cycles on `bwmdm_28_2` (64 and 128 words a
+row in place of 32), 9% and 13% fewer on `sbdp4_136_2`, 7% and 11% fewer
+on `mdp-32-12-unsat`, and tested 23% and 39% more patterns a cycle on
+`xorshift_r14_85`.
 
-A trial of larger blocks, on the same cores, one run each: with blocks of
-up to 2 MiB and 4 MiB in place of 1 MiB the sweep took 22% and 31% fewer
-cycles on `bwmdm_28_2` (64 and 128 words a block in place of 32), 9% and
-13% fewer on `sbdp4_136_2`, 7% and 11% fewer on `mdp-32-12-unsat`, and
-tested 23% and 39% more patterns a cycle on `xorshift_r14_85`. The limit is
-left at 1 MiB: an efficiency core has 4 MB of second-level cache for four
-cores, a performance core 16 MB for five, and the run of 29 November had
-ten jobs at a time.
+#### Rows of 128 words
+
+A row is a variable's words on the patterns of a block. Until 30 November
+a block was sized to take at most 1 MiB for all variables: 32 words a row
+for a circuit of 3,000 variables. A gate's loop costs something to start
+and something for each word, so longer rows cost less per word, as long as
+the rows stay in the cache.
+
+Measured on the performance cores with the row length as a parameter
+(`sweeps.py rows`, `SIMAB_ROW`): the word operations per cycle of the
+sweep alone. Its cycles are the process's less those of a run stopped at
+its first block. Four sweeps go to their end; the two that end at a model
+are cut off after 4 s. The figure is the better of two rounds, and for ten
+at a time the mean of the ten.
+
+| one sweep at a time | variables | 32 words | 64 | 128 | 256 | 512 |
+|---|---|---|---|---|---|---|
+| bwmdm_28_2 | 3,082 | 0.876 | 1.153 | 1.269 | 1.277 | 1.161 |
+| 16_16_booth_dadda_origin_and_default_mapped_ultra_bit29 | 2,777 | 0.887 | 1.149 | 1.261 | 1.274 | 1.242 |
+| sbdp4_136_2 | 1,757 | 0.648 | 0.755 | 0.798 | 0.796 | 0.723 |
+| mdp-32-12-unsat | 985 | 0.708 | 0.801 | 0.834 | 0.831 | 0.808 |
+| xorshift_r15_113 | 2,965 | 0.996 | 1.221 | 1.238 | 1.175 | 1.076 |
+| simon-r22-1 | 3,648 | 0.994 | 1.108 | 1.220 | 1.191 | 1.010 |
+
+| ten sweeps at a time | variables | 32 words | 64 | 128 | 256 | 512 |
+|---|---|---|---|---|---|---|
+| bwmdm_28_2 | 3,082 | 0.869 | 1.142 | 1.226 | 1.084 | 0.651 |
+| 16_16_booth_dadda_origin_and_default_mapped_ultra_bit29 | 2,777 | 0.882 | 1.142 | 1.240 | 1.192 | 0.976 |
+| sbdp4_136_2 | 1,757 | 0.641 | 0.751 | 0.795 | 0.781 | 0.642 |
+| mdp-32-12-unsat | 985 | 0.707 | 0.798 | 0.828 | 0.825 | 0.777 |
+| xorshift_r15_113 | 2,965 | 0.982 | 1.211 | 1.169 | 0.736 | 0.393 |
+| simon-r22-1 | 3,648 | 0.958 | 1.086 | 1.100 | 0.583 | 0.335 |
+
+- Rows of 128 words do the most or within 4% of it in all twelve lines.
+  Against 32 words they do 1.15 to 1.45 times as much.
+- Alone, 256 words are within 5% of 128 either way, and 512 lose 2% to
+  17%.
+- Ten at a time, longer rows lose where the blocks no longer fit the
+  second-level cache, 16 MB for each five cores. A block of 256-word rows
+  for 3,000 variables is 6 MB and ten of them are 60 MB. The four circuits
+  of 2,700 variables or more then do 4% to 47% fewer word operations a
+  cycle than at 128 words, and the two smaller ones 2% fewer or less.
+
+A circuit of many variables needs shorter rows for the same reason.
+`mp1-klieber2017s-0490-024-t12` has 30,503 variables and 24 inputs, and
+its sweep ends at a model:
+
+| mp1-klieber2017s-0490-024-t12 | 8 words | 16 | 32 | 64 | 128 |
+|---|---|---|---|---|---|
+| the block | 2 MB | 4 MB | 8 MB | 16 MB | 31 MB |
+| one sweep at a time | 0.395 | 0.562 | 0.943 | 1.166 | 1.154 |
+| ten at a time | 0.382 | 0.496 | 0.500 | 0.288 | 0.254 |
+
+Under 32 words a row the cost of starting each gate's loop is most of the
+sweep, whatever the block takes.
+
+The rule the tactic follows: rows of 128 words; halved to 64 and to 32
+while a block is over 4 MiB, and no further; fewer where the circuit has
+fewer than 13 inputs. So a circuit of up to 4,096 variables has rows of 128
+words, one of up to 8,192 has 64, and a larger one 32.
+`SimOptions::row_log2` and `block_bytes` hold the two numbers. No
+efficiency-core measurement was made of the final rule; the trial above,
+with rows of 64 and 128 words, is the nearest.
+
+#### The compiler's loops against NEON written by hand
+
+`tools/prototypes/simbench` evaluates the gates of an ESIM certificate
+with the loop over a row in several forms, every gate at every block, and
+prints word operations per second. On a performance core
+(`forms_pcores_2026-11-30.log`, `forms_neon8_pcores_2026-11-30.log`; each
+form's least CPU time of 25 interleaved rounds):
+
+- `solver`: the loops of `sim.rs`, which the compiler vectorizes.
+- `neon`: NEON intrinsics, two words an instruction, with AND/OR gates
+  decoded to one operation and cells evaluated by bit selection.
+- `neon8`: the same with eight words an iteration, the loads before the
+  stores.
+
+| words a row | `neon` over `solver`: bwmdm_28_2, mdp-32-12-unsat, sbdp4_136_2 | `neon8` over `solver`, the same three |
+|---|---|---|
+| 2 | 1.66, 1.89, 1.90 | |
+| 4 | 1.85, 1.98, 2.19 | |
+| 8 | 1.77, 2.06, 1.91 | |
+| 16 | 1.37, 1.43, 1.16 | 1.75, 1.82, 1.55 |
+| 32 | 1.01, 1.05, 1.07 | 1.20, 1.22, 1.23 |
+| 64 | 0.92, 1.06, 1.06 | 1.10, 1.18, 1.21 |
+| 128 | 0.93, 1.05, 1.10 | 1.06, 1.15, 1.25 |
+| 256 | 0.93, 1.08, 1.12 | 1.06, 1.18, 1.27 |
+
+The first column of ratios is from the first log and the second from the
+second, where `neon` over `solver` is 0.92, 1.04 and 1.10 at 128 words.
+
+- The compiler's loops do 0.6 to 0.8e9 word operations a second at 2
+  words a row and 3.5 to 5.5e9 at 128. Most of what explicit NEON gains at
+  short rows is the start of each loop, and the sweep no longer has short
+  rows.
+- At 128 words, the row the sweep now uses, the plain NEON loop is 8%
+  slower to 10% faster. The loop of eight words is 6%, 15% and 25% faster:
+  least on the multiplier miter, which is XOR and AND/OR gates, and most
+  on the two circuits with cells.
+- This is the loop alone, on the old order of evaluation.
+
+The same loop inside the sweep as it is now, from block to block with rows
+of 128 words: `tools/prototypes/simab/neon_trial.patch` changes
+`eval_step` of `sim.rs` to the `neon8` form, and `sweeps.py bins` times a
+build of it against the solver's (the feature `trial` of simab's
+`Cargo.toml`). Word operations per cycle of the sweep, the better of two
+rounds, on performance cores while one other core ran a certificate check:
+
+| sweep | the compiler's loops, one at a time | NEON | ratio | the compiler's loops, nine at a time | NEON | ratio |
+|---|---|---|---|---|---|---|
+| bwmdm_28_2 | 1.271 | 1.367 | 1.08 | 1.234 | 1.342 | 1.09 |
+| 16_16_booth_dadda_origin_and_default_mapped_ultra_bit29 | 1.261 | 1.381 | 1.09 | 1.245 | 1.368 | 1.10 |
+| sbdp4_136_2 | 0.800 | 1.001 | 1.25 | 0.797 | 0.991 | 1.24 |
+| mdp-32-12-unsat | 0.835 | 1.017 | 1.22 | 0.830 | 0.997 | 1.20 |
+| xorshift_r15_113, cut off after 4 s | 1.239 | 1.334 | 1.08 | 1.185 | 1.285 | 1.08 |
+| simon-r22-1, cut off after 4 s | 1.224 | 1.236 | 1.01 | 1.140 | 1.164 | 1.02 |
+
+- The sweep gains what the loop alone gains: 8% to 10% on the multiplier
+  circuits and on xor-shifting, 20% to 25% on the two circuits with cells,
+  1% to 2% on `simon-r22-1`.
+- The trial gives the same answers, the same counts of word operations and
+  patterns, and byte for byte the same certificates as the solver's sweep
+  on the eight formulas tried, and the tactic's unit tests pass on it.
+- It is not in the solver. The sweep's loops are the compiler's, in safe
+  Rust for every architecture. The trial is `unsafe` code for one
+  architecture, with the present loops kept for the others and for rows
+  under eight words.
+
+##### Tests
 
 The unit tests compare every signal of a block with a scalar evaluation of
 the circuit under each pattern, and a sweep that goes from block to block
-with one that starts afresh at each block, on random circuits. Ten faults
-put into the sweep one at a time each fail at least one test, in a debug
-and in a release build.
+with one that starts afresh at each block, on random circuits. A formula
+with one model, or none, is swept with rows of 16, 32, 64 and 128 words,
+and with a work limit at, above and just below its count. 17 faults put
+into the sweep, the row rule and the work limit one at a time each fail at
+least one test, in a debug and in a release build.
 
 ## Results on the scored 2026 list
 
@@ -324,10 +541,16 @@ three certificates below were verified by the Lean checker.
 | mdp-32-14-unsat | 33 | 491 XOR, 63 AND/OR, 392 cells | UNSAT, 104 s | 46 KB | 1,156 s on one efficiency core |
 | mdp-36-10-unsat | 36 | 638 XOR, 71 AND/OR, 505 cells | UNSAT, 1,133 s | 61 KB | 4,804 s in parallel on the efficiency cores, 11,550 s of CPU |
 
-What is not done:
-
-- A full sweep of 2^32 patterns costs one to two minutes on four
-  efficiency-core threads. It has not been timed on a performance core.
+Those times are from the scan of 28 November, on four efficiency-core
+threads with every gate at every block. In the run of 30 November, on one
+thread of a performance core with ten jobs at a time and the sweep from
+block to block, `mdp-32-11-sat` takes 6.2 s, `mdp-32-12-unsat` 15.1 s,
+`mdp-32-14-unsat` 28.9 s and `mdp-36-10-unsat` 258.3 s
+(`doc/hydra_star_satsuma_solver.pdf`). All 77 stage answers of that run
+are verified by every checker for their format. The checks of
+`mdp-36-10-unsat` took 752 s for the Lean checker on all cores and 1,676 s
+for the Verus one on one core, which had the core to itself for most of
+that.
 
 ### Equivalence checking: UNSAT by exhaustion
 
@@ -557,8 +780,9 @@ clause. The checker verifies the reading of the circuit against the clauses
 and then tries every pattern itself. It names four things.
 
 1. Constants: literals true in every model, in an order in which each is
-   forced by a clause of the formula whose other literals are false by the
-   constants before it. This is unit propagation, written out.
+   forced by a clause of the formula that contains it and whose every other
+   literal is false by the constants before it. This is unit propagation,
+   written out.
 2. Inputs: the n variables whose 2^n patterns are tried.
 3. Gates, in evaluation order. A gate says that a variable is a function of
    up to four earlier variables, given by its truth table. It cites clauses
@@ -801,28 +1025,24 @@ the four other DIMACS readers of this repository, with a test.
 
 ## Next
 
-1. A scan of all 400 instances once the paired run has released the
-   performance cores, for coverage, wrong answers and the overhead on
-   formulas no tactic decides, and timings on those cores.
-2. The sweep's budget. The tactic sweeps only when the work is within
-   10^12 word operations a thread, 5 to 6 minutes on a performance core,
-   counted with every gate at every block. With one thread, as the
-   competition runs it, `mdp-36-10-unsat` (2^36 patterns) and the two
-   `quad_res` instances of the scored list do not fit. Counted as the
-   sweep now goes, from block to block, `mdp-36-10-unsat` is 7.9e11 and
-   would fit; the two `quad_res` are 2.5e12 and 5.8e12. Which count the
-   limit is on, and how high it is, are choices of policy: a certificate's
-   check still costs every gate under every pattern. Where the engine has
-   little chance, a sweep that takes most of the time limit is still the
-   better bet.
-3. The sweep on performance cores. Since it goes from block to block it
-   has been timed on efficiency cores only. To do when those cores are
-   free: the 52 sweeps of the run again (`tools/prototypes/simab/sweeps.py`
-   without `taskpolicy -b`, or the solver itself), for the report's times;
-   the size of a block, which the 1 MiB limit was chosen for before the
-   change; and the loops written with NEON intrinsics, which gained 7% to
-   27% at these block sizes on efficiency cores
-   (`tools/prototypes/simbench`).
+1. The sweep's budget. The limit is 10^12 word operations a thread,
+   counted as the sweep is made, 3 to 7 minutes on a performance core.
+   The two `quad_res` circuits of the scored list, 2.5e12 and 5.8e12, are
+   over it on one thread. How high the limit is remains a choice of
+   policy: where the engine has little chance, a sweep that takes most of
+   the time limit is still the better bet, and a certificate's check
+   costs every gate under every pattern.
+2. The sweep's loops with NEON intrinsics. A loop of eight words an
+   iteration with bit selection for cells makes the sweep 1% to 25%
+   faster on performance cores, 8% to 10% on the multiplier miters
+   (`tools/prototypes/simab/neon_trial.patch`, measured above). It is not
+   in the solver. To decide: whether that is worth `unsafe` code for one
+   architecture in the tactic. Adopting it needs the patch, a test that
+   runs both forms of the loop on the same blocks, and the 52 sweeps again.
+3. The order of the outer inputs is chosen for the cost of a block. For a
+   satisfiable circuit the order also decides where the model is met: the
+   22 models of the scored list are met after 40% of the patterns on
+   average, and one after 98.5%.
 4. The checkers' sweeps still evaluate every gate under every pattern: 152 s
    for the Rust one on `bwoawm_28_5`. Going from block to block there needs
    a proof that a gate's words do not change when no input it depends on

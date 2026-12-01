@@ -7,7 +7,7 @@
 "run": "declined",
 "inputs": 36,
 "patterns": 68719476736.0,
-"work": 789300000000.0,
+"work": 789290000000.0,
 "full_work": 1305700000000.0
 },
 "95f346a183b890307596310fd33b4836": {
@@ -16,7 +16,7 @@
 "run": "declined",
 "inputs": 36,
 "patterns": 68719476736.0,
-"work": 2479900000000.0,
+"work": 2479700000000.0,
 "full_work": 7257400000000.0
 },
 "e4d1892db27b721b88e5ee7e5987649f": {
@@ -25,7 +25,7 @@
 "run": "declined",
 "inputs": 37,
 "patterns": 137438953472.0,
-"work": 5790200000000.0,
+"work": 5789800000000.0,
 "full_work": 16731000000000.0
 },
 "0aea4286a11d91ee8fa356d5db046373": {
@@ -34,7 +34,7 @@
 "run": "exhausted",
 "inputs": 16,
 "patterns": 65536.0,
-"work": 35740000.0,
+"work": 36812000.0,
 "full_work": 71178000.0,
 "certificate": "the run's"
 },
@@ -44,7 +44,7 @@
 "run": "exhausted",
 "inputs": 33,
 "patterns": 8589934592.0,
-"work": 32073000000.0,
+"work": 32072000000.0,
 "full_work": 231930000000.0,
 "certificate": "the run's"
 },
@@ -54,7 +54,7 @@
 "run": "exhausted",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 48053000000.0,
+"work": 48048000000.0,
 "full_work": 180860000000.0,
 "certificate": "the run's"
 },
@@ -64,7 +64,7 @@
 "run": "exhausted",
 "inputs": 33,
 "patterns": 8589934592.0,
-"work": 32075000000.0,
+"work": 32072000000.0,
 "full_work": 231930000000.0,
 "certificate": "the run's"
 },
@@ -74,7 +74,7 @@
 "run": "exhausted",
 "inputs": 33,
 "patterns": 8589934592.0,
-"work": 32073000000.0,
+"work": 32072000000.0,
 "full_work": 231930000000.0,
 "certificate": "the run's"
 },
@@ -104,7 +104,7 @@
 "run": "exhausted",
 "inputs": 20,
 "patterns": 1048576.0,
-"work": 15540000.0,
+"work": 15618000.0,
 "full_work": 40600000.0,
 "certificate": "the run's"
 },
@@ -114,7 +114,7 @@
 "run": "exhausted",
 "inputs": 28,
 "patterns": 268435456.0,
-"work": 423940000.0,
+"work": 423630000.0,
 "full_work": 4496300000.0,
 "certificate": "the run's"
 },
@@ -184,7 +184,7 @@
 "run": "exhausted",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 49286000000.0,
+"work": 49284000000.0,
 "full_work": 156630000000.0,
 "certificate": "the run's"
 },
@@ -194,7 +194,7 @@
 "run": "exhausted",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 63437000000.0,
+"work": 63436000000.0,
 "full_work": 201730000000.0,
 "certificate": "the run's"
 },
@@ -204,7 +204,7 @@
 "run": "exhausted",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 56275000000.0,
+"work": 56272000000.0,
 "full_work": 194280000000.0,
 "certificate": "the run's"
 },
@@ -214,7 +214,7 @@
 "run": "exhausted",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 48456000000.0,
+"work": 48452000000.0,
 "full_work": 170050000000.0,
 "certificate": "the run's"
 },
@@ -224,7 +224,7 @@
 "run": "exhausted",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 44832000000.0,
+"work": 44828000000.0,
 "full_work": 182740000000.0,
 "certificate": "the run's"
 },
@@ -234,7 +234,7 @@
 "run": "exhausted",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 56744000000.0,
+"work": 56741000000.0,
 "full_work": 204750000000.0,
 "certificate": "the run's"
 },
@@ -244,7 +244,7 @@
 "run": "exhausted",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 57958000000.0,
+"work": 57955000000.0,
 "full_work": 193470000000.0,
 "certificate": "the run's"
 },
@@ -254,7 +254,7 @@
 "run": "exhausted",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 55584000000.0,
+"work": 55582000000.0,
 "full_work": 195760000000.0,
 "certificate": "the run's"
 },
@@ -264,7 +264,7 @@
 "run": "exhausted",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 50821000000.0,
+"work": 50819000000.0,
 "full_work": 165690000000.0,
 "certificate": "the run's"
 },
@@ -274,7 +274,7 @@
 "run": "exhausted",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 56822000000.0,
+"work": 56819000000.0,
 "full_work": 194280000000.0,
 "certificate": "the run's"
 },
@@ -284,7 +284,7 @@
 "run": "exhausted",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 44560000000.0,
+"work": 44557000000.0,
 "full_work": 184210000000.0,
 "certificate": "the run's"
 },
@@ -294,7 +294,7 @@
 "run": "exhausted",
 "inputs": 28,
 "patterns": 268435456.0,
-"work": 193010000.0,
+"work": 192710000.0,
 "full_work": 4219500000.0,
 "certificate": "the run's"
 },
@@ -304,7 +304,7 @@
 "run": "exhausted",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 53407000000.0,
+"work": 53403000000.0,
 "full_work": 195760000000.0,
 "certificate": "the run's"
 },
@@ -314,7 +314,7 @@
 "run": "exhausted",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 37704000000.0,
+"work": 37700000000.0,
 "full_work": 184280000000.0,
 "certificate": "the run's"
 },
@@ -324,7 +324,7 @@
 "run": "exhausted",
 "inputs": 20,
 "patterns": 1048576.0,
-"work": 9040600.0,
+"work": 9082100.0,
 "full_work": 22479000.0,
 "certificate": "the run's"
 },
@@ -334,10 +334,10 @@
 "run": "model",
 "inputs": 24,
 "patterns": 16777216.0,
-"work": 3054300000.0,
+"work": 3054200000.0,
 "full_work": 7993000000.0,
 "run_tested": 7975000.0,
-"tested": 7857000.0
+"tested": 4248000.0
 },
 "2fcd8533eba981967292f1b6e41f7433": {
 "name": "simon-r20-0.sanitized",
@@ -348,7 +348,7 @@
 "work": 147160000000.0,
 "full_work": 201860000000.0,
 "run_tested": 3925000000.0,
-"tested": 3396000000.0
+"tested": 3597000000.0
 },
 "7cbc3ce2052ba7c5b501f75af58ab3c4": {
 "name": "simon-r22-1.sanitized",
@@ -359,7 +359,7 @@
 "work": 168300000000.0,
 "full_work": 223340000000.0,
 "run_tested": 2493000000.0,
-"tested": 2592000000.0
+"tested": 1777000000.0
 },
 "65ee6b49612eccb7d213e4d950f23677": {
 "name": "lightsout_sat_22_unbounded_direct_planted150_4_sat.sanitized",
@@ -370,7 +370,7 @@
 "work": 50289000.0,
 "full_work": 50856000.0,
 "run_tested": 1065000.0,
-"tested": 2064000.0
+"tested": 3154000.0
 },
 "01d6fa8efd18ebfecd06af408958477b": {
 "name": "lightsout_sat_25_unbounded_direct_planted250_4_sat.sanitized",
@@ -392,7 +392,7 @@
 "work": 745410000.0,
 "full_work": 1102100000.0,
 "run_tested": 2122000.0,
-"tested": 16780000.0
+"tested": 0.0
 },
 "61fee64c8fc7f05b97a2bc14c0c2bf41": {
 "name": "par32-4-c.shuffled",
@@ -403,7 +403,7 @@
 "work": 51826000000.0,
 "full_work": 103880000000.0,
 "run_tested": 607000000.0,
-"tested": 3659000000.0
+"tested": 1272000000.0
 },
 "1eea3d913d346b900252d77fc0cb25c8": {
 "name": "par32-4.shuffled",
@@ -414,7 +414,7 @@
 "work": 103810000000.0,
 "full_work": 192070000000.0,
 "run_tested": 1831000000.0,
-"tested": 1947000000.0
+"tested": 800900000.0
 },
 "db15a85651e0d941a11bf8640625edd8": {
 "name": "mdp-32-11-sat",
@@ -422,10 +422,10 @@
 "run": "model",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 48333000000.0,
+"work": 48332000000.0,
 "full_work": 67579000000.0,
 "run_tested": 1976000000.0,
-"tested": 3423000000.0
+"tested": 1745000000.0
 },
 "8da88a43b4ac226f614dd82d4519d8c6": {
 "name": "toughsat_factoring_inf",
@@ -433,10 +433,10 @@
 "run": "model",
 "inputs": 29,
 "patterns": 536870912.0,
-"work": 7975200000.0,
+"work": 7974200000.0,
 "full_work": 26290000000.0,
 "run_tested": 26860000.0,
-"tested": 260500000.0
+"tested": 31830000.0
 },
 "75429ff7acb5acb597abe01aa745c2a6": {
 "name": "mod2-rand3bip-sat-250-3.shuffled-as.sat05-2220",
@@ -444,10 +444,10 @@
 "run": "model",
 "inputs": 30,
 "patterns": 1073741824.0,
-"work": 2142300000.0,
+"work": 2142500000.0,
 "full_work": 4194300000.0,
 "run_tested": 47380000.0,
-"tested": 107400000.0
+"tested": 510000000.0
 },
 "a08c17f9a3888841cf7bbc75a807ff7e": {
 "name": "xorshift_r14_110.sanitized",
@@ -455,10 +455,10 @@
 "run": "model",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 145760000000.0,
+"work": 145750000000.0,
 "full_work": 161130000000.0,
 "run_tested": 434600000.0,
-"tested": 2344000000.0
+"tested": 785500000.0
 },
 "43c298c756cac6d547a0457c2da7e468": {
 "name": "xorshift_r14_31.sanitized",
@@ -469,7 +469,7 @@
 "work": 103680000000.0,
 "full_work": 118980000000.0,
 "run_tested": 1464000000.0,
-"tested": 268600000.0
+"tested": 537100000.0
 },
 "231f3a169120d3cda9f8feea88a20d85": {
 "name": "xorshift_r14_42.sanitized",
@@ -477,10 +477,10 @@
 "run": "model",
 "inputs": 32,
 "patterns": 4294967296.0,
-"work": 101420000000.0,
+"work": 101410000000.0,
 "full_work": 118980000000.0,
 "run_tested": 2493000000.0,
-"tested": 3398000000.0
+"tested": 1793000000.0
 },
 "a110c13186ef5785df8da4bfa2ce9a6d": {
 "name": "xorshift_r14_7.sanitized",
@@ -491,7 +491,7 @@
 "work": 171670000000.0,
 "full_work": 192740000000.0,
 "run_tested": 479200000.0,
-"tested": 288500000.0
+"tested": 1154000000.0
 },
 "d418605014fdeb1236bfa720ac460c62": {
 "name": "xorshift_r14_85.sanitized",
@@ -502,7 +502,7 @@
 "work": 124450000000.0,
 "full_work": 140060000000.0,
 "run_tested": 138200000.0,
-"tested": 1549000000.0
+"tested": 2394000000.0
 },
 "ad5b80bb4d1b60bee12163df25846801": {
 "name": "xorshift_r15_104.sanitized",
@@ -513,7 +513,7 @@
 "work": 106690000000.0,
 "full_work": 125230000000.0,
 "run_tested": 1479000000.0,
-"tested": 43200000.0
+"tested": 86410000.0
 },
 "8d2b018a5f8855b6ba1868a3ffff9d2f": {
 "name": "xorshift_r15_113.sanitized",
@@ -524,7 +524,7 @@
 "work": 179820000000.0,
 "full_work": 198980000000.0,
 "run_tested": 4116000000.0,
-"tested": 1224000000.0
+"tested": 3696000000.0
 },
 "d10b8bcd1bb5977c5ffe2d1859e4335f": {
 "name": "xorshift_r15_175.sanitized",
@@ -535,7 +535,7 @@
 "work": 178330000000.0,
 "full_work": 198980000000.0,
 "run_tested": 1886000000.0,
-"tested": 3205000000.0
+"tested": 4232000000.0
 },
 "a60a138325ac9c88ab293ec0c801a95c": {
 "name": "xorshift_r15_191.sanitized",
@@ -546,7 +546,7 @@
 "work": 160220000000.0,
 "full_work": 177910000000.0,
 "run_tested": 3086000000.0,
-"tested": 583400000.0
+"tested": 1428000000.0
 },
 "1707c4c24e66b2cfe6c03955b638bebf": {
 "name": "xorshift_r16_119.sanitized",
@@ -557,7 +557,7 @@
 "work": 134000000000.0,
 "full_work": 152540000000.0,
 "run_tested": 128400000.0,
-"tested": 955400000.0
+"tested": 1357000000.0
 },
 "ca7f7824a958b98512a0c96d73251f8b": {
 "name": "xorshift_r16_180.sanitized",
@@ -568,7 +568,7 @@
 "work": 163490000000.0,
 "full_work": 184150000000.0,
 "run_tested": 1233000000.0,
-"tested": 834100000.0
+"tested": 3336000000.0
 }
 }
 }

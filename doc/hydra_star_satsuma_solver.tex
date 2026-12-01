@@ -4,14 +4,15 @@
 % Build: tectonic doc/hydra_star_satsuma_solver.tex
 % Numbers and figure: doc/hydra_star_satsuma_solver_figures.py --cactus
 % Worked examples of sec:sim: doc/hydra_star_satsuma_solver_examples.py
-% Written 2026-11-29 from the run main_2026_scored_star_full
-% (doc/competition/main_2026_scored_star_full/); the certification section
-% (sec:certs) added the same day when the last checks finished.  The sim
+% Written 2026-11-29 from the run main_2026_scored_star_full; the sim
 % subsection (sec:sim) rewritten 2026-11-30 with worked examples and figures,
 % and with the ESIM format in full: its lines, the checkers' tests, and
 % certificates that pass and that fail.  The same day the sweep was changed
-% to go from block to block; sec:sim describes it ("From block to block"),
-% and the run of sec:results predates it.
+% to go from block to block with rows of 128 words, and its work limit to
+% count the sweep as it is made; the run was made again with that solver
+% (main_2026_scored_star_full2, doc/competition/main_2026_scored_star_full2/),
+% and every number of sec:method, sec:results and sec:certs is from it.
+% The run of the day before is what sec:sim compares the sweep with.
 \documentclass[10pt]{article}
 \usepackage[margin=2.4cm]{geometry}
 \usepackage{amsmath,amssymb}
@@ -89,7 +90,8 @@
 \vspace{-3em}
 \begin{center}
 \itshape Research note, and\_i\_try repo
-(\url{https://github.com/gsidebottom/and_i_try}), written 2026-11-29.
+(\url{https://github.com/gsidebottom/and_i_try}), written 2026-11-29 and
+revised 2026-11-30 with the run of that day.
 Companion to \path{doc/hydra_satsuma_solver.pdf}, which describes the
 stages this solver inherits and the satsuma-iter+kissat fall-through.
 \end{center}
@@ -106,19 +108,19 @@ linmod, and two new formats, LINP and ESIM, each with a checker proved
 sound in Lean and a second checker in Rust verified with Verus.
 
 On the 400 instances of the list the SAT Competition 2026 main track was
-scored on, with a 5000\,s limit, the tactics answer 76 instances, 31 of
+scored on, with a 5000\,s limit, the tactics answer 77 instances, 32 of
 which satsuma-iter+kissat, the 2026 winner, leaves unsolved in our run.
-\hs{} answers 320 against \sats's 289, PAR-2 2319 against 3230. This
-counts the 26 ESIM refutations, so it assumes a competition in which a
+\hs{} answers 321 against \sats's 289, PAR-2 2292 against 3230. This
+counts the 27 ESIM refutations, so it assumes a competition in which a
 solver names the checker for each answer. Under the 2026 rules as written,
 where those refutations go to the engine after the sweep, the count is
-317 and PAR-2 2512. The stages cost 492\,s on the 324 instances they hand
-on, 0.8 PAR-2 points, and lose no instance. Three of the answers, two
+317 and PAR-2 2510. The stages cost 483\,s on the 323 instances they hand
+on, 0.8 PAR-2 points, and lose no instance. Four of the answers, three
 parity-with-noise refutations and an equivalence check, have no verified
 answer from any 2026 entrant. Every stage answer is checked outside the
 solver by every checker for its format: the competition's tools for
 models, VeriPB and DRAT, and the Lean and Verus checkers for LINP and
-ESIM. All 76 check out, and no checker rejected any; the 26 ESIM
+ESIM. All 77 check out, and no checker rejected any; the 27 ESIM
 refutations are the costly checks, a full sweep each in both checkers
 (\S\ref{sec:certs}).
 
@@ -195,10 +197,13 @@ formula of 20 clauses and then gives each step in full.
 Figure~\ref{fig:miter} compares two circuits on the inputs $a$, $b$ and
 $c$: $x = (a \land b) \lor (a \land c)$ and $y = a \land (b \lor c)$. The
 gate $d = x \oplus y$ is 1 on the patterns where the two differ, and a
-unit clause asks for $d = 1$. The two circuits compute the same function,
-so the formula is unsatisfiable. A formula of this kind is a \emph{miter}.
-The 21 equivalence checks that sim refutes on the scored list are miters
-with 28 to 33 inputs.
+unit clause asks for $d = 1$. A formula of this kind is a \emph{miter}:
+two circuits on the same inputs, a gate that compares their outputs, and
+a clause that asks for the outputs to differ. Its models are the input
+patterns on which the two circuits disagree. The two circuits here
+compute the same function, so this miter has no model: it is
+unsatisfiable. The 21 equivalence checks that sim refutes on the scored
+list are miters with 28 to 33 inputs.
 
 \begin{figure}[ht]
 \centering
@@ -430,44 +435,58 @@ and no cell has no gates, and the tactic declines.
 Encodings also contain functions that are neither XOR nor AND/OR, each
 written as a few clauses on its own variables. The counter of
 disagreements in \texttt{mdp-32-12-unsat} is 392 copies of the function
-$z = w \land (\lnot u \lor v)$, each written as
-\[
+$z = w \land (\lnot u \lor v)$, each written as the four clauses
+\begin{equation}
   (\lnot u \lor v \lor \lnot z), \quad (w \lor \lnot z), \quad
   (u \lor \lnot w \lor z), \quad (\lnot v \lor \lnot w \lor z).
-\]
+  \label{eq:cell}
+\end{equation}
 A set of variables, with the clauses that lie inside it, is a \emph{cell}
 when one of the variables is a function of the others: under every
-assignment of the others, some clause contains the variable and has all
-its other literals false, so that it forces the variable's value. The
-forced values are the function's truth table:
+assignment of the others, some clause contains the variable and every
+literal it has on the others is false, so that it forces the variable's
+value. The four variables of~(\ref{eq:cell}) are a cell in which $z$ is a
+function of $u$, $v$ and $w$. The table has a row for each assignment of
+$u$, $v$ and $w$, numbered $u + 2v + 4w$ from 0, with a clause
+of~(\ref{eq:cell}) that forces $z$ there and the value it forces:
 
 \begin{center}
 \small
-\begin{tabular}{cccll}
+\begin{tabular}{ccccll}
 \toprule
-$u$ & $v$ & $w$ & a clause whose other literals are all false & it forces \\
+row & $u$ & $v$ & $w$ & a clause whose literals on $u$, $v$, $w$ are all false & it forces \\
 \midrule
-0 & 0 & 0 & $(w \lor \lnot z)$ & $z = 0$ \\
-1 & 0 & 0 & $(w \lor \lnot z)$ & $z = 0$ \\
-0 & 1 & 0 & $(w \lor \lnot z)$ & $z = 0$ \\
-1 & 1 & 0 & $(w \lor \lnot z)$ & $z = 0$ \\
-0 & 0 & 1 & $(u \lor \lnot w \lor z)$ & $z = 1$ \\
-1 & 0 & 1 & $(\lnot u \lor v \lor \lnot z)$ & $z = 0$ \\
-0 & 1 & 1 & $(u \lor \lnot w \lor z)$ & $z = 1$ \\
-1 & 1 & 1 & $(\lnot v \lor \lnot w \lor z)$ & $z = 1$ \\
+0 & 0 & 0 & 0 & $(w \lor \lnot z)$ & $z = 0$ \\
+1 & 1 & 0 & 0 & $(w \lor \lnot z)$ & $z = 0$ \\
+2 & 0 & 1 & 0 & $(w \lor \lnot z)$ & $z = 0$ \\
+3 & 1 & 1 & 0 & $(w \lor \lnot z)$ & $z = 0$ \\
+4 & 0 & 0 & 1 & $(u \lor \lnot w \lor z)$ & $z = 1$ \\
+5 & 1 & 0 & 1 & $(\lnot u \lor v \lor \lnot z)$ & $z = 0$ \\
+6 & 0 & 1 & 1 & $(u \lor \lnot w \lor z)$ & $z = 1$ \\
+7 & 1 & 1 & 1 & $(\lnot v \lor \lnot w \lor z)$ & $z = 1$ \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-\noindent Row $u + 2v + 4w$ of the table is bit $u + 2v + 4w$ of a number:
-$11010000_2 = 208$. The example \texttt{cell} is a miter of this cell
-against the two gates $t = \lnot u \lor v$ and $z' = w \land t$. sim
-refutes it, and its certificate has the line
-\texttt{g t 208 4 1 2 3 1 2 3 4}: variable 4 is the table 208 of the
-variables 1, 2 and 3, justified by clauses 1 to 4. The certificate of
-\texttt{mdp-32-12-unsat} has 392 such lines. No variable other than $z$
-is a function of the others here. With $z = 0$, $u = 1$ and $v = 0$, for
-instance, no clause forces $w$.
+\noindent The cell's \emph{table} is these eight values of $z$ written as
+one number: the value of $z$ in row $i$ is bit $i$ of the number. Rows 4,
+6 and 7 have $z = 1$, so the number is
+$2^4 + 2^6 + 2^7 = 11010000_2 = 208$.
+
+The directory of examples named at the end of this subsection has a
+formula built on this cell, called \texttt{cell}. It is a miter, of 15
+clauses on 7 variables. Its first circuit is the cell: the four clauses
+of~(\ref{eq:cell}), with $u$, $v$, $w$ and $z$ as the variables 1 to 4.
+Its second circuit computes the same function of $u$, $v$ and $w$ with
+two AND/OR gates on two more variables, $t = \lnot u \lor v$ and
+$z' = w \land t$. A seventh variable compares the outputs $z$ and $z'$,
+and a unit clause asks for them to differ. sim refutes it, and its
+certificate has the line \texttt{g t 208 4 1 2 3 1 2 3 4}: variable 4 is
+the table 208 of the variables 1, 2 and 3, justified by clauses 1 to 4.
+The certificate of \texttt{mdp-32-12-unsat} has 392 such lines. No
+variable other than $z$ is a function of the others
+in~(\ref{eq:cell}). With $z = 0$, $u = 1$ and $v = 0$, for instance, no
+clause forces $w$.
 
 The tactic looks for cells among the clauses of two to five literals that
 no XOR or AND/OR gate took. The candidate sets are the variable set of
@@ -634,12 +653,12 @@ Figure~\ref{fig:blocks} shows how the $2^n$ patterns are laid out. The low
 six bits of a pattern's number are its bit position in a word. The next
 $\ell$ bits choose a word in a \emph{block} of $2^\ell$ words, and the
 remaining bits number the blocks. The tactic evaluates one block at a
-time, a gate as a loop over the block's $2^\ell$ words. It picks
-$\ell \le 10$ so that one block's
-words for all variables take at most 1\,MiB, to keep them in the
-processor's cache. \texttt{bwmdm\_28\_2} has 32 inputs and 3{,}082
-variables, so $\ell = 5$: a block is 32 words for each variable, 2{,}048
-patterns, and there are $2^{21}$ blocks.
+time, a gate as a loop over its $2^\ell$ words on the block, its
+\emph{row}. A row is 128 words, $\ell = 7$, where the circuit has 13
+inputs or more; the paragraph on the length of a row below gives the
+measurements behind that number. \texttt{bwmdm\_28\_2} has 32 inputs and
+3{,}082 variables: a block is 128 words for each variable, 8{,}192
+patterns and 3\,MiB in all, and there are $2^{19}$ blocks.
 
 \paragraph{From block to block.}
 A block's patterns differ in $6 + \ell$ inputs, the \emph{block inputs}.
@@ -697,10 +716,10 @@ $b$ & binary & outer inputs & changes \\
   % gates that depend on each input of bwmdm_28_2, fewest first:
   % doc/hydra_star_satsuma_solver_figures.py, "== sim: block order"
   \foreach \v [count=\i from 0] in {815, 836, 851, 916, 954, 1001, 1022, 1024, 1040, 1061, 1062,
-      1140, 1149, 1155, 1177, 1188, 1192, 1203, 1218, 1236, 1242} {
+      1140, 1149, 1155, 1177, 1188, 1192, 1203, 1218} {
     \draw[line width=0.4pt] (\i,0) rectangle ++(0.72,\v);
   }
-  \foreach \v [count=\i from 21] in {1248, 1253, 1260, 1264, 1276, 1365, 1415, 1420, 1488, 1728, 1772} {
+  \foreach \v [count=\i from 19] in {1236, 1242, 1248, 1253, 1260, 1264, 1276, 1365, 1415, 1420, 1488, 1728, 1772} {
     \draw[line width=0.4pt, fill=black!25] (\i,0) rectangle ++(0.72,\v);
   }
   \draw[line width=0.4pt] (-0.4,0) -- (32.2,0);
@@ -712,17 +731,17 @@ $b$ & binary & outer inputs & changes \\
   \node[below] at (0.36,0) {0};
   \node[below] at (1.36,0) {1};
   \node[below] at (2.36,0) {2};
-  \node[below] at (20.36,0) {20};
+  \node[below] at (18.36,0) {18};
   \draw[decorate, decoration={brace, amplitude=4pt, mirror}] (0,-330) --
-    node[below=5pt, align=center] {21 outer inputs:\\input $c$ changes at one block in $2^{c+1}$} (20.72,-330);
-  \draw[decorate, decoration={brace, amplitude=4pt, mirror}] (21,-330) --
-    node[below=5pt, align=center] {11 block\\inputs} (31.72,-330);
+    node[below=5pt, align=center] {19 outer inputs:\\input $c$ changes at one block in $2^{c+1}$} (18.72,-330);
+  \draw[decorate, decoration={brace, amplitude=4pt, mirror}] (19,-330) --
+    node[below=5pt, align=center] {13 block\\inputs} (31.72,-330);
 \end{tikzpicture}
 \end{minipage}
 \caption{Left: the first eight blocks of a sweep with three outer inputs.
 Block $b$ has them at the Gray code of $b$, and one of them changes from
 each block to the next. Right: the 32 inputs of \texttt{bwmdm\_28\_2} by
-the number of gates that depend on them. The 11 with the most are the
+the number of gates that depend on them. The 13 with the most are the
 block inputs; of the others, the one that changes most often is the one
 with the fewest.}
 \label{fig:gray}
@@ -751,8 +770,8 @@ constraints at level $c$ and below are tested again. The mask of the
 lowest level is the one that ends the sweep when it is not 0.
 
 On \texttt{bwmdm\_28\_2} each input has between 815 and 1{,}772 of the
-3{,}049 gates depending on it (Figure~\ref{fig:gray}, right). The 21
-outer inputs have 815, 836, 851 and so on up to 1{,}242, and the sum
+3{,}049 gates depending on it (Figure~\ref{fig:gray}, right). The 19
+outer inputs have 815, 836, 851 and so on up to 1{,}218, and the sum
 $815/2 + 836/4 + 851/8 + \cdots$ is 842. With the two constraints, which
 are tested at every block, and the first block of each chunk, a block
 evaluates 846 gates and constraints on average in place of 3{,}051.
@@ -761,28 +780,79 @@ None of this is in the certificate. An ESIM certificate lists the inputs
 in the order of their variables and the gates in the order of the
 orientation, and the checkers evaluate every gate under every pattern.
 
+\paragraph{The length of a row.}
+A gate's loop over a row costs something to start and something for each
+word, so longer rows cost less per word, as long as the rows stay in the
+processor's caches. Table~\ref{tab:rows} gives the word operations per
+processor cycle of a sweep at five row lengths, on the performance cores
+of the machine of \S\ref{sec:method}: for one sweep at a time, and for
+ten at a time as in the run of \S\ref{sec:results}.
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lrrrrrrrrrrr}
+\toprule
+ & & \multicolumn{5}{c}{one sweep at a time} & \multicolumn{5}{c}{ten at a time} \\
+\cmidrule(lr){3-7} \cmidrule(lr){8-12}
+circuit & variables & 32 & 64 & 128 & 256 & 512 & 32 & 64 & 128 & 256 & 512 \\
+\midrule
+\texttt{bwmdm\_28\_2} & 3{,}082 & 0.88 & 1.15 & 1.27 & 1.28 & 1.16 & 0.87 & 1.14 & 1.23 & 1.08 & 0.65 \\
+\texttt{16\_16\_booth\_dadda\_origin\ldots} & 2{,}777 & 0.89 & 1.15 & 1.26 & 1.27 & 1.24 & 0.88 & 1.14 & 1.24 & 1.19 & 0.98 \\
+\texttt{sbdp4\_136\_2} & 1{,}757 & 0.65 & 0.76 & 0.80 & 0.80 & 0.72 & 0.64 & 0.75 & 0.80 & 0.78 & 0.64 \\
+\texttt{mdp-32-12-unsat} & 985 & 0.71 & 0.80 & 0.83 & 0.83 & 0.81 & 0.71 & 0.80 & 0.83 & 0.83 & 0.78 \\
+\texttt{xorshift\_r15\_113} & 2{,}965 & 1.00 & 1.22 & 1.24 & 1.18 & 1.08 & 0.98 & 1.21 & 1.17 & 0.74 & 0.39 \\
+\texttt{simon-r22-1} & 3{,}648 & 0.99 & 1.11 & 1.22 & 1.19 & 1.01 & 0.96 & 1.09 & 1.10 & 0.58 & 0.34 \\
+\bottomrule
+\end{tabular}
+\caption{Word operations per processor cycle of a sweep, by the words of
+a row. The cycles are those of the sweep alone: the process's less those
+of a run stopped at its first block. The first four circuits are swept to
+the end; the sweeps of the last two end at a model and are cut off after
+4\,s. Each figure is the better of two rounds, and with ten at a time the
+mean of the ten (\texttt{tools/prototypes/simab/sweeps.py}).}
+\label{tab:rows}
+\end{table}
+
+Rows of 128 words do the most or within 4\% of it in all twelve cases,
+and 1.15 to 1.45 times what rows of 32 words do. Longer rows lose where
+ten sweeps run at a time: a block of 256-word rows for 3{,}000 variables
+is 6\,MB, and ten such blocks do not fit the second-level cache, which is
+16\,MB for each five cores.
+
+The tactic therefore takes rows of 128 words. Where a block would then be
+over 4\,MiB, in a circuit of more than 4{,}096 variables, it halves the
+rows to 64 words, and to 32 for more than 8{,}192 variables, and no
+further: under 32 words the start of each loop is most of the cost. On
+\texttt{mp1-klieber2017s-0490-024-t12}, with 30{,}503 variables, rows of
+32 words do 0.94 word operations per cycle alone and 0.50 with ten at a
+time. Rows of 16 do 0.56 and 0.50, and rows of 64, in a block of 16\,MB,
+1.17 and 0.29. A circuit with fewer than 13 inputs has one block, of
+$2^{n-6}$ words a row.
+
 \paragraph{Cost and limits.}
 Count a gate or a constraint on one word as one word operation. With
 every gate and constraint evaluated at every block, a sweep of
-$n \ge 6$ inputs is $2^{n-6}$ word operations for each of them:
-\texttt{bwmdm\_28\_2}, with 32 inputs, 3{,}049 gates and 2
-constraints, costs $2^{26} \times 3{,}051 = 2.0 \times 10^{11}$. The run
-of \S\ref{sec:results} was made that way, before the tactic went from
-block to block. In it the sweep of \texttt{bwmdm\_28\_2} took 73\,s, and
-the 19 exhausted sweeps that took 20\,s or more ran at 2.7 to
-$3.4 \times 10^9$ word operations per second, on a performance core with
-ten jobs at a time. Each further input doubles the number of blocks. An
-unsatisfiable formula costs the whole sweep. A satisfiable one stops at
-the first block with a model; the 22 satisfiable sweeps of the run
-stopped after 3\% to 96\% of the patterns.
+$n \ge 6$ inputs would be $2^{n-6}$ word operations for each of them:
+$2^{26} \times 3{,}051 = 2.0 \times 10^{11}$ for \texttt{bwmdm\_28\_2},
+with its 32 inputs, 3{,}049 gates and 2 constraints. From block to block
+its sweep is $5.7 \times 10^{10}$, and it took 13.1\,s in the run of
+\S\ref{sec:results}. The 20 exhausted sweeps of that run that took
+5\,s or more did 2.5 to $5.0 \times 10^9$ word operations per
+second, on a performance core with ten jobs at a time. Each further input
+doubles the number of blocks. An unsatisfiable formula costs the whole
+sweep. A satisfiable one stops at the first block with a model: the 22
+satisfiable sweeps of the run stopped between the first block and 98.5\%
+of the patterns.
 
 Two limits apply before a sweep starts. The circuit may have at most 40
 inputs, and the sweep may cost at most $10^{12}$ word operations: on one
 thread and for a time limit of $T$ seconds the limit is
 $\min(2 \times 10^8\,T,\; 10^{12})$. At the rate measured in the run
-$10^{12}$ word operations take 5 to 6 minutes. The limit is on the count
-with every gate at every block, as it was in the run, so it admits the
-same circuits whatever going from block to block saves:
+$10^{12}$ word operations take 3 to 7 minutes. The count is
+the sweep's own, the gates and constraints it evaluates at each block, so
+the limit allows this many of them at a block on average:
 
 \begin{center}
 \small
@@ -790,16 +860,21 @@ same circuits whatever going from block to block saves:
 \toprule
 inputs & 28 & 30 & 32 & 34 & 36 & 38 & 40 \\
 \midrule
-gates and constraints, at most & 238{,}418 & 59{,}604 & 14{,}901 & 3{,}725 & 931 & 232 & 58 \\
+evaluated at a block, at most & 238{,}418 & 59{,}604 & 14{,}901 & 3{,}725 & 931 & 232 & 58 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \noindent A circuit over either limit goes on without a sweep.
-\texttt{mdp-36-10-unsat} has 36 inputs and about 1{,}200 gates,
-$1.3 \times 10^{12}$ word operations by that count, so it is over the
-work limit on one thread. From block to block its sweep would be
-$7.9 \times 10^{11}$. A sweep also stops 5\,s before the time limit.
+\texttt{mdp-36-10-unsat} has 36 inputs and about 1{,}200 gates. Its sweep
+is $7.9 \times 10^{11}$ word operations, where every gate at every block
+would be $1.3 \times 10^{12}$, so one thread sweeps it: 258\,s in
+the run. The two \texttt{quad\_res} circuits of the list, with 36 and 37
+inputs, would cost $2.5 \times 10^{12}$ and $5.8 \times 10^{12}$ and go
+on without a sweep. The limit of 40 inputs is not tuned: it is where the
+work limit leaves room for 58 gates at a block, and on this list the
+circuits sim reads have at most 37 inputs or at least 50. A sweep also
+stops 5\,s before the time limit.
 
 \paragraph{Answers.}
 A pattern that passes is a candidate model. The tactic evaluates the gates
@@ -1061,60 +1136,74 @@ name two, both checkers print the reason and exit with status 2.
 
 \paragraph{In the run of \S\ref{sec:results}.}
 sim read the clauses of 199 of the 400 instances; on the others the
-profile ruled it out or linmod answered first. It found no gates on 54. On
-90 it read gates and counted more than 40 inputs, from 50 to 244{,}432. On
-3 the circuit had at most 40 inputs and was over the work limit. It swept
-the other 52: 22 sweeps ended at a model and 30 exhausted the patterns.
-Four of the 30 are \texttt{lights-out} instances that the XOR stage then
-refuted with a VeriPB proof, which leaves the 26 ESIM refutations. The 147
-declines took 98.5\,s in all and 0.35\,s at the median; 143 of them are
-hand-offs (\S\ref{sec:overhead}).
+profile ruled it out or linmod answered first. It found no gates on
+54. On 90 it read gates and counted more than 40 inputs, from
+50 to 244{,}432. On 2 the circuit had at most 40 inputs and was over the
+work limit. It swept the other 53: 22 sweeps ended at a model and 31
+exhausted the patterns. Four of the 31 are \texttt{lights-out} instances
+that the XOR stage then refuted with a VeriPB proof, which leaves the 27
+ESIM refutations. The 146 declines took 96.0\,s in all and
+0.33\,s at the median; 142 of them are hand-offs
+(\S\ref{sec:overhead}).
 
-\paragraph{The same sweeps from block to block.}
-The run made its 52 sweeps with every gate at every block. Made again
-from block to block, on the same formulas, they give the same answers.
-The 30 that exhaust the patterns cost $9.4 \times 10^{11}$ word
-operations in place of $3.5 \times 10^{12}$, 27\%:
+\paragraph{Against the sweep with every gate at every block.}
+The same run was made the day before with the solver at and\_i\_try
+3914904 (\path{doc/competition/main_2026_scored_star_full/}). Its sweep
+evaluated every gate at every block. A block took at most 1\,MiB for all
+variables, which is rows of 32 words for a circuit of 3{,}000 variables,
+and the work limit counted every gate at every block, so
+\texttt{mdp-36-10-unsat} went on without a sweep. The two runs give the
+same answer on the other 399 instances, and the 26 ESIM certificates that
+both have are the same byte for byte. On the 30 sweeps that exhaust the
+patterns in both runs sim took 1{,}182\,s then and takes 236\,s now:
 
 \begin{center}
 \small
-\begin{tabular}{lrrr}
+\begin{tabular}{lrrrrr}
 \toprule
-family & sweeps & inputs & share of the word operations \\
+family & sweeps & inputs & share of the word operations & then & now \\
 \midrule
-\texttt{multiplier-circuit-miters} & 12 & 28 to 32 & 4.6\% to 31.5\% \\
-\texttt{datapath-equivalence-checking} & 6 & 28 to 33 & 4.9\% to 26.6\% \\
-\texttt{multiplier-equivalence-checking} & 2 & 32 & 20.5\% to 27.3\% \\
-\texttt{hard-cep} & 1 & 28 & 9.4\% \\
-\texttt{minimum-disagreement-parity} & 2 & 32 to 33 & 56.8\% to 66.8\% \\
-\texttt{lights-out} & 4 & 23 to 24 & 67.5\% to 98.9\% \\
-\texttt{cryptography}, \texttt{graph-coloring}, \texttt{philips} & 3 & 16 to 20 & 38.3\% to 50.2\% \\
+\texttt{multiplier-circuit-miters} & 12 & 28 to 32 & 4.6\% to 31.5\% & 695.4\,s & 129.0\,s \\
+\texttt{datapath-equivalence-checking} & 6 & 28 to 33 & 4.9\% to 26.6\% & 294.7\,s & 42.7\,s \\
+\texttt{multiplier-equivalence-checking} & 2 & 32 & 20.5\% to 27.3\% & 120.6\,s & 19.4\,s \\
+\texttt{hard-cep} & 1 & 28 & 9.4\% & 1.1\,s & 0.1\,s \\
+\texttt{minimum-disagreement-parity} & 2 & 32 to 33 & 56.8\% to 66.8\% & 69.3\,s & 44.0\,s \\
+\texttt{lights-out} & 4 & 23 to 24 & 67.5\% to 98.9\% & 0.7\,s & 0.5\,s \\
+\texttt{cryptography}, \texttt{graph-coloring}, \texttt{philips} & 3 & 16 to 20 & 38.5\% to 51.7\% & 0.3\,s & 0.3\,s \\
+\midrule
+all 30 & & & 26.7\% & 1{,}182.1\,s & 236.0\,s \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-\noindent The certificates are, byte for byte, those of the run for the
-26 ESIM refutations and those of the earlier sweep for the four
-\texttt{lights-out} instances.
+\noindent The share is the sweep's word operations over what every gate
+at every block would be, $9.4 \times 10^{11}$ of $3.5 \times 10^{12}$ in
+all. The 19 sweeps that took 20\,s or more then, 21 to 81\,s, take 8 to
+29\,s: 1.4 to 7.6 times less, 5.6 times at the median. The time falls by
+more than the word operations because the rows are longer as well: the 11
+miters of 32 inputs do 3.2 to 4.1 times fewer word operations and take
+4.7 to 6.4 times less time.
 
 For the 22 sweeps that end at a model the order of the blocks also
-decides where the model is met. They now stop after 1\% to 85\% of the
-patterns, 42\% on average; in the run they stopped after 3\% to 96\%, 37\%
-on average. A block of these circuits costs 30\% to 99\% of its word
-operations: 85\% to 91\% in the 11 \texttt{xor-shifting} circuits, where
-most gates depend on each input. The 22 sweeps cost
-$8.5 \times 10^{11}$ word operations to their models in place of
-$1.1 \times 10^{12}$.
+decides where the model is met. They stop between the first block and
+98.5\% of the patterns, after 40\% on average; in the earlier run they
+stopped after 3\% to 96\%, 37\% on average. A block of these circuits
+costs 30\% to 99\% of its word operations, 85\% to 91\% in the 11
+\texttt{xor-shifting} circuits, where most gates depend on each input.
+sim took 346\,s on the 22 then and takes 230\,s now. 12 of them take
+less time than then and 9 take more, and the longest takes 37\,s where
+it was 56\,s.
 
-Of the three circuits over the work limit, \texttt{mdp-36-10-unsat}
-would cost $7.9 \times 10^{11}$ word operations of $1.3 \times 10^{12}$,
-and the two \texttt{quad\_res} instances $2.5 \times 10^{12}$ of
-$7.3 \times 10^{12}$ and $5.8 \times 10^{12}$ of $1.7 \times 10^{13}$.
-
-These counts are the tactic's own, from running it alone on each formula
-(\path{tools/prototypes/simab}), and do not depend on the machine. The
-times of \S\ref{sec:results} are those of the run, made before this
-change; the sweeps have not been timed again on performance cores.
+The tactic alone on each formula (\path{tools/prototypes/simab}) gives
+the same answers and certificates, and the processor cycles behind these
+times; \path{doc/hydra_star.md} has them. The loops of the sweep are
+plain loops over the words of a row, which the compiler turns into NEON
+instructions. Written by hand with NEON intrinsics, eight words an
+iteration and a cell by bit selection, they make the sweep 1\% to 25\%
+faster on six of these circuits: 8\% to 10\% on two multiplier circuits
+and an \texttt{xor-shifting} circuit, 20\% to 25\% on two circuits with
+cells, and 1\% to 2\% on \texttt{simon-r22-1}. That trial is a patch
+beside the tool and is not in the solver.
 
 \paragraph{The examples.}
 The directory \path{doc/hydra_star_satsuma_solver_examples/} holds the
@@ -1192,12 +1281,12 @@ The list is the one the 2026 main track was scored on, 400 instances;
 the time limit 5000\,s. The machine is an Apple M4 Pro with ten
 performance and four efficiency cores.
 
-\paragraph{The run.} \hs{} at and\_i\_try 3914904, pinned as
-\path{sat_benchmarks/runs/bin/sat.ait-3914904} (sha256
-\texttt{02c87e8e6f219409\ldots}), ran on every instance with all six
+\paragraph{The run.} \hs{} at and\_i\_try 3539a6d, pinned as
+\path{sat_benchmarks/runs/bin/sat.ait-3539a6d} (sha256
+\texttt{4e32f2ea4bf00dc1\ldots}), ran on every instance with all six
 tactics on, one thread, and \texttt{--stop-at-fallthrough}: it stops where
 it would start the engine. Ten jobs ran at a time on the performance cores
-in a shuffled order, 7 minutes in all. Where a tactic decided, its answer
+in a shuffled order, 6 minutes in all, on 30 November. Where a tactic decided, its answer
 and time are the result. Where the stages handed on, the result is
 \sats's on the same formula with \hs's stage time added, a timeout if the
 sum exceeds 5000\,s. \sats's results are those of the paired run of 28
@@ -1205,7 +1294,10 @@ November in \path{doc/hydra_satsuma_solver.pdf}, satsuma-iter+kissat at
 sat 1045f7e; \hcs's are the rerun of its stages on 29 November, scored
 the same way. The scheduler is \path{tools/gbd/duo.py} with
 \texttt{--reuse hydra\_star\_satsuma=satsuma} and \texttt{--copy-results};
-the records are in \path{doc/competition/main_2026_scored_star_full/}.
+the records are in \path{doc/competition/main_2026_scored_star_full2/}.
+The run of 29 November that \S\ref{sec:sim} compares the sweep with is
+the same run with the solver at 3914904; its records are in
+\path{doc/competition/main_2026_scored_star_full/}.
 
 \paragraph{Certification.} Every answer a tactic gave was kept and checked
 outside the solver by \path{tools/gbd/check_certs.py} against the
@@ -1215,8 +1307,8 @@ solver declared for that answer: a model against every clause and with
 with \texttt{drat-trim} and with \texttt{gratgen} then \texttt{gratchk};
 LINP and ESIM with both their checkers. An answer counts as verified when
 every checker accepts. The limit per checker is the competition's
-45{,}000\,s. The checks ran beside the run at background priority on the
-efficiency cores, and on all cores once the run had ended.
+45{,}000\,s. The checks ran after the run, ten answers at a time on all
+14 cores.
 \path{checkers.json} in the records gives each checker's path and sha256.
 
 \section{Results on the scored 2026 list}
@@ -1229,8 +1321,8 @@ efficiency cores, and on all cores once the run had ended.
 \midrule
 \sats{} & 289 & 136 & 153 & 111 & 3230.1 & --- \\
 \hcs{} & 292 & 137 & 155 & 108 & 3151.0 & 3 \\
-\hs{} & 320 & 162 & 158 & 80 & 2319.4 & 31 \\
-\hs, 2026 rules & 317 & 162 & 155 & 83 & 2512.1 & 28 \\
+\hs{} & 321 & 162 & 159 & 79 & 2292.3 & 32 \\
+\hs, 2026 rules & 317 & 162 & 155 & 83 & 2509.5 & 28 \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -1250,7 +1342,7 @@ on, \sats's times with the stage time added.}
 
 \subsection{What the tactics answer}
 
-The tactics answer 76 instances: 48 by sim, 12 by linmod, 10 by the Cook
+The tactics answer 77 instances: 49 by sim, 12 by linmod, 10 by the Cook
 prover, 5 by the XOR stage and 1 by the factoring stage.
 
 \begin{center}
@@ -1258,12 +1350,12 @@ prover, 5 by the XOR stage and 1 by the factoring stage.
 \toprule
 tactic & answer, certificate & instances & median time & range \\
 \midrule
-sim & UNSAT, ESIM & 26 & 57.9\,s & 0.02 to 80.9\,s \\
-sim & SAT, model & 22 & 8.0\,s & 0.02 to 55.9\,s \\
-linmod & SAT, model & 12 & 0.04\,s & 0.03 to 0.05\,s \\
-Cook prover & UNSAT, VeriPB & 10 & 0.10\,s & up to 0.1\,s \\
-XOR stage & UNSAT, VeriPB & 4 & 0.19\,s & 0.12 to 0.36\,s \\
-XOR stage & SAT, model & 1 & 0.01\,s & \\
+sim & UNSAT, ESIM & 27 & 10.8\,s & 0.01 to 258.3\,s \\
+sim & SAT, model & 22 & 7.9\,s & under 0.01 to 37.3\,s \\
+linmod & SAT, model & 12 & 0.04\,s & 0.04 to 0.05\,s \\
+Cook prover & UNSAT, VeriPB & 10 & 0.09\,s & up to 0.13\,s \\
+XOR stage & UNSAT, VeriPB & 4 & 0.14\,s & 0.08 to 0.34\,s \\
+XOR stage & SAT, model & 1 & under 0.01\,s & \\
 factoring & SAT, model & 1 & 0.06\,s & \\
 \bottomrule
 \end{tabular}
@@ -1278,18 +1370,18 @@ the tactics answer sooner:
 \toprule
 family & answered & new & sooner & time saved & tactic \\
 \midrule
-\texttt{multiplier-circuit-miters} & 12 of 12 & 0 & 12 & 28{,}903\,s & sim, UNSAT \\
-\texttt{datapath-equivalence-checking} & 6 of 6 & 0 & 6 & 15{,}974\,s & sim, UNSAT \\
+\texttt{multiplier-circuit-miters} & 12 of 12 & 0 & 12 & 29{,}469\,s & sim, UNSAT \\
+\texttt{datapath-equivalence-checking} & 6 of 6 & 0 & 6 & 16{,}226\,s & sim, UNSAT \\
 \texttt{linear-equations} & 12 of 12 & 12 & 0 & & linmod, SAT \\
 \texttt{xor-shifting} & 11 of 11 & 11 & 0 & & sim, SAT \\
 \texttt{lights-out} & 7 of 7 & 2 & 5 & 1{,}788\,s & XOR stage, sim \\
-\texttt{minimal-disagreement-parity} & 2 of 2 & 1 & 1 & 4{,}229\,s & sim, SAT \\
-\texttt{minimum-disagreement-parity} & 3 of 4 & 2 & 1 & 2{,}741\,s & sim \\
-\texttt{multiplier-equivalence-checking} & 2 of 2 & 0 & 2 & 1{,}051\,s & sim, UNSAT \\
+\texttt{minimal-disagreement-parity} & 2 of 2 & 1 & 1 & 4{,}267\,s & sim, SAT \\
+\texttt{minimum-disagreement-parity} & 4 of 4 & 3 & 1 & 2{,}745\,s & sim \\
+\texttt{multiplier-equivalence-checking} & 2 of 2 & 0 & 2 & 1{,}152\,s & sim, UNSAT \\
 \texttt{exam-scheduling} & 6 of 12 & 0 & 6 & 4\,s & Cook, UNSAT \\
 \texttt{clique-coloring}, \texttt{sudoku-php} & 4 of 4 & 0 & 4 & 1\,s & Cook, UNSAT \\
 \texttt{cryptography-simon} & 2 of 2 & 0 & 0 & & sim, SAT \\
-\texttt{tseitin-formulas}, \texttt{crafted-cec} & 2 of 3 & 0 & 2 & 158\,s & sim, SAT \\
+\texttt{tseitin-formulas}, \texttt{crafted-cec} & 2 of 3 & 0 & 2 & 160\,s & sim, SAT \\
 \texttt{philips}, \texttt{cryptography}, \texttt{graph-coloring} & 3 of 33 & 0 & 3 & 139\,s & sim, UNSAT \\
 \texttt{hard-cep} & 1 of 1 & 1 & 0 & & sim, UNSAT \\
 \texttt{prime-factoring} & 1 of 2 & 1 & 0 & & sim, SAT \\
@@ -1301,51 +1393,54 @@ family & answered & new & sooner & time saved & tactic \\
 
 \subsection{New answers}
 
-31 instances that \sats{} leaves unsolved are answered, in 0.01 to 56\,s:
+32 instances that \sats{} leaves unsolved are answered, in under 0.01 to
+258\,s:
 
 \begin{itemize}
 \item \texttt{linear-equations}, all 12, by linmod in under 0.05\,s each.
   In 2026 only LymphoSAT solved them.
-\item \texttt{xor-shifting}, all 11, by sim with 32 inputs, in 1.2 to
-  56\,s. In 2026 the experimental-track kissat-sup solved all 11, in 192
+\item \texttt{xor-shifting}, all 11, by sim with 32 inputs, in 0.4 to
+  37\,s. In 2026 the experimental-track kissat-sup solved all 11, in 192
   to 1{,}581\,s, and main-track entrants solved two.
-\item \texttt{par32-4-c}, SAT by sim in 5.6\,s, which five 2026 entrants
-  solved, and \texttt{toughsat\_factoring\_inf}, SAT by sim in 0.65\,s,
+\item \texttt{par32-4-c}, SAT by sim in 7.3\,s, which five 2026 entrants
+  solved, and \texttt{toughsat\_factoring\_inf}, SAT by sim in 0.39\,s,
   which two solved.
-\item \texttt{mdp-32-12-unsat} and \texttt{mdp-32-14-unsat}, parity with
-  noise, refuted by sim in 21 and 48\,s, and \texttt{fastlec\_cep\_14\_T27\_58},
-  an equivalence check, in 1.1\,s. No 2026 entrant gave a verified answer
-  on these three; the experimental kissat-sup claimed UNSAT on each without
-  a proof.
+\item \texttt{mdp-32-12-unsat}, \texttt{mdp-32-14-unsat} and
+  \texttt{mdp-36-10-unsat}, parity with noise, refuted by sim in 15, 29
+  and 258\,s, and \texttt{fastlec\_cep\_14\_T27\_58}, an equivalence
+  check, in 0.11\,s. No 2026 entrant gave a verified answer on these
+  four. The experimental kissat-sup claimed UNSAT without a proof on three
+  of them, and no entrant answered \texttt{mdp-36-10-unsat}.
 \item The XOR stage's three of \hcs: \texttt{two-trees-1023v} and two
   \texttt{lights-out} refutations.
 \end{itemize}
 
-\noindent \texttt{mdp-36-10-unsat}, which sim refuted in 1{,}133\,s on
-four threads in an earlier scan, is not attempted: on one thread its
-$2^{36}$ patterns exceed the sweep's work limit.
+\noindent \texttt{mdp-36-10-unsat} is answered since the work limit
+counts the sweep as it is made (\S\ref{sec:sim}). With every gate
+counted at every block its $2^{36}$ patterns were over the limit on one
+thread, and the run of 29 November left it to the engine.
 
 \subsection{Sooner and later answers}
 
-On 43 instances both solve, the tactics answer sooner, 54{,}991\,s sooner
+On 43 instances both solve, the tactics answer sooner, 55{,}955\,s sooner
 in all. The largest gains are the equivalence checks: the 12 multiplier
 miters and 6 datapath instances that \sats{} solves in 1{,}803 to
-3{,}249\,s are refuted by sim in 0.8 to 81\,s, and \texttt{par32-4}, which
-\sats{} solves in 4{,}276\,s, is SAT by sim in 47\,s.
+3{,}249\,s are refuted by sim in 0.05 to 13\,s, and \texttt{par32-4}, which
+\sats{} solves in 4{,}276\,s, is SAT by sim in 8.6\,s.
 
 Two answers come later: \texttt{simon-r20-0} and \texttt{simon-r22-1}, SAT
-by sim in 53 and 39\,s, which \sats{} solves in 0.3\,s. sim runs before
+by sim in 27 and 16\,s, which \sats{} solves in 0.3\,s. sim runs before
 the engine and sweeps until it finds a model; on these two the engine is
-faster. Together they cost 91\,s, 0.2 PAR-2 points.
+faster. Together they cost 42\,s, 0.1 PAR-2 points.
 
 \subsection{What the stages cost where they hand on}
 \label{sec:overhead}
 
-On the 324 instances the stages hand on, the stage time, parse included,
-is 492\,s in all: median 0.55\,s, 90th percentile 5.1\,s, 99th 9.2\,s,
-largest 15.1\,s on \texttt{baseballcover11with22\_and2positions}, which
+On the 323 instances the stages hand on, the stage time, parse included,
+is 483\,s in all: median 0.53\,s, 90th percentile 4.9\,s, 99th 9.0\,s,
+largest 14.4\,s on \texttt{baseballcover11with22\_and2positions}, which
 is mostly reading its 7.2 million clauses. On the 244 of them \sats{}
-solves, it adds 326\,s, 0.81 PAR-2 points, and no instance moves past the
+solves, it adds 319\,s, 0.80 PAR-2 points, and no instance moves past the
 time limit.
 
 \begin{center}
@@ -1353,18 +1448,18 @@ time limit.
 \toprule
 part of the stage time on hand-offs & instances & total & median & largest \\
 \midrule
-sim, reading the circuit before it declines & 143 & 98.3\,s & 0.35\,s & 6.1\,s \\
-XOR stage & 155 & 62.2\,s & 0.03\,s & 8.9\,s \\
-factoring stage & 268 & 7.1\,s & 0.3\,ms & 0.6\,s \\
-profile & 324 & 5.4\,s & 1.0\,ms & 0.35\,s \\
+sim, reading the circuit before it declines & 142 & 95.8\,s & 0.34\,s & 6.0\,s \\
+XOR stage & 154 & 59.6\,s & 0.03\,s & 8.6\,s \\
+factoring stage & 267 & 7.1\,s & 0.3\,ms & 0.6\,s \\
+profile & 323 & 5.5\,s & 1.0\,ms & 0.43\,s \\
 linmod & 18 & under 0.1\,s & & \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \noindent The rest is parsing and the Cook and circuit stages' tests. On
-the same 324 instances \hcs's stages take 355\,s, median 0.18\,s, so the
-new tactics add 137\,s, a median of 0.14\,s per instance and at most
+the same 323 instances \hcs's stages take 355\,s, median 0.18\,s, so the
+new tactics add 128\,s, a median of 0.14\,s per instance and at most
 6.1\,s; this includes the timing noise between two runs. sim declines a
 circuit too large for its work limit before it sweeps, so no hand-off
 followed a long sweep.
@@ -1373,35 +1468,36 @@ These figures bound the cost from above. \sats's records give no time
 before its engine starts, so the stage time is added to \sats's whole
 time, parse included.
 
-The PAR-2 difference from \sats, $-910.8$, is $-911.6$ from the tactics'
+The PAR-2 difference from \sats, $-937.8$, is $-938.6$ from the tactics'
 answers and $+0.8$ from the hand-offs.
 
 \subsection{Under the 2026 rules}
 \label{sec:rules}
 
 The 2026 main track accepts VeriPB, DPR and GRAT proofs, not LINP or
-ESIM. Every linmod answer here is SAT, so only sim's 26 refutations are
+ESIM. Every linmod answer here is SAT, so only sim's 27 refutations are
 affected. With \texttt{--no-sim-unsat} sim sweeps, finds no pattern and
 hands on; the result is then \sats's with the sweep's time added. 23 of
-the 26 are still solved, in 17 to 3{,}314\,s; the three no entrant
-verified time out. \hs{} then answers 317, PAR-2 2512.1: 28 more than
-\sats, and 718 PAR-2 points below it.
+the 27 are still solved, in 17 to 3{,}260\,s; the four no entrant
+verified time out. \hs{} then answers 317, PAR-2 2509.5: 28 more than
+\sats, and 721 PAR-2 points below it.
 In this setting the sweep of an unsatisfiable circuit is pure cost, up to
-81\,s here, and it would be skipped by a policy that sweeps only where the
+258\,s here, and it would be skipped by a policy that sweeps only where the
 engine is likely to fail; that is open.
 
 \subsection{Against the 2026 field}
 
 The organizers' results give 354 instances with a verified answer from
-some entrant, and 276 for the winner on the competition's machines. Three
-of \hs's 320 answers have no verified answer from any entrant:
-\texttt{mdp-32-12-unsat}, \texttt{mdp-32-14-unsat} and
-\texttt{fastlec\_cep\_14\_T27\_58}, all ESIM refutations.
+some entrant, and 276 for the winner on the competition's machines. Four
+of \hs's 321 answers have no verified answer from any entrant:
+\texttt{mdp-32-12-unsat}, \texttt{mdp-32-14-unsat},
+\texttt{mdp-36-10-unsat} and \texttt{fastlec\_cep\_14\_T27\_58}, all ESIM
+refutations.
 
 \section{Certification of the stage answers}
 \label{sec:certs}
 
-All 76 stage answers are verified by every checker for the format the
+All 77 stage answers are verified by every checker for the format the
 solver declared, and no checker rejected any.
 
 \begin{center}
@@ -1409,11 +1505,11 @@ solver declared, and no checker rejected any.
 \toprule
 answers & checker & answers & median & largest & total \\
 \midrule
-SAT, model & clause by clause, \path{check_certs.py} & 36 & 0.01\,s & 0.2\,s & 1\,s \\
- & \texttt{gratchk sat} & 36 & 0.02\,s & 0.2\,s & 2\,s \\
-UNSAT, VeriPB & \texttt{veripb} & 14 & 0.65\,s & 5.0\,s & 13\,s \\
-UNSAT, ESIM & \texttt{esim\_check}, Lean & 26 & 191\,s & 288\,s & 4{,}368\,s \\
- & \texttt{esim\_check\_rs}, Verus & 26 & 236\,s & 352\,s & 4{,}959\,s \\
+SAT, model & clause by clause, \path{check_certs.py} & 36 & 0.02\,s & 0.2\,s & 2\,s \\
+ & \texttt{gratchk sat} & 36 & 0.01\,s & 0.3\,s & 2\,s \\
+UNSAT, VeriPB & \texttt{veripb} & 14 & 0.40\,s & 3.9\,s & 11\,s \\
+UNSAT, ESIM & \texttt{esim\_check}, Lean & 27 & 233\,s & 752\,s & 5{,}201\,s \\
+ & \texttt{esim\_check\_rs}, Verus & 27 & 258\,s & 1{,}676\,s & 7{,}812\,s \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -1422,17 +1518,23 @@ UNSAT, ESIM & \texttt{esim\_check}, Lean & 26 & 191\,s & 288\,s & 4{,}368\,s \\
 stage's 4. No answer of this run is a LINP or DRAT refutation: every
 linmod answer is SAT, and the circuit stage decided nothing.
 
-The times are wall-clock times as the checks ran: the first 17 answers at
-background priority on the efficiency cores beside the run, the rest with
-up to ten checks at once on all 14 cores, each Lean check with its 64
-tasks. That oversubscribes the machine, so they show what certification
-cost here and not what each checker costs alone. Alone, on certificates
-of five of these instances from earlier runs, \texttt{esim\_check\_rs}
-took 99 to 232\,s on one core, 2.4
-to 4.7 times sim's time on the same instance, and \texttt{esim\_check}
-took 35 to 106\,s on all cores, 432 to 1{,}317\,s of processor time
-(\path{doc/hydra_star.md}). All of this is far inside the competition's
+The times are wall-clock times as the checks ran, after the run: ten
+answers at a time on all 14 cores, an answer's Lean check and then its
+Verus check, each Lean check with its 64 tasks. That oversubscribes the
+machine, so they show what certification cost here and not what each
+checker costs alone. Alone, on certificates of five of these instances
+from earlier runs, \texttt{esim\_check\_rs} took 99 to 232\,s on one
+core, and \texttt{esim\_check} took 35 to 106\,s on all cores, 432 to
+1{,}317\,s of processor time (\path{doc/hydra_star.md}). The last check
+to end, Verus on \texttt{mdp-36-10-unsat}, had a core to itself for most
+of its 1{,}676\,s. All of this is far inside the competition's
 45{,}000\,s per proof.
+
+A check repeats the sweep with every gate under every pattern, as the
+solver did until 30 November. The solve no longer does, so a check now
+costs many times its solve: on the 20 refutations whose solve took 5\,s
+or more, the Lean check took 2.9 to 36 times the solve and the Verus
+check 6.5 to 47 times, as timed here.
 
 \begin{center}
 \small
@@ -1440,55 +1542,63 @@ took 35 to 106\,s on all cores, 432 to 1{,}317\,s of processor time
 \toprule
 ESIM refutation & inputs & gates & certificate & solve & Lean check & Verus check \\
 \midrule
-\texttt{16\_16\_booth\_dadda\_mapped\ldots} & 32 & 2{,}915 & 98\,KB & 64.7\,s & 276.9\,s & 249.1\,s \\
-\texttt{16\_16\_booth\_dadda\_origin\ldots} & 32 & 2{,}744 & 95\,KB & 55.9\,s & 280.5\,s & 225.6\,s \\
-\texttt{bdmbwm\_28\_94} & 32 & 2{,}332 & 78\,KB & 54.1\,s & 251.0\,s & 183.5\,s \\
-\texttt{bdmdm\_28\_1} & 32 & 3{,}004 & 101\,KB & 61.6\,s & 288.0\,s & 325.8\,s \\
-\texttt{bdoawm\_28\_4} & 32 & 2{,}893 & 98\,KB & 72.4\,s & 285.5\,s & 244.8\,s \\
-\texttt{bdobwm\_28\_54} & 32 & 2{,}532 & 85\,KB & 63.1\,s & 271.5\,s & 181.3\,s \\
-\texttt{bdodo\_28\_6} & 32 & 2{,}721 & 92\,KB & 67.3\,s & 273.4\,s & 203.9\,s \\
-\texttt{bwmdm\_28\_2} & 32 & 3{,}049 & 102\,KB & 73.5\,s & 286.1\,s & 332.5\,s \\
-\texttt{bwoadm\_28\_5} & 32 & 2{,}881 & 98\,KB & 59.9\,s & 285.5\,s & 238.6\,s \\
-\texttt{bwoawm\_28\_5} & 32 & 2{,}915 & 99\,KB & 64.3\,s & 286.0\,s & 264.0\,s \\
-\texttt{bwobdm\_28\_56} & 32 & 2{,}467 & 83\,KB & 53.5\,s & 111.4\,s & 351.7\,s \\
-\texttt{bwodm\_28\_5} & 32 & 2{,}893 & 98\,KB & 70.8\,s & 171.7\,s & 308.4\,s \\
-\texttt{bwodo\_28\_7} & 32 & 2{,}743 & 93\,KB & 54.2\,s & 168.4\,s & 279.0\,s \\
-\texttt{dobdm\_14\_1} & 28 & 1{,}004 & 31\,KB & 1.1\,s & 3.1\,s & 12.3\,s \\
-\texttt{factorize-1022117} & 20 & 2{,}454 & 83\,KB & 0.04\,s & 0.1\,s & 0.1\,s \\
-\texttt{fastlec\_cep\_14\_T27\_58} & 28 & 1{,}070 & 34\,KB & 1.1\,s & 4.0\,s & 27.5\,s \\
-\texttt{gus-md5-08} & 16 & 69{,}381 & 2{,}986\,KB & 4.8\,s & 3.4\,s & 0.4\,s \\
-\texttt{marijn-philips} & 20 & 1{,}371 & 46\,KB & 0.02\,s & 0.1\,s & 0.03\,s \\
-\texttt{mdp-32-12-unsat} & 32 & 953 & 47\,KB & 21.3\,s & 85.6\,s & 232.7\,s \\
-\texttt{mdp-32-14-unsat} & 33 & 946 & 47\,KB & 48.0\,s & 159.9\,s & 256.0\,s \\
-\texttt{sbdp4\_136\_2} & 33 & 1{,}722 & 72\,KB & 71.1\,s & 242.2\,s & 277.1\,s \\
-\texttt{sbdp4\_138} & 32 & 2{,}693 & 92\,KB & 65.3\,s & 179.1\,s & 210.5\,s \\
-\texttt{sbdp4\_138\_2} & 33 & 1{,}722 & 72\,KB & 75.8\,s & 242.0\,s & 261.9\,s \\
-\texttt{sbdp4\_140\_2} & 33 & 1{,}722 & 72\,KB & 80.9\,s & 202.0\,s & 256.8\,s \\
-\texttt{sbdp4\_61\_2} & 28 & 613 & 23\,KB & 0.8\,s & 6.5\,s & 10.8\,s \\
-\texttt{sbdp4\_65} & 28 & 950 & 30\,KB & 0.9\,s & 4.5\,s & 24.1\,s \\
+\texttt{16\_16\_booth\_dadda\_mapped\ldots} & 32 & 2{,}915 & 98\,KB & 11.4\,s & 288.2\,s & 258.5\,s \\
+\texttt{16\_16\_booth\_dadda\_origin\ldots} & 32 & 2{,}744 & 95\,KB & 8.1\,s & 292.7\,s & 237.7\,s \\
+\texttt{bdmbwm\_28\_94} & 32 & 2{,}332 & 78\,KB & 11.3\,s & 262.8\,s & 182.3\,s \\
+\texttt{bdmdm\_28\_1} & 32 & 3{,}004 & 101\,KB & 13.1\,s & 296.9\,s & 314.4\,s \\
+\texttt{bdoawm\_28\_4} & 32 & 2{,}893 & 98\,KB & 12.7\,s & 296.7\,s & 253.9\,s \\
+\texttt{bdobwm\_28\_54} & 32 & 2{,}532 & 85\,KB & 11.3\,s & 282.9\,s & 184.1\,s \\
+\texttt{bdodo\_28\_6} & 32 & 2{,}721 & 92\,KB & 10.5\,s & 284.7\,s & 212.6\,s \\
+\texttt{bwmdm\_28\_2} & 32 & 3{,}049 & 102\,KB & 13.1\,s & 294.5\,s & 328.5\,s \\
+\texttt{bwoadm\_28\_5} & 32 & 2{,}881 & 98\,KB & 12.2\,s & 293.8\,s & 249.2\,s \\
+\texttt{bwoawm\_28\_5} & 32 & 2{,}915 & 99\,KB & 11.6\,s & 295.7\,s & 261.5\,s \\
+\texttt{bwobdm\_28\_56} & 32 & 2{,}467 & 83\,KB & 10.8\,s & 89.1\,s & 478.3\,s \\
+\texttt{bwodm\_28\_5} & 32 & 2{,}893 & 98\,KB & 13.4\,s & 133.0\,s & 474.1\,s \\
+\texttt{bwodo\_28\_7} & 32 & 2{,}743 & 93\,KB & 8.9\,s & 153.1\,s & 415.9\,s \\
+\texttt{dobdm\_14\_1} & 28 & 1{,}004 & 31\,KB & 0.05\,s & 2.4\,s & 11.0\,s \\
+\texttt{factorize-1022117} & 20 & 2{,}454 & 83\,KB & 0.03\,s & 0.1\,s & 0.05\,s \\
+\texttt{fastlec\_cep\_14\_T27\_58} & 28 & 1{,}070 & 34\,KB & 0.1\,s & 3.1\,s & 26.5\,s \\
+\texttt{gus-md5-08} & 16 & 69{,}381 & 2{,}986\,KB & 4.7\,s & 2.4\,s & 0.2\,s \\
+\texttt{marijn-philips} & 20 & 1{,}371 & 46\,KB & 0.01\,s & 0.08\,s & 0.04\,s \\
+\texttt{mdp-32-12-unsat} & 32 & 953 & 47\,KB & 15.1\,s & 84.4\,s & 301.5\,s \\
+\texttt{mdp-32-14-unsat} & 33 & 946 & 47\,KB & 28.9\,s & 165.7\,s & 381.8\,s \\
+\texttt{mdp-36-10-unsat} & 36 & 1{,}214 & 61\,KB & 258.3\,s & 752.0\,s & 1{,}676.0\,s \\
+\texttt{sbdp4\_136\_2} & 33 & 1{,}722 & 72\,KB & 10.2\,s & 261.9\,s & 425.1\,s \\
+\texttt{sbdp4\_138} & 32 & 2{,}693 & 92\,KB & 11.1\,s & 186.2\,s & 327.2\,s \\
+\texttt{sbdp4\_138\_2} & 33 & 1{,}722 & 72\,KB & 10.5\,s & 242.3\,s & 400.8\,s \\
+\texttt{sbdp4\_140\_2} & 33 & 1{,}722 & 72\,KB & 10.7\,s & 232.6\,s & 398.9\,s \\
+\texttt{sbdp4\_61\_2} & 28 & 613 & 23\,KB & 0.1\,s & 1.9\,s & 5.4\,s \\
+\texttt{sbdp4\_65} & 28 & 950 & 30\,KB & 0.05\,s & 1.9\,s & 6.2\,s \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \noindent A certificate is linear in the gates it names: 23 to 102\,KB for
-the circuits of 20 to 33 inputs, and 3\,MB for \texttt{gus-md5-08}'s
-69{,}381 gates on 16 inputs. Its check repeats the sweep, so its cost grows as
-$2^n$ times the gates, like the solve's.
+the circuits of 20 to 36 inputs, and 3\,MB for \texttt{gus-md5-08}'s
+69{,}381 gates on 16 inputs. Its check repeats the sweep with every gate
+under every pattern, so its cost grows as $2^n$ times the gates.
 
 \section{Conclusions and next steps}
 
 \begin{itemize}
-\item The two tactics answer 76 instances, 31 of them new against the
+\item The two tactics answer 77 instances, 32 of them new against the
   2026 winner, and cost 0.8 PAR-2 points where they hand on. linmod is
   free; sim's reading of circuits it then declines is most of the cost.
-\item With per-answer certifiers, \hs{} answers 320 of 400 against
+\item With per-answer certifiers, \hs{} answers 321 of 400 against
   \sats's 289. Under the 2026 rules it answers 317.
 \item sim before the engine can lose time on instances the engine solves
   at once, as on the two \texttt{simon} instances. A short engine probe
   before a long sweep would bound that.
 \item Every stage answer checks out with every checker for its format:
-  36 models, 14 VeriPB refutations and 26 ESIM refutations, the last in
+  36 models, 14 VeriPB refutations and 27 ESIM refutations, the last in
   both Lean and Verus.
+\item sim's sweep goes from block to block, with rows of 128 words. The
+  30 sweeps that exhaust the patterns take 236\,s where they took
+  1{,}182\,s the day before, and \texttt{mdp-36-10-unsat} is refuted on
+  one thread. The checkers still evaluate every gate under every pattern,
+  so a check costs 3 to 47 times its solve. Going from block to block in
+  a checker needs a proof that a gate's words do not change when no input
+  it depends on does.
 \item For the competition, LINP and ESIM with their checkers and
   soundness proofs are the material to send the organizers.
 \end{itemize}

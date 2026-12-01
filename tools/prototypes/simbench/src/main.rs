@@ -9,7 +9,8 @@
 //!
 //! FORM: solver (the loops of src/hydra_star/sim.rs, copied), kinds (the
 //! same loops with AND/OR gates decoded to one operation each), neon
-//! (explicit NEON, two words an instruction, unchecked rows).
+//! (explicit NEON, two words an instruction, unchecked rows), neon8 (the
+//! same, eight words an iteration with the loads before the stores).
 use std::arch::aarch64::*;
 use std::time::Instant;
 
@@ -327,6 +328,57 @@ unsafe fn block_neon(gates: &[Gate], sig: *mut u64, w: usize) {
     }
 }
 
+/// Explicit NEON, eight words an iteration where the row has them, the four loads of each
+/// argument before the four stores.  `w` is even.
+unsafe fn block_neon8(gates: &[Gate], sig: *mut u64, w: usize) {
+    for g in gates {
+        let o = sig.add(g.o as usize * w);
+        let a = sig.add(g.a as usize * w) as *const u64;
+        let b = sig.add(g.b as usize * w) as *const u64;
+        let c = sig.add(g.c as usize * w) as *const u64;
+        let d = sig.add(g.d as usize * w) as *const u64;
+        // rows of 1, 2, 3 and 4 arguments
+        macro_rules! rows {
+            ([$($p:ident),+] |$($x:ident),+| $e:expr) => {{
+                let f = |$($x: uint64x2_t),+| -> uint64x2_t { $e };
+                let mut i = 0;
+                while i + 8 <= w {
+                    let r0 = f($(vld1q_u64($p.add(i))),+);
+                    let r1 = f($(vld1q_u64($p.add(i + 2))),+);
+                    let r2 = f($(vld1q_u64($p.add(i + 4))),+);
+                    let r3 = f($(vld1q_u64($p.add(i + 6))),+);
+                    vst1q_u64(o.add(i), r0);
+                    vst1q_u64(o.add(i + 2), r1);
+                    vst1q_u64(o.add(i + 4), r2);
+                    vst1q_u64(o.add(i + 6), r3);
+                    i += 8;
+                }
+                while i < w {
+                    vst1q_u64(o.add(i), f($(vld1q_u64($p.add(i))),+));
+                    i += 2;
+                }
+            }};
+        }
+        let not = |x: uint64x2_t| vreinterpretq_u64_u8(vmvnq_u8(vreinterpretq_u8_u64(x)));
+        match g.op {
+            Op::And => rows!([a, b] |x, y| vandq_u64(x, y)),
+            Op::Or => rows!([a, b] |x, y| vorrq_u64(x, y)),
+            Op::Bic => rows!([a, b] |x, y| vbicq_u64(x, y)),
+            Op::Orn => rows!([a, b] |x, y| vornq_u64(x, y)),
+            Op::Nand => rows!([a, b] |x, y| not(vandq_u64(x, y))),
+            Op::Nor => rows!([a, b] |x, y| not(vorrq_u64(x, y))),
+            Op::Xor => rows!([a, b] |x, y| veorq_u64(x, y)),
+            Op::Xnor => rows!([a, b] |x, y| not(veorq_u64(x, y))),
+            Op::Buf => rows!([a] |x| x),
+            Op::Not => rows!([a] |x| not(x)),
+            Op::Xor3 => rows!([a, b, c] |x, y, z| veor3q_u64(x, y, z)),
+            Op::Xnor3 => rows!([a, b, c] |x, y, z| not(veor3q_u64(x, y, z))),
+            Op::Lut3(t) => rows!([a, b, c] |x, y, z| lut3_neon(t as u16, 0, x, y, z)),
+            Op::Lut4(t) => rows!([a, b, c, d] |x, y, z, u| vbslq_u64(u, lut3_neon(t, 8, x, y, z), lut3_neon(t, 0, x, y, z))),
+        }
+    }
+}
+
 extern "C" {
     fn clock_gettime_nsec_np(clock_id: u32) -> u64;
 }
@@ -348,6 +400,7 @@ fn pass(c: &Circuit, gates: &[Gate], form: &str, lw: usize, words_log2: usize, s
             "solver" => block_solver(c, sig, w),
             "kinds" => block_kinds(gates, &c.luts, sig, w),
             "neon" => unsafe { block_neon(gates, sig.as_mut_ptr(), w) },
+            "neon8" => unsafe { block_neon8(gates, sig.as_mut_ptr(), w) },
             _ => panic!("form"),
         }
         // fold the outputs of about 32 gates spread over the circuit into the checksum, as a sum
@@ -367,7 +420,7 @@ fn pass(c: &Circuit, gates: &[Gate], form: &str, lw: usize, words_log2: usize, s
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 5 {
-        eprintln!("usage: simbench CERT.esim WORDS_LOG2 ROUNDS FORM:LW ...   (FORM: solver, kinds, neon)");
+        eprintln!("usage: simbench CERT.esim WORDS_LOG2 ROUNDS FORM:LW ...   (FORM: solver, kinds, neon, neon8)");
         std::process::exit(2);
     }
     let c = parse(&std::fs::read_to_string(&args[1]).expect("certificate"));
@@ -382,7 +435,7 @@ fn main() {
         let (form, lw) = a.split_once(':').expect("FORM:LW");
         let lw: usize = lw.parse().unwrap();
         let w = 1usize << lw;
-        assert!(form != "neon" || w >= 2, "the neon form needs two words a block");
+        assert!(!form.starts_with("neon") || w >= 2, "the neon forms need two words a block");
         let mut sig = vec![0u64; c.nsig * w];
         for &(v, b) in &c.consts {
             sig[v as usize * w..(v as usize + 1) * w].fill(if b { !0 } else { 0 });

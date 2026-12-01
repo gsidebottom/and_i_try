@@ -1,0 +1,59 @@
+== bwmdm_28_2.sanitized
+solver  lw=4 w=  16 block=  385 KiB gates=3049 ops=4.995e7 cpu=0.0219s wall=0.0219s rate=2.281e9/s sum=c37b50916bce78a3
+solver  lw=5 w=  32 block=  770 KiB gates=3049 ops=4.995e7 cpu=0.0134s wall=0.0134s rate=3.742e9/s sum=c37b50916bce78a3
+solver  lw=6 w=  64 block= 1541 KiB gates=3049 ops=4.995e7 cpu=0.0106s wall=0.0106s rate=4.702e9/s sum=c37b50916bce78a3
+solver  lw=7 w= 128 block= 3083 KiB gates=3049 ops=4.995e7 cpu=0.0100s wall=0.0100s rate=5.008e9/s sum=c37b50916bce78a3
+solver  lw=8 w= 256 block= 6166 KiB gates=3049 ops=4.995e7 cpu=0.0100s wall=0.0100s rate=5.009e9/s sum=c37b50916bce78a3
+solver  lw=9 w= 512 block=12332 KiB gates=3049 ops=4.995e7 cpu=0.0116s wall=0.0116s rate=4.303e9/s sum=c37b50916bce78a3
+neon    lw=4 w=  16 block=  385 KiB gates=3049 ops=4.995e7 cpu=0.0164s wall=0.0164s rate=3.047e9/s sum=c37b50916bce78a3
+neon    lw=5 w=  32 block=  770 KiB gates=3049 ops=4.995e7 cpu=0.0138s wall=0.0138s rate=3.620e9/s sum=c37b50916bce78a3
+neon    lw=6 w=  64 block= 1541 KiB gates=3049 ops=4.995e7 cpu=0.0116s wall=0.0116s rate=4.312e9/s sum=c37b50916bce78a3
+neon    lw=7 w= 128 block= 3083 KiB gates=3049 ops=4.995e7 cpu=0.0109s wall=0.0109s rate=4.584e9/s sum=c37b50916bce78a3
+neon    lw=8 w= 256 block= 6166 KiB gates=3049 ops=4.995e7 cpu=0.0107s wall=0.0107s rate=4.667e9/s sum=c37b50916bce78a3
+neon    lw=9 w= 512 block=12332 KiB gates=3049 ops=4.995e7 cpu=0.0108s wall=0.0108s rate=4.614e9/s sum=c37b50916bce78a3
+neon8   lw=4 w=  16 block=  385 KiB gates=3049 ops=4.995e7 cpu=0.0125s wall=0.0125s rate=3.999e9/s sum=c37b50916bce78a3
+neon8   lw=5 w=  32 block=  770 KiB gates=3049 ops=4.995e7 cpu=0.0112s wall=0.0112s rate=4.473e9/s sum=c37b50916bce78a3
+neon8   lw=6 w=  64 block= 1541 KiB gates=3049 ops=4.995e7 cpu=0.0097s wall=0.0097s rate=5.173e9/s sum=c37b50916bce78a3
+neon8   lw=7 w= 128 block= 3083 KiB gates=3049 ops=4.995e7 cpu=0.0094s wall=0.0094s rate=5.322e9/s sum=c37b50916bce78a3
+neon8   lw=8 w= 256 block= 6166 KiB gates=3049 ops=4.995e7 cpu=0.0094s wall=0.0094s rate=5.307e9/s sum=c37b50916bce78a3
+neon8   lw=9 w= 512 block=12332 KiB gates=3049 ops=4.995e7 cpu=0.0106s wall=0.0106s rate=4.702e9/s sum=c37b50916bce78a3
+== mdp-32-12-unsat
+solver  lw=4 w=  16 block=  123 KiB gates=953 ops=1.561e7 cpu=0.0080s wall=0.0080s rate=1.946e9/s sum=fe4b6fe19b2c819e
+solver  lw=5 w=  32 block=  246 KiB gates=953 ops=1.561e7 cpu=0.0054s wall=0.0054s rate=2.895e9/s sum=fe4b6fe19b2c819e
+solver  lw=6 w=  64 block=  493 KiB gates=953 ops=1.561e7 cpu=0.0047s wall=0.0047s rate=3.346e9/s sum=fe4b6fe19b2c819e
+solver  lw=7 w= 128 block=  986 KiB gates=953 ops=1.561e7 cpu=0.0044s wall=0.0044s rate=3.537e9/s sum=fe4b6fe19b2c819e
+solver  lw=8 w= 256 block= 1972 KiB gates=953 ops=1.561e7 cpu=0.0044s wall=0.0044s rate=3.511e9/s sum=fe4b6fe19b2c819e
+solver  lw=9 w= 512 block= 3944 KiB gates=953 ops=1.561e7 cpu=0.0048s wall=0.0048s rate=3.232e9/s sum=fe4b6fe19b2c819e
+neon    lw=4 w=  16 block=  123 KiB gates=953 ops=1.561e7 cpu=0.0055s wall=0.0055s rate=2.823e9/s sum=fe4b6fe19b2c819e
+neon    lw=5 w=  32 block=  246 KiB gates=953 ops=1.561e7 cpu=0.0051s wall=0.0051s rate=3.056e9/s sum=fe4b6fe19b2c819e
+neon    lw=6 w=  64 block=  493 KiB gates=953 ops=1.561e7 cpu=0.0045s wall=0.0045s rate=3.465e9/s sum=fe4b6fe19b2c819e
+neon    lw=7 w= 128 block=  986 KiB gates=953 ops=1.561e7 cpu=0.0043s wall=0.0043s rate=3.673e9/s sum=fe4b6fe19b2c819e
+neon    lw=8 w= 256 block= 1972 KiB gates=953 ops=1.561e7 cpu=0.0041s wall=0.0041s rate=3.818e9/s sum=fe4b6fe19b2c819e
+neon    lw=9 w= 512 block= 3944 KiB gates=953 ops=1.561e7 cpu=0.0043s wall=0.0043s rate=3.663e9/s sum=fe4b6fe19b2c819e
+neon8   lw=4 w=  16 block=  123 KiB gates=953 ops=1.561e7 cpu=0.0044s wall=0.0044s rate=3.545e9/s sum=fe4b6fe19b2c819e
+neon8   lw=5 w=  32 block=  246 KiB gates=953 ops=1.561e7 cpu=0.0044s wall=0.0044s rate=3.537e9/s sum=fe4b6fe19b2c819e
+neon8   lw=6 w=  64 block=  493 KiB gates=953 ops=1.561e7 cpu=0.0040s wall=0.0040s rate=3.941e9/s sum=fe4b6fe19b2c819e
+neon8   lw=7 w= 128 block=  986 KiB gates=953 ops=1.561e7 cpu=0.0038s wall=0.0038s rate=4.059e9/s sum=fe4b6fe19b2c819e
+neon8   lw=8 w= 256 block= 1972 KiB gates=953 ops=1.561e7 cpu=0.0038s wall=0.0038s rate=4.126e9/s sum=fe4b6fe19b2c819e
+neon8   lw=9 w= 512 block= 3944 KiB gates=953 ops=1.561e7 cpu=0.0042s wall=0.0042s rate=3.690e9/s sum=fe4b6fe19b2c819e
+== sbdp4_136_2.sanitized
+solver  lw=4 w=  16 block=  219 KiB gates=1722 ops=2.821e7 cpu=0.0131s wall=0.0131s rate=2.159e9/s sum=2d14cde7f1c6ad76
+solver  lw=5 w=  32 block=  439 KiB gates=1722 ops=2.821e7 cpu=0.0093s wall=0.0093s rate=3.040e9/s sum=2d14cde7f1c6ad76
+solver  lw=6 w=  64 block=  879 KiB gates=1722 ops=2.821e7 cpu=0.0081s wall=0.0081s rate=3.476e9/s sum=2d14cde7f1c6ad76
+solver  lw=7 w= 128 block= 1758 KiB gates=1722 ops=2.821e7 cpu=0.0080s wall=0.0080s rate=3.512e9/s sum=2d14cde7f1c6ad76
+solver  lw=8 w= 256 block= 3516 KiB gates=1722 ops=2.821e7 cpu=0.0085s wall=0.0085s rate=3.305e9/s sum=2d14cde7f1c6ad76
+solver  lw=9 w= 512 block= 7032 KiB gates=1722 ops=2.821e7 cpu=0.0090s wall=0.0090s rate=3.128e9/s sum=2d14cde7f1c6ad76
+neon    lw=4 w=  16 block=  219 KiB gates=1722 ops=2.821e7 cpu=0.0114s wall=0.0114s rate=2.474e9/s sum=2d14cde7f1c6ad76
+neon    lw=5 w=  32 block=  439 KiB gates=1722 ops=2.821e7 cpu=0.0092s wall=0.0092s rate=3.061e9/s sum=2d14cde7f1c6ad76
+neon    lw=6 w=  64 block=  879 KiB gates=1722 ops=2.821e7 cpu=0.0078s wall=0.0078s rate=3.616e9/s sum=2d14cde7f1c6ad76
+neon    lw=7 w= 128 block= 1758 KiB gates=1722 ops=2.821e7 cpu=0.0073s wall=0.0073s rate=3.878e9/s sum=2d14cde7f1c6ad76
+neon    lw=8 w= 256 block= 3516 KiB gates=1722 ops=2.821e7 cpu=0.0074s wall=0.0074s rate=3.797e9/s sum=2d14cde7f1c6ad76
+neon    lw=9 w= 512 block= 7032 KiB gates=1722 ops=2.821e7 cpu=0.0075s wall=0.0075s rate=3.763e9/s sum=2d14cde7f1c6ad76
+neon8   lw=4 w=  16 block=  219 KiB gates=1722 ops=2.821e7 cpu=0.0084s wall=0.0084s rate=3.357e9/s sum=2d14cde7f1c6ad76
+neon8   lw=5 w=  32 block=  439 KiB gates=1722 ops=2.821e7 cpu=0.0075s wall=0.0075s rate=3.740e9/s sum=2d14cde7f1c6ad76
+neon8   lw=6 w=  64 block=  879 KiB gates=1722 ops=2.821e7 cpu=0.0067s wall=0.0067s rate=4.208e9/s sum=2d14cde7f1c6ad76
+neon8   lw=7 w= 128 block= 1758 KiB gates=1722 ops=2.821e7 cpu=0.0064s wall=0.0064s rate=4.393e9/s sum=2d14cde7f1c6ad76
+neon8   lw=8 w= 256 block= 3516 KiB gates=1722 ops=2.821e7 cpu=0.0067s wall=0.0067s rate=4.205e9/s sum=2d14cde7f1c6ad76
+neon8   lw=9 w= 512 block= 7032 KiB gates=1722 ops=2.821e7 cpu=0.0074s wall=0.0074s rate=3.820e9/s sum=2d14cde7f1c6ad76
+== done
+exit 0

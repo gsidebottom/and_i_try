@@ -16,8 +16,9 @@
 //! * Cells: from the clauses no gate took, a set of at most five variables
 //!   over which some variable is a function of the others.  A variable is a
 //!   function of the others when, under every assignment of the others, a
-//!   clause inside the set has all its other literals false and so forces
-//!   it.  The counters of cardinality encodings are made of such cells.
+//!   clause inside the set contains it and every literal the clause has on
+//!   the others is false, so that the clause forces it.  The counters of
+//!   cardinality encodings are made of such cells.
 //! * Orientation is by peeling: a gate may define one of its variables (any
 //!   of them for an XOR, the output for an AND/OR); a gate with such a
 //!   variable that occurs in no other remaining gate defines it and is
@@ -61,15 +62,28 @@ use std::time::Instant;
 #[derive(Clone, Debug)]
 pub struct SimOptions {
     pub max_inputs: usize,
-    /// Upper bound on word operations (patterns / 64 x gates and constraints).
+    /// The most word operations a sweep may cost ([`SimStats::work`]).
     pub max_work: f64,
     pub threads: usize,
     pub deadline: Option<Instant>,
+    /// A row, a signal's values on the patterns of a block, is 2^`row_log2`
+    /// words.  It is halved, down to 32 words at the least, while the rows
+    /// of all the signals take more than `block_bytes` bytes, and it is
+    /// shorter where the circuit has fewer than 6 + `row_log2` inputs.
+    ///
+    /// The defaults are measured on the performance cores of an Apple M4 Pro
+    /// (`doc/hydra_star.md`): a sweep does the most word operations a cycle
+    /// with rows of 128 words, alone and with ten sweeps at a time, as long
+    /// as its block is within its share of the second-level cache, 16 MB for
+    /// five cores.  Under 32 words a row the cost of starting a gate's loop
+    /// is most of the sweep, whatever the block takes.
+    pub row_log2: usize,
+    pub block_bytes: usize,
 }
 
 impl Default for SimOptions {
     fn default() -> Self {
-        SimOptions { max_inputs: 40, max_work: 1.0e12, threads: 1, deadline: None }
+        SimOptions { max_inputs: 40, max_work: 1.0e12, threads: 1, deadline: None, row_log2: 7, block_bytes: 4 << 20 }
     }
 }
 
@@ -91,8 +105,10 @@ pub struct SimStats {
     /// word of patterns is one.
     pub work: f64,
     /// What `work` would be with every gate and constraint evaluated on
-    /// every block; the work limit is on this.
+    /// every block.
     pub full_work: f64,
+    /// Words in a row: a signal's values on the patterns of a block.
+    pub row_words: usize,
     pub seconds: f64,
 }
 
@@ -1422,18 +1438,18 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
     }
     let mut stats = SimStats { xor_gates: n_xor3 + n_xor2, and_gates: n_and, cells: n_cell, constraints: checks.len(), inputs: n,
                                constants: constants.len(), substituted, patterns: 2f64.powi(n as i32), ..Default::default() };
-    // ---- block geometry: 2^lw words a block, sized to keep the signals in cache
-    let mut lw = 0usize;
-    while lw < 10 && (nsig as usize) << (lw + 4) <= (1 << 20) && 6 + lw < n {
-        lw += 1;
+    // the sweep's plan keeps a set of inputs in a machine word
+    if n > 64 {
+        return na("more than 64 inputs");
+    }
+    // ---- block geometry: 2^lw words a row
+    let top = n.saturating_sub(6);
+    let mut lw = opt.row_log2.min(top);
+    while lw > 5 && (nsig as usize) << (lw + 3) > opt.block_bytes {
+        lw -= 1;
     }
     let w = 1usize << lw;
-    let nblocks: u64 = if n > 6 + lw { 1u64 << (n - 6 - lw) } else { 1 };
-    let work = nblocks as f64 * w as f64 * (steps.len() + checks.len()) as f64;
-    // the sweep's plan keeps a set of inputs in a machine word
-    if work > opt.max_work || n > 64 {
-        return na("too many input patterns for the work limit");
-    }
+    let full_work = 2f64.powi((top - lw) as i32) * w as f64 * (steps.len() + checks.len()) as f64;
     let threads = opt.threads.max(1);
     // Chunks of up to 2^10 blocks: the first block of a chunk costs every step,
     // one block in 1024.  With several threads, 16 chunks a thread or more
@@ -1444,8 +1460,12 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
     let const_sig: Vec<(u32, bool)> = constants.iter().map(|&(v, b)| (idx[v as usize], b)).collect();
     let sweep = Sweep::plan(nsig as usize, steps, luts, checks, &input_sig, const_sig, lw, chunk_bits,
                             LIST_BYTES / std::mem::size_of::<Step>());
-    stats.full_work = work;
+    stats.full_work = full_work;
     stats.work = sweep.work(threads);
+    stats.row_words = w;
+    if stats.work > opt.max_work {
+        return Sim::NotApplicable(format!("{:.3e} word operations, too many for the work limit of {:.3e}", stats.work, opt.max_work));
+    }
     let nchunks = sweep.chunks();
     let found = AtomicBool::new(false);
     let timed_out = AtomicBool::new(false);
@@ -2106,8 +2126,8 @@ mod tests {
         assert!(cut_short > 20, "the limit on the lists of steps shortens the chunks of most of them");
     }
 
-    /// A formula with one model, on 18 inputs x and more than 4,096 variables,
-    /// so that a block is 16 words and eight inputs are outer: t = x_a ^ x_b
+    /// A formula with one model, on 18 inputs x, so that with rows of 16 words
+    /// eight inputs are outer, and with rows of 128 five: t = x_a ^ x_b
     /// for every pair, u = t & x_c for every pair and other input, v = u ^ u'
     /// for neighbours and z = v ^ v' for neighbours.  Each x_i is forced to bit i of `target`
     /// by 32 clauses of six literals: it, with every choice of signs on five
@@ -2167,8 +2187,8 @@ mod tests {
         targets.extend((0..4).map(|_| rng.below(1 << 18) as u32));
         for (i, &target) in targets.iter().enumerate() {
             let (nv, cls, want) = planted(target, &[]);
-            assert!(nv > 4096 && model_satisfies(&want, &cls));
-            let opt = SimOptions { threads: 1 + 2 * (i % 2), ..SimOptions::default() };
+            assert!(model_satisfies(&want, &cls));
+            let opt = SimOptions { threads: 1 + 2 * (i % 2), row_log2: [4, 7][i / 2 % 2], ..SimOptions::default() };
             match solve(nv, &cls, &opt) {
                 Sim::Sat { model, stats } => {
                     assert_eq!(stats.inputs, 18);
@@ -2186,10 +2206,16 @@ mod tests {
     fn the_checker_agrees_when_no_pattern_passes() {
         // an input forced both ways: no model
         let (nv, cls, _) = planted(0x1_2F85, &[7]);
-        for threads in [1, 3] {
-            match solve(nv, &cls, &SimOptions { threads, ..SimOptions::default() }) {
+        // Rows of 16 and of 128 words; of 64, because 128 for each of the 4,455 signals are
+        // over 3 MiB; and of 32, the least, where 64 are over 1 MiB.
+        let mib = 1usize << 20;
+        assert!(nv == 4455 && nv * 128 * 8 > 3 * mib && nv * 64 * 8 <= 3 * mib && nv * 32 * 8 > mib);
+        for (threads, row_log2, block_bytes, words) in [(1, 4, 4 * mib, 16), (3, 4, 4 * mib, 16), (1, 7, 16 * mib, 128), (3, 7, 16 * mib, 128),
+                                                         (1, 7, 3 * mib, 64), (1, 7, mib, 32), (1, 4, mib, 16)] {
+            match solve(nv, &cls, &SimOptions { threads, row_log2, block_bytes, ..SimOptions::default() }) {
                 Sim::Exhausted { stats, cert } => {
                     assert_eq!(stats.inputs, 18);
+                    assert_eq!(stats.row_words, words);
                     assert_eq!(stats.tested, stats.patterns);
                     let mut text = Vec::new();
                     cert.write(&mut text).unwrap();
@@ -2207,6 +2233,25 @@ mod tests {
         match solve(nv, &cls, &SimOptions::default()) {
             Sim::Sat { model, .. } => assert!(model == want),
             _ => panic!("expected SAT"),
+        }
+    }
+
+    #[test]
+    fn the_work_limit_is_on_the_word_operations_of_the_sweep() {
+        let (nv, cls, _) = planted(0x1_2F85, &[7]);
+        let stats = match solve(nv, &cls, &SimOptions::default()) {
+            Sim::Exhausted { stats, .. } => stats,
+            _ => panic!("expected exhaustion"),
+        };
+        assert!(stats.work < stats.full_work);
+        // A limit at the sweep's count, or between it and the count with every gate on
+        // every block, admits the sweep; one just below its count does not.
+        for (max_work, swept) in [(stats.work, true), ((stats.work + stats.full_work) / 2.0, true), (stats.work * 0.999, false)] {
+            match solve(nv, &cls, &SimOptions { max_work, ..SimOptions::default() }) {
+                Sim::Exhausted { stats: again, .. } => assert!(swept && again.work == stats.work),
+                Sim::NotApplicable(why) => assert!(!swept && why.contains("work limit"), "{why}"),
+                _ => panic!("expected exhaustion or a decline"),
+            }
         }
     }
 }

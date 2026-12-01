@@ -1,7 +1,7 @@
 //! simab new|old FILE.cnf [THREADS] [CERT_OUT]
 //!
-//! The sim tactic on a formula: its answer, the patterns tested, the word
-//! operations of its sweep (new only), and the process's CPU seconds,
+//! The sim tactic on a formula: its answer, the patterns tested, the words of
+//! a row and the word operations of its sweep (new only), and the process's CPU seconds,
 //! elapsed seconds, processor cycles and instructions.  A model is tested
 //! against every clause.  A certificate has passed the solver's static
 //! checks and goes to CERT_OUT.
@@ -12,6 +12,8 @@
 //! SIMAB_SECS: stop the sweep after that many seconds (default 7200).  With
 //! 0 the sweep stops at its first block: its word operations without doing it.
 //! SIMAB_WORK: the work limit, word operations a thread (default 1e12).
+//! SIMAB_ROW: the words of a row as a power of two (new only; default 7, 128 words).
+//! SIMAB_BLOCK: the bytes of a block above which its rows are halved (new only; default 4 MiB).
 use simab::hydra_star::model_satisfies;
 use std::io::{BufRead, BufReader, Write};
 
@@ -73,11 +75,12 @@ fn env_or<T: std::str::FromStr>(name: &str, default: T) -> T {
 /// One version of the tactic on the formula.  `$work` turns its statistics
 /// into the text on the sweep's word operations.
 macro_rules! run {
-    ($sim:path, $work:expr, $nv:expr, $cls:expr, $threads:expr, $cert_out:expr) => {{
+    ($sim:path, $work:expr, $tune:expr, $nv:expr, $cls:expr, $threads:expr, $cert_out:expr) => {{
         use $sim as sim;
         let deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(env_or("SIMAB_SECS", 7200)));
         let max_work = $threads as f64 * env_or("SIMAB_WORK", 1.0e12);
-        let opt = sim::SimOptions { threads: $threads, max_work, deadline, ..sim::SimOptions::default() };
+        let mut opt = sim::SimOptions { threads: $threads, max_work, deadline, ..sim::SimOptions::default() };
+        $tune(&mut opt);
         match sim::solve($nv, $cls, &opt) {
             sim::Sim::NotApplicable(why) => format!("not applicable: {}", why),
             sim::Sim::Sat { model, stats } => {
@@ -111,12 +114,18 @@ fn main() {
     let (nv, cls) = read_cnf(&a[2]);
     let (c0, t0) = (cpu(), std::time::Instant::now());
     let line = if a[1] == "new" {
-        let work = |s: &simab::hydra_star::sim::SimStats| format!(" work {:.4e} of {:.4e} ({:.1}%)", s.work, s.full_work, 100.0 * s.work / s.full_work);
-        run!(simab::hydra_star::sim, work, nv, &cls, threads, cert_out)
+        let work = |s: &simab::hydra_star::sim::SimStats| {
+            format!(" row {} work {:.4e} of {:.4e} ({:.1}%)", s.row_words, s.work, s.full_work, 100.0 * s.work / s.full_work)
+        };
+        let tune = |o: &mut simab::hydra_star::sim::SimOptions| {
+            o.row_log2 = env_or("SIMAB_ROW", o.row_log2);
+            o.block_bytes = env_or("SIMAB_BLOCK", o.block_bytes);
+        };
+        run!(simab::hydra_star::sim, work, tune, nv, &cls, threads, cert_out)
     } else {
         #[cfg(feature = "old")]
         {
-            run!(simab::sim_old, |_: &simab::sim_old::SimStats| String::new(), nv, &cls, threads, cert_out)
+            run!(simab::sim_old, |_: &simab::sim_old::SimStats| String::new(), |_: &mut simab::sim_old::SimOptions| (), nv, &cls, threads, cert_out)
         }
         #[cfg(not(feature = "old"))]
         {

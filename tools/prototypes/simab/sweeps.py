@@ -20,6 +20,13 @@ left, and the 3 it left alone as over the work limit.
                                    and the round of fewest cycles of each is kept.  Cycles are
                                    what compares: at background priority an efficiency core
                                    runs at one of two clock rates, 2.5 times apart.
+  sweeps.py rows OUT.json ROUNDS JOBS ROWS SPEC...
+                                   the new sweep with rows of 2^R words for each R of ROWS
+                                   (comma-separated), JOBS copies of a run at a time.  SPEC is
+                                   HASH for a sweep to its end or HASH:SECS for one cut off.
+                                   Reports the sweep's word operations per cycle: its cycles
+                                   are the process's less those of a run stopped at its first
+                                   block, the mean of the copies, the best of ROUNDS rounds.
 
 WORK is ./work beside this file, or the directory given with --work first.  simab is built
 with the feature `old` for the commands that run the old sweep (see Cargo.toml).  The script
@@ -83,7 +90,7 @@ def parse(line):
         return None
     d = {"answer": line.split()[1], "line": line}
     for key, pat in (("inputs", r"inputs (\d+)"), ("tested", r"tested (\S+) of"), ("patterns", r"tested \S+ of (\S+)"),
-                     ("work", r"work (\S+) of"), ("full_work", r"work \S+ of (\S+)"), ("cpu", r"cpu (\S+)"),
+                     ("work", r"work (\S+) of"), ("full_work", r"work \S+ of (\S+)"), ("row", r"row (\d+)"), ("cpu", r"cpu (\S+)"),
                      ("cycles", r"cycles (\S+)"), ("instructions", r"instructions (\S+)")):
         m = re.search(pat, line)
         if m:
@@ -228,6 +235,50 @@ def ab(out, specs):
                   f"new {best['new']['cpu']:.2f}, old {best['old']['cpu']:.2f}")
 
 
+def rows(out, rounds, jobs, sizes, specs):
+    inst = instances()
+    res = json.loads(Path(out).read_text()) if Path(out).exists() else {}
+    cases = []
+    for spec in specs:
+        parts = spec.split(":")
+        h = next(k for k in inst if k.startswith(parts[0]))
+        secs = parts[1] if len(parts) > 1 else None
+        for size in sizes:
+            key = f"{h}:{secs or ''}:{size}"
+            r = res.setdefault(key, {"name": inst[h][1], "cut": secs, "row_log2": int(size), "plan": None, "rounds": []})
+            # rows of exactly this length: no halving for the size of the block, and no work limit
+            fixed = {"SIMAB_ROW": size, "SIMAB_BLOCK": str(1 << 40), "SIMAB_WORK": "1e18"}
+            if r["plan"] is None:  # everything but the sweep, and the sweep's word operations
+                env = {**fixed, "SIMAB_SECS": "0"}
+                r["plan"] = min((parse(simab("new", h, env=env)) for _ in range(3)), key=lambda x: x["cycles"])
+            cases.append((h, secs, fixed, r))
+    for rnd in range(rounds):
+        for h, secs, fixed, r in cases:
+            env = {**fixed, **({"SIMAB_SECS": secs} if secs else {})}
+            with ThreadPoolExecutor(jobs) as pool:
+                lines = list(pool.map(lambda _: simab("new", h, env=env), range(jobs)))
+            r["rounds"].append([parse(x) for x in lines])
+            print(rnd, r["name"][:30], lines[0], flush=True)
+            Path(out).write_text(json.dumps(res, indent=1) + "\n")
+    print(f"== {jobs} at a time: instance, words a row, share of the patterns swept, the sweep's cycles, word operations per cycle, "
+          "and that against the best row length")
+    by = {}
+    for r in res.values():
+        best = None
+        for group in r["rounds"]:
+            cyc = sum(x["cycles"] for x in group) / len(group) - r["plan"]["cycles"]
+            share = sum(x["tested"] / x["patterns"] if "tested" in x else 1.0 for x in group) / len(group)
+            rate = r["plan"]["work"] * share / cyc
+            if best is None or rate > best[0]:
+                best = (rate, cyc, share)
+        if best:
+            by.setdefault((r["name"], r["cut"]), []).append((int(r["plan"]["row"]), best))
+    for (name, cut), lst in by.items():
+        top = max(b[0] for _, b in lst)
+        for row, b in lst:
+            print(f"  {name[:34]:34} {row:5d} {100 * b[2]:5.1f}%  {b[1]:.3e}  {b[0]:.3f}  {b[0] / top:.2f}")
+
+
 if args[0] == "unpack":
     unpack()
 elif args[0] == "run":
@@ -238,5 +289,7 @@ elif args[0] == "report":
     report()
 elif args[0] == "ab":
     ab(args[1], args[2:])
+elif args[0] == "rows":
+    rows(args[1], int(args[2]), int(args[3]), args[4].split(","), args[5:])
 else:
     sys.exit(__doc__)

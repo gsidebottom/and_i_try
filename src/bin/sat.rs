@@ -4045,15 +4045,19 @@ fn run(star_exe: bool) {
                 proof: args.proof.as_deref(),
                 linmod_pbp: args.linmod_pbp,
                 sim_unsat: args.sim_unsat,
-                // The sweep may cost up to about a fifth of the time limit
-                // (2e8 word operations a second and thread are safe to count on;
-                // an efficiency core at background priority does 6e8).
+                // The sweep's limit in word operations: 2e8 for each second of
+                // the time limit, at most 1e12, times the threads.  A
+                // performance core of an Apple M4 Pro does 2.6 to 5.3e9 a
+                // second (doc/hydra_star.md), so a sweep at the limit takes
+                // 4% to 8% of the time limit there.  On a slower machine the
+                // deadline ends it.
                 sim: hs::sim::SimOptions {
                     max_inputs: args.sim_max_inputs,
                     max_work: args.sim_threads.max(1) as f64
                         * if args.timeout_secs > 0 { (2.0e8 * args.timeout_secs as f64).min(1.0e12) } else { 1.0e12 },
                     threads: args.sim_threads,
                     deadline,
+                    ..Default::default()
                 },
             };
             match hs::run_new_tactics(nvars, &clauses, &profile, &tac, &opt, &mut |m: &str| eprintln!("c {}: {}", bk, m)) {

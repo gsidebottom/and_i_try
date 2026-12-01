@@ -1,0 +1,101 @@
+--- a/src/hydra_star/sim.rs
++++ b/src/hydra_star/sim.rs
+@@ -655,9 +655,97 @@
+     }
+ }
+ 
+-/// One step on a block: its output's row from the rows it reads, `w` words a row.
++/// A table's eight entries as vectors, from its `e` form.
++#[inline(always)]
++unsafe fn table(e: &[u64; 8]) -> [std::arch::aarch64::uint64x2_t; 8] {
++    use std::arch::aarch64::*;
++    unsafe {
++        [vdupq_n_u64(e[0]), vdupq_n_u64(e[0] ^ e[1]), vdupq_n_u64(e[2]), vdupq_n_u64(e[2] ^ e[3]),
++         vdupq_n_u64(e[4]), vdupq_n_u64(e[4] ^ e[5]), vdupq_n_u64(e[6]), vdupq_n_u64(e[6] ^ e[7])]
++    }
++}
++
++/// Entry a + 2b + 4c of a table, by seven selections.
+ #[inline(always)]
++unsafe fn lut3_neon(t: &[std::arch::aarch64::uint64x2_t; 8], a: std::arch::aarch64::uint64x2_t, b: std::arch::aarch64::uint64x2_t,
++                    c: std::arch::aarch64::uint64x2_t) -> std::arch::aarch64::uint64x2_t {
++    use std::arch::aarch64::*;
++    unsafe {
++        let m0 = vbslq_u64(a, t[1], t[0]);
++        let m1 = vbslq_u64(a, t[3], t[2]);
++        let m2 = vbslq_u64(a, t[5], t[4]);
++        let m3 = vbslq_u64(a, t[7], t[6]);
++        vbslq_u64(c, vbslq_u64(b, m3, m2), vbslq_u64(b, m1, m0))
++    }
++}
++
++/// One step on a block, by NEON intrinsics: eight words an iteration, the loads before the stores.
++#[inline(always)]
+ fn eval_step(st: &Step, luts: &[[u64; 8]], sig: &mut [u64], w: usize) {
++    use std::arch::aarch64::*;
++    if w < 8 {
++        return eval_step_plain(st, luts, sig, w);
++    }
++    // Rows by unchecked pointers: every signal is below nsig, and `sig` is nsig rows of w words.
++    unsafe {
++        let p = sig.as_mut_ptr();
++        macro_rules! rows {
++            ($o:expr; [$($r:expr),+] |$($x:ident),+| $e:expr) => {{
++                let o = p.add($o as usize * w);
++                let f = |$($x: uint64x2_t),+| -> uint64x2_t { $e };
++                let mut i = 0;
++                while i < w {
++                    let r0 = f($(vld1q_u64(p.add($r as usize * w + i))),+);
++                    let r1 = f($(vld1q_u64(p.add($r as usize * w + i + 2))),+);
++                    let r2 = f($(vld1q_u64(p.add($r as usize * w + i + 4))),+);
++                    let r3 = f($(vld1q_u64(p.add($r as usize * w + i + 6))),+);
++                    vst1q_u64(o.add(i), r0);
++                    vst1q_u64(o.add(i + 2), r1);
++                    vst1q_u64(o.add(i + 4), r2);
++                    vst1q_u64(o.add(i + 6), r3);
++                    i += 8;
++                }
++            }};
++        }
++        let ones = vdupq_n_u64(!0);
++        match *st {
++            Step::Xor3 { out, a, b, k } => {
++                let kv = vdupq_n_u64(k);
++                rows!(out; [a, b] |x, y| veor3q_u64(x, y, kv))
++            }
++            Step::Xor2 { out, a, k } => {
++                let kv = vdupq_n_u64(k);
++                rows!(out; [a] |x| veorq_u64(x, kv))
++            }
++            Step::And { out, a, ka, b, kb, ko } => match (ka != 0, kb != 0, ko != 0) {
++                (false, false, false) => rows!(out; [a, b] |x, y| vandq_u64(x, y)),
++                (false, false, true) => rows!(out; [a, b] |x, y| veorq_u64(vandq_u64(x, y), ones)),
++                (true, true, true) => rows!(out; [a, b] |x, y| vorrq_u64(x, y)),
++                (true, true, false) => rows!(out; [a, b] |x, y| veorq_u64(vorrq_u64(x, y), ones)),
++                (false, true, false) => rows!(out; [a, b] |x, y| vbicq_u64(x, y)),
++                (true, false, false) => rows!(out; [a, b] |x, y| vbicq_u64(y, x)),
++                (false, true, true) => rows!(out; [a, b] |x, y| vornq_u64(y, x)),
++                (true, false, true) => rows!(out; [a, b] |x, y| vornq_u64(x, y)),
++            },
++            Step::Xor4 { out, a, b, c, k } => {
++                let kv = vdupq_n_u64(k);
++                rows!(out; [a, b, c] |x, y, z| veorq_u64(veor3q_u64(x, y, z), kv))
++            }
++            Step::Lut { out, a, b, c, e } => {
++                let t = table(&e);
++                rows!(out; [a, b, c] |x, y, z| lut3_neon(&t, x, y, z))
++            }
++            Step::Lut4 { out, a, b, c, d, t } => {
++                let (t0, t1) = (table(&luts[t as usize]), table(&luts[t as usize + 1]));
++                rows!(out; [a, b, c, d] |x, y, z, u| vbslq_u64(u, lut3_neon(&t1, x, y, z), lut3_neon(&t0, x, y, z)))
++            }
++        }
++    }
++}
++
++/// One step on a block: its output's row from the rows it reads, `w` words a row.
++#[inline(always)]
++fn eval_step_plain(st: &Step, luts: &[[u64; 8]], sig: &mut [u64], w: usize) {
+     match *st {
+         Step::Xor3 { out, a, b, k } => {
+             let (o, a, b) = (out as usize * w, a as usize * w, b as usize * w);

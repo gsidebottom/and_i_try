@@ -1,7 +1,10 @@
 //! The sim tactic of this checkout, and with the feature `old` the one in
-//! `src/sim_old.rs`, each compiled from its source file as it is.
+//! `src/sim_old.rs`, each compiled from its source file as it is.  With the
+//! feature `trial` the tactic is `src/sim_trial.rs` in place of the
+//! checkout's: a patched copy, to time a change against it.
 
-#[path = "../../../../src/hydra_star/sim.rs"]
+#[cfg_attr(not(feature = "trial"), path = "../../../../src/hydra_star/sim.rs")]
+#[cfg_attr(feature = "trial", path = "sim_trial.rs")]
 pub mod sim_new;
 
 pub mod hydra_star {

@@ -5,6 +5,10 @@
 #   cargo build --release                      the tactic of this checkout: simab new FILE.cnf
 #   git show COMMIT:src/hydra_star/sim.rs > src/sim_old.rs
 #   cargo build --release --features old       and that of COMMIT: simab old FILE.cnf
+#   patch -o src/sim_trial.rs ../../../src/hydra_star/sim.rs neon_trial.patch
+#   cargo build --release --features trial --target-dir target-trial
+#                                              a patched copy in place of the checkout's:
+#                                              target-trial/release/simab new FILE.cnf
 #
 # sweeps.py runs it over the formulas the tactic sweeps on the scored 2026 list.
 [package]
@@ -15,6 +19,7 @@ publish = false
 
 [features]
 old = []
+trial = []
 
 [dependencies]
 certcheck = { path = "../../../verus" }

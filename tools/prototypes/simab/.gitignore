@@ -1,3 +1,5 @@
 target/
 src/sim_old.rs
 work/
+target-trial/
+src/sim_trial.rs

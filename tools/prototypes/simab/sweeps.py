@@ -28,6 +28,13 @@ left, and the 3 it left alone as over the work limit.
                                    are the process's less those of a run stopped at its first
                                    block, the mean of the copies, the best of ROUNDS rounds.
 
+  sweeps.py bins OUT.json ROUNDS JOBS OTHER SPEC...
+                                   the new sweep of this build against that of OTHER, another
+                                   simab binary (one built from a patched sim.rs: the feature
+                                   `trial` of Cargo.toml).  Runs and reports as rows does:
+                                   word operations per cycle of each, and OTHER's over this
+                                   build's.  The two must plan the same word operations.
+
 WORK is ./work beside this file, or the directory given with --work first.  simab is built
 with the feature `old` for the commands that run the old sweep (see Cargo.toml).  The script
 sets no priority: start it under taskpolicy -b to keep it off the performance cores.
@@ -279,6 +286,47 @@ def rows(out, rounds, jobs, sizes, specs):
             print(f"  {name[:34]:34} {row:5d} {100 * b[2]:5.1f}%  {b[1]:.3e}  {b[0]:.3f}  {b[0] / top:.2f}")
 
 
+def bins(out, rounds, jobs, other, specs):
+    inst = instances()
+    exe = {"this": str(SIMAB), "other": str(Path(other).resolve())}
+
+    def one(which, h, env):
+        cmd = [exe[which], "new", str(WORK / "cnf" / f"{h}.cnf"), "1"]
+        return parse(subprocess.run(cmd, capture_output=True, text=True, env={**os.environ, **env}).stdout.strip())
+
+    res = {}
+    for spec in specs:
+        parts = spec.split(":")
+        h = next(k for k in inst if k.startswith(parts[0]))
+        secs = parts[1] if len(parts) > 1 else None
+        plan = {w: min((one(w, h, {"SIMAB_SECS": "0", "SIMAB_WORK": "1e18"}) for _ in range(3)), key=lambda x: x["cycles"]) for w in exe}
+        assert plan["this"]["work"] == plan["other"]["work"], "the two builds plan different sweeps"
+        res[h] = {"name": inst[h][1], "cut": secs, "plan": plan, "this": [], "other": []}
+    for rnd in range(rounds):
+        for h, r in res.items():
+            for w in exe:
+                env = {"SIMAB_WORK": "1e18", **({"SIMAB_SECS": r["cut"]} if r["cut"] else {})}
+                with ThreadPoolExecutor(jobs) as pool:
+                    group = list(pool.map(lambda _: one(w, h, env), range(jobs)))
+                assert len({x["answer"] for x in group}) == 1
+                r[w].append(group)
+                print(rnd, r["name"][:30], w, group[0]["line"], flush=True)
+                Path(out).write_text(json.dumps(res, indent=1) + "\n")
+    print(f"== {jobs} at a time: instance, word operations per cycle of this build and of the other, the other over this")
+    for r in res.values():
+        rate = {}
+        for w in exe:
+            best = 0.0
+            for group in r[w]:
+                cyc = sum(x["cycles"] for x in group) / len(group) - r["plan"][w]["cycles"]
+                share = sum(x["tested"] / x["patterns"] if "tested" in x else 1.0 for x in group) / len(group)
+                best = max(best, r["plan"][w]["work"] * share / cyc)
+            rate[w] = best
+        answers = {w: {x["answer"] for g in r[w] for x in g} for w in exe}
+        same = "" if r["cut"] or answers["this"] == answers["other"] else "  ANSWERS DIFFER"
+        print(f"  {r['name'][:34]:34} {rate['this']:.3f}  {rate['other']:.3f}  {rate['other'] / rate['this']:.2f}{same}")
+
+
 if args[0] == "unpack":
     unpack()
 elif args[0] == "run":
@@ -289,6 +337,8 @@ elif args[0] == "report":
     report()
 elif args[0] == "ab":
     ab(args[1], args[2:])
+elif args[0] == "bins":
+    bins(args[1], int(args[2]), int(args[3]), args[4], args[5:])
 elif args[0] == "rows":
     rows(args[1], int(args[2]), int(args[3]), args[4].split(","), args[5:])
 else:

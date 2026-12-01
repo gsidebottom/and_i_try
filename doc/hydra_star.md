@@ -549,7 +549,7 @@ block to block, `mdp-32-11-sat` takes 6.2 s, `mdp-32-12-unsat` 15.1 s,
 (`doc/hydra_star_satsuma_solver.pdf`). All 77 stage answers of that run
 are verified by every checker for their format. The checks of
 `mdp-36-10-unsat` took 752 s for the Lean checker on all cores and 1,676 s
-for the Verus one on one core, which had the core to itself for most of
+for the Rust one on one core, which had the core to itself for most of
 that.
 
 ### Equivalence checking: UNSAT by exhaustion
@@ -917,7 +917,20 @@ package from the same source with the proofs erased: the `verus!` macro of
 the crate `verus_builtin_macros` drops specifications and proofs when Verus
 is not the compiler. The crates `vstd`, `verus_builtin` and
 `verus_builtin_macros` come from crates.io at the versions of the Verus
-release, and the build works with the stable toolchain.
+release, and the build works with the stable toolchain. So a check by
+`linp_check_rs` or `esim_check_rs` is a run of compiled Rust, and Verus
+takes no part in it.
+
+What the compiler has after the macro, seen on 1 December with rustc
+1.94.0: in `verus/`, `cargo rustc --release --lib --target-dir DIR --
+--emit=mir` writes the body of every function the crate compiles to
+`DIR/release/deps/certcheck-*.mir`. A directory of its own keeps the build
+away from the checkers' binaries in `verus/target/`. All 46 executable functions of
+the library (`verus/src/*.rs`) are there, and none of its 76 specification
+functions and 48 proof functions. No line names a lemma, `unsatisfiable`
+or `cnf_view`. The only ghost type in the bodies is the `Ghost<u64>` of
+one parameter of `gate_word`, which holds no data. The 100 run-time checks
+in the bodies are rustc's own: 95 on an index and 5 on a divisor.
 
 ```bash
 sh verus/build.sh

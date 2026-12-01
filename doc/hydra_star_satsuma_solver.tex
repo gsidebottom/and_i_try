@@ -119,7 +119,7 @@ on, 0.8 PAR-2 points, and lose no instance. Four of the answers, three
 parity-with-noise refutations and an equivalence check, have no verified
 answer from any 2026 entrant. Every stage answer is checked outside the
 solver by every checker for its format: the competition's tools for
-models, VeriPB and DRAT, and the Lean and Verus checkers for LINP and
+models, VeriPB and DRAT, and the Lean and Rust checkers for LINP and
 ESIM. All 77 check out, and no checker rejected any; the 27 ESIM
 refutations are the costly checks, a full sweep each in both checkers
 (\S\ref{sec:certs}).
@@ -188,10 +188,15 @@ A CNF that encodes a circuit has a variable for each wire, and the clauses
 of each gate make the gate's output a function of its arguments. A value
 for each input of the circuit then leaves one value for every other
 variable. So with $n$ inputs there are $2^n$ assignments to try, one for
-each input \emph{pattern}, and trying them all decides the formula. sim
-recovers the gates from the clauses, finds the inputs, and tries every
-pattern, 64 to a machine word. This subsection follows the tactic on a
-formula of 20 clauses and then gives each step in full.
+each input \emph{pattern}, and trying them all decides the formula.
+Computing every gate's output from a pattern's values of the inputs is
+called \emph{simulating} the circuit on the pattern, and the tactic's
+name, sim, is short for simulation. sim recovers the gates from the
+clauses, finds the inputs, and simulates the circuit on every pattern, 64
+to a machine word. Simulating a circuit on every pattern is
+\emph{exhaustive simulation}, and the certificate format ESIM is named
+after it. This subsection follows the tactic on a formula of 20 clauses
+and then gives each step in full.
 
 \paragraph{A worked example.}
 Figure~\ref{fig:miter} compares two circuits on the inputs $a$, $b$ and
@@ -981,8 +986,10 @@ is beside the part of the circuit it states; its header is
 \end{figure}
 
 \paragraph{What the checkers test.}
-Both checkers are run as \texttt{esim\_check FORMULA.cnf CERTIFICATE},
-the Verus one under the name \texttt{esim\_check\_rs}. They make the same
+ESIM has two checkers, one written in Lean and one written in Rust and
+verified with Verus (\S\ref{sec:certificates}). Both are run as
+\texttt{esim\_check FORMULA.cnf CERTIFICATE},
+the Rust one under the name \texttt{esim\_check\_rs}. They make the same
 five tests, in this order. A checker prints \texttt{s VERIFIED UNSAT} and
 exits with status 0 when all five pass, and prints
 \texttt{s NOT VERIFIED} and exits with status 1 otherwise.
@@ -992,7 +999,7 @@ exits with status 0 when all five pass, and prints
   literal of the cited clause, other than the constant's own literal, is
   false by the constants before this line. The clause then forces that
   literal in every model.
-\item \emph{Inputs}: each is a variable up to \texttt{<nv>}. The Verus
+\item \emph{Inputs}: each is a variable up to \texttt{<nv>}. The Rust
   checker takes at most 62 of them.
 \item \emph{Gates}, in the order of the \texttt{g} lines: each argument is
   a constant, an input, or the output of an earlier gate. And under each
@@ -1241,7 +1248,8 @@ formula per violating tuple that forbids it; and a multiplier per
 equation. The checker verifies all three against the clauses and that the
 multiplied equations sum to $0 = c$ with $c \ne 0$ modulo $p$.
 
-\paragraph{ESIM} names the constants, each with the clause that forces it
+\paragraph{ESIM} is short for exhaustive simulation. A certificate names
+the constants, each with the clause that forces it
 given the constants before it; the inputs; the gates in evaluation order,
 each a truth table of four arguments with the clauses that justify it;
 and the check clauses. The checker verifies the constants and gates
@@ -1249,7 +1257,8 @@ against the clauses, then sweeps every input pattern itself and requires
 a false check clause under each. \S\ref{sec:sim} gives the format line by
 line, the checkers' tests, and certificates that pass and that fail.
 
-\paragraph{Checkers.} Each format has two checkers. \texttt{linp\_check}
+\paragraph{Checkers.} Each format has two checkers, called the Lean
+checker and the Rust checker in this report. \texttt{linp\_check}
 and \texttt{esim\_check} are written in Lean 4, and their soundness
 theorems,
 \[
@@ -1259,11 +1268,22 @@ rest on Lean's three standard axioms only. \texttt{linp\_check\_rs} and
 \texttt{esim\_check\_rs} are written in Rust and verified with Verus
 0.2026.11.22 (\path{verus/}); their \texttt{check} functions satisfy
 \texttt{ensures r ==> unsatisfiable(cnf\_view(f@))}, verified with
-\texttt{--no-cheating}, 193 obligations in 4\,s. In each, the DIMACS
-reader is trusted and the certificate reader is not. Timed alone on five
-ESIM certificates of the scored list, the Verus checker uses 4.3 to 6.7
-times less processor time than the Lean one, which runs 64 tasks in
-parallel and finishes sooner on the wall clock
+\texttt{--no-cheating}, 193 obligations in 4\,s.
+
+The proofs are checked when the checkers are built, not when a
+certificate is checked. \texttt{lake build} checks the Lean proofs and
+compiles the Lean checkers to executables. \path{verus/build.sh} has
+Verus verify the Rust source and then builds the Rust checkers with
+\texttt{cargo build --release}: the \texttt{verus!} macro leaves the
+specifications and proofs out, and \texttt{rustc} compiles the Rust that
+remains. A check by the Rust checker is therefore a run of compiled Rust,
+and Verus takes no part in it. The compilers and the macro's erasure are
+trusted to keep what was proved. In each checker the DIMACS reader is
+trusted as well, and the certificate reader is not.
+
+Timed alone on five ESIM certificates of the scored list, the Rust
+checker uses 4.3 to 6.7 times less processor time than the Lean one,
+which runs 64 tasks in parallel and finishes sooner on the wall clock
 (\path{doc/hydra_star.md}).
 
 \paragraph{Inside the solve.} Before it answers with a LINP certificate
@@ -1509,7 +1529,7 @@ SAT, model & clause by clause, \path{check_certs.py} & 36 & 0.02\,s & 0.2\,s & 2
  & \texttt{gratchk sat} & 36 & 0.01\,s & 0.3\,s & 2\,s \\
 UNSAT, VeriPB & \texttt{veripb} & 14 & 0.40\,s & 3.9\,s & 11\,s \\
 UNSAT, ESIM & \texttt{esim\_check}, Lean & 27 & 233\,s & 752\,s & 5{,}201\,s \\
- & \texttt{esim\_check\_rs}, Verus & 27 & 258\,s & 1{,}676\,s & 7{,}812\,s \\
+ & \texttt{esim\_check\_rs}, Rust & 27 & 258\,s & 1{,}676\,s & 7{,}812\,s \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -1520,27 +1540,27 @@ linmod answer is SAT, and the circuit stage decided nothing.
 
 The times are wall-clock times as the checks ran, after the run: ten
 answers at a time on all 14 cores, an answer's Lean check and then its
-Verus check, each Lean check with its 64 tasks. That oversubscribes the
+Rust check, each Lean check with its 64 tasks. That oversubscribes the
 machine, so they show what certification cost here and not what each
 checker costs alone. Alone, on certificates of five of these instances
 from earlier runs, \texttt{esim\_check\_rs} took 99 to 232\,s on one
 core, and \texttt{esim\_check} took 35 to 106\,s on all cores, 432 to
 1{,}317\,s of processor time (\path{doc/hydra_star.md}). The last check
-to end, Verus on \texttt{mdp-36-10-unsat}, had a core to itself for most
+to end, the Rust check of \texttt{mdp-36-10-unsat}, had a core to itself for most
 of its 1{,}676\,s. All of this is far inside the competition's
 45{,}000\,s per proof.
 
 A check repeats the sweep with every gate under every pattern, as the
 solver did until 30 November. The solve no longer does, so a check now
 costs many times its solve: on the 20 refutations whose solve took 5\,s
-or more, the Lean check took 2.9 to 36 times the solve and the Verus
+or more, the Lean check took 2.9 to 36 times the solve and the Rust
 check 6.5 to 47 times, as timed here.
 
 \begin{center}
 \small
 \begin{tabular}{lrrrrrr}
 \toprule
-ESIM refutation & inputs & gates & certificate & solve & Lean check & Verus check \\
+ESIM refutation & inputs & gates & certificate & solve & Lean check & Rust check \\
 \midrule
 \texttt{16\_16\_booth\_dadda\_mapped\ldots} & 32 & 2{,}915 & 98\,KB & 11.4\,s & 288.2\,s & 258.5\,s \\
 \texttt{16\_16\_booth\_dadda\_origin\ldots} & 32 & 2{,}744 & 95\,KB & 8.1\,s & 292.7\,s & 237.7\,s \\
@@ -1590,8 +1610,8 @@ under every pattern, so its cost grows as $2^n$ times the gates.
   at once, as on the two \texttt{simon} instances. A short engine probe
   before a long sweep would bound that.
 \item Every stage answer checks out with every checker for its format:
-  36 models, 14 VeriPB refutations and 27 ESIM refutations, the last in
-  both Lean and Verus.
+  36 models, 14 VeriPB refutations and 27 ESIM refutations, the last
+  with both the Lean checker and the Rust checker.
 \item sim's sweep goes from block to block, with rows of 128 words. The
   30 sweeps that exhaust the patterns take 236\,s where they took
   1{,}182\,s the day before, and \texttt{mdp-36-10-unsat} is refuted on

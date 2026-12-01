@@ -462,7 +462,7 @@ if cfile.exists():
     # the ESIM refutations one by one: the header of each kept certificate
     # (esim 1 nv inputs constants gates checks), the solve and both checks
     cdir = CERTS
-    print("  ESIM refutations: instance, inputs, gates, certificate, solve, Lean check, Verus check (wall-clock s)")
+    print("  ESIM refutations: instance, inputs, gates, certificate, solve, Lean check, Rust check (wall-clock s)")
     es = [r for r in certs.values() if r.get("proof_format") == "esim"]
     for r in sorted(es, key=lambda r: r["name"]):
         head = ""

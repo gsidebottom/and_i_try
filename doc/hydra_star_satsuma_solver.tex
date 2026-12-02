@@ -207,8 +207,14 @@ two circuits on the same inputs, a gate that compares their outputs, and
 a clause that asks for the outputs to differ. Its models are the input
 patterns on which the two circuits disagree. The two circuits here
 compute the same function, so this miter has no model: it is
-unsatisfiable. The 21 equivalence checks that sim refutes on the scored
-list are miters with 28 to 33 inputs.
+unsatisfiable. A formula that asks whether two circuits compute the same
+function is an \emph{equivalence check}; a miter is one. sim refutes 27
+instances in the run of \S\ref{sec:results}, and 21 of them are
+equivalence checks, from four benchmark families: 12 from
+\texttt{multiplier-circuit-miters}, 6 from
+\texttt{datapath-equivalence-checking}, 2 from
+\texttt{multiplier-equivalence-checking} and 1 from \texttt{hard-cep}.
+sim counts 28 to 33 inputs in them, where this example has 3.
 
 \begin{figure}[ht]
 \centering
@@ -1311,7 +1317,8 @@ and Verus takes no part in it. The compilers and the macro's erasure are
 trusted to keep what was proved. In each checker the DIMACS reader is
 trusted as well, and the certificate reader is not.
 
-Timed alone on five ESIM certificates of the scored list, the Rust
+Timed alone on the ESIM certificates of five instances of the benchmark
+list (\S\ref{sec:method}), the Rust
 checker uses 4.3 to 6.7 times less processor time than the Lean one,
 which runs 64 tasks in parallel and finishes sooner on the wall clock
 (\path{doc/hydra_star.md}).

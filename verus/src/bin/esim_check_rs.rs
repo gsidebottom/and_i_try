@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Greg Sidebottom. Released under Apache 2.0.
 //
-//! `esim_check_rs FORMULA.cnf CERTIFICATE`: the ESIM checker verified with
-//! Verus, [`certcheck::esim::check`].  Prints `s VERIFIED UNSAT` and exits 0
+//! `esim_check_rs [--threads N] FORMULA.cnf CERTIFICATE`: the ESIM checker
+//! verified with Verus, [`certcheck::esim::check`], or with `--threads N`
+//! [`certcheck::esim::check_threads`], which divides the sweep among N
+//! threads.  Prints `s VERIFIED UNSAT` and exits 0
 //! when the certificate checks, prints `s NOT VERIFIED` and exits 1 when it
 //! does not, and exits 2 on a file it cannot read.
 //!
@@ -9,12 +11,27 @@
 //! and this function's reading of the two files.
 
 use certcheck::cnf::parse_cnf;
-use certcheck::esim::{check, parse_esim};
+use certcheck::esim::{check, check_threads, parse_esim};
+use std::sync::Arc;
 
 fn main() {
-    let args: Vec<String> = std::env::args().collect();
+    let mut args: Vec<String> = std::env::args().collect();
+    // --threads N: the sweep on N threads; 0 is one for each processor.
+    // Without the option the sweep runs on this thread alone.
+    let mut threads: usize = 1;
+    if args.len() >= 3 && args[1] == "--threads" {
+        threads = match args[2].parse() {
+            Ok(0) => std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1),
+            Ok(n) => n,
+            Err(_) => {
+                eprintln!("--threads takes a number");
+                std::process::exit(2);
+            }
+        };
+        args.drain(1..3);
+    }
     if args.len() != 3 {
-        eprintln!("usage: esim_check_rs FORMULA.cnf CERTIFICATE");
+        eprintln!("usage: esim_check_rs [--threads N] FORMULA.cnf CERTIFICATE");
         std::process::exit(2);
     }
     let read = |path: &str| match std::fs::read_to_string(path) {
@@ -35,7 +52,8 @@ fn main() {
                 c.gates.len(),
                 c.checks.len()
             );
-            if check(&f, &c) {
+            let ok = if threads <= 1 { check(&f, &c) } else { check_threads(&Arc::new(f), &Arc::new(c), threads) };
+            if ok {
                 println!("s VERIFIED UNSAT");
                 std::process::exit(0);
             } else {

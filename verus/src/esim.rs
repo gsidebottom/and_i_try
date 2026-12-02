@@ -8,7 +8,9 @@
 //!     ensures r ==> unsatisfiable(cnf_view(f@))
 //!
 //! with the formula semantics of [`crate::cnf`].  [`check_static`] is its
-//! first part, the tests that need no sweep.
+//! first part, the tests that need no sweep.  [`check_threads`] is `check`
+//! with the sweep divided among threads, verified to satisfy the same
+//! condition.
 //!
 //! An ESIM certificate names
 //!
@@ -37,7 +39,9 @@ use crate::cnf::*;
 use vstd::arithmetic::div_mod::*;
 #[allow(unused_imports)] // used by the proofs, erased in a cargo build
 use vstd::arithmetic::power2::*;
+use std::sync::Arc;
 use vstd::prelude::*;
+use vstd::thread::*;
 
 verus! {
 
@@ -1622,6 +1626,10 @@ pub open spec fn holds_gates(s: Seq<u64>, cv: Seq<Option<bool>>, c: Cert, wn: na
 }
 
 /// Back to the base words.
+// Not inlined, and neither are `block_inputs`, `block_gates` and `block_checks`: with
+// rustc 1.94.0 the sweep takes twice as long when the four are inlined into its loop
+// (measured 1 December 2026, doc/hydra_star.md).
+#[inline(never)]
 #[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
 fn restore(s: &mut Vec<u64>, cv: &Vec<Option<bool>>, dirty: &Vec<usize>, wn: usize, nv1: usize)
     requires
@@ -1702,6 +1710,8 @@ fn restore(s: &mut Vec<u64>, cv: &Vec<Option<bool>>, dirty: &Vec<usize>, wn: usi
 }
 
 /// The input words of block `bi`.
+// Not inlined: see `restore`.
+#[inline(never)]
 #[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
 fn block_inputs(
     s: &mut Vec<u64>,
@@ -1857,6 +1867,8 @@ pub open spec fn gates_pre(c: Cert, nv1: nat) -> bool {
 }
 
 /// The gate words of block `bi`.
+// Not inlined: see `restore`.
+#[inline(never)]
 #[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
 fn block_gates(
     s: &mut Vec<u64>,
@@ -2077,6 +2089,8 @@ fn block_gates(
 }
 
 /// The checks on every pattern of block `bi`.
+// Not inlined: see `restore`.
+#[inline(never)]
 #[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
 fn block_checks(
     f: &[Vec<i32>],
@@ -2214,14 +2228,53 @@ fn block_checks(
     true
 }
 
-/// Every input pattern makes some check clause false.
+/// What the sweep prepares once: the gates' plans, the variables it writes
+/// and the shape of a block.
+pub struct Plan {
+    pub ms: Vec<u64>,
+    pub kinds: Vec<u8>,
+    pub dirty: Vec<usize>,
+    /// Words of 64 patterns to a variable in a block.
+    pub wn: usize,
+    pub nblocks: u64,
+    /// The bits of a word that are patterns.
+    pub valid: u64,
+}
+
+/// The plan fits the certificate.
+pub open spec fn plan_ok(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, p: Plan) -> bool {
+    &&& c.inputs.len() <= 62
+    &&& sweep_pre(f, cv, c)
+    &&& 1 <= p.wn <= 64
+    &&& (p.nblocks as nat) * (p.wn as nat) <= 0x100_0000_0000_0000
+    &&& c.inputs.len() >= 6 ==> pow2(c.inputs.len() as nat) == (p.nblocks as nat) * (p.wn as nat) * 64
+    &&& c.inputs.len() < 6 ==> p.nblocks == 1 && p.wn == 1
+    &&& c.inputs.len() >= 6 ==> p.valid == 0xffff_ffff_ffff_ffffu64
+    &&& c.inputs.len() < 6 ==> p.valid == !(0xffff_ffff_ffff_ffffu64 << (1u64 << (c.inputs.len() as u64)))
+    &&& gates_pre(c, cv.len())
+    &&& plans_ok(p.ms@, p.kinds@, c)
+    &&& dirty_ok(p.dirty@, c, cv.len())
+}
+
+/// Every pattern of the blocks `lo` up to `hi` makes some check clause false.
+pub open spec fn range_covered(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, wn: nat, lo: u64, hi: u64) -> bool {
+    forall|pat: nat|
+        (lo as nat) * wn * 64 <= pat < (hi as nat) * wn * 64 && pat < pow2(c.inputs.len() as nat) ==> #[trigger] covered(
+            f,
+            cv,
+            c,
+            pat,
+        )
+}
+
+/// The sweep's plan for a certificate.
 #[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
-fn sweep(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (ok: bool)
+fn sweep_plan(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (p: Plan)
     requires
         sweep_pre(f@, cv@, *c),
         c.inputs.len() <= 62,
     ensures
-        ok ==> forall|pat: nat| pat < pow2(c.inputs.len() as nat) ==> #[trigger] covered(f@, cv@, *c, pat),
+        plan_ok(f@, cv@, *c, p),
 {
     let n = c.inputs.len();
     let ng = c.gates.len();
@@ -2307,7 +2360,93 @@ fn sweep(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (ok: bool)
                 wn <= 64,
         ;
     }
-    let total = nv1 * wn;
+    // the variables the sweep writes
+    let mut dirty: Vec<usize> = Vec::new();
+    let mut k: usize = 0;
+    while k < n
+        invariant
+            k <= n,
+            n == c.inputs.len(),
+            dirty@.len() == k,
+            forall|q: int| 0 <= q < k ==> #[trigger] dirty@[q] == c.inputs@[q],
+        decreases n - k,
+    {
+        dirty.push(c.inputs[k]);
+        k += 1;
+    }
+    let mut i: usize = 0;
+    while i < ng
+        invariant
+            i <= ng,
+            n == c.inputs.len(),
+            ng == c.gates.len(),
+            dirty@.len() == n + i,
+            forall|q: int| 0 <= q < n ==> #[trigger] dirty@[q] == c.inputs@[q],
+            forall|q: int| n <= q < n + i ==> #[trigger] dirty@[q] == c.gates@[q - n].out,
+        decreases ng - i,
+    {
+        dirty.push(c.gates[i].out);
+        i += 1;
+    }
+    proof {
+        assert forall|q: int| 0 <= q < dirty@.len() implies (#[trigger] dirty@[q] as int) < nv1 by {
+            if q < n {
+                assert(dirty@[q] == c.inputs@[q]);
+            } else {
+                assert(dirty@[q] == c.gates@[q - n].out);
+                assert(c.gates@[q - n] == c.gates@[q - n]);
+            }
+        }
+        assert(dirty_ok(dirty@, *c, nv1 as nat));
+        assert(gates_pre(*c, nv1 as nat));
+        assert(plans_ok(ms@, kinds@, *c));
+    }
+    let nblocks: u64 = if n >= 6 {
+        1u64 << ((n - 6 - lw) as u64)
+    } else {
+        1
+    };
+    let valid: u64 = if n >= 6 {
+        0xffff_ffff_ffff_ffffu64
+    } else {
+        let nn = n as u64;
+        assert(nn < 6u64 ==> (1u64 << nn) <= 32u64) by (bit_vector);
+        !(0xffff_ffff_ffff_ffffu64 << (1u64 << nn))
+    };
+    proof {
+        if n >= 6 {
+            lemma_shl_pow2((n - 6 - lw) as u64);
+            lemma_pow2_adds((n - 6 - lw) as nat, lw as nat);
+            lemma_pow2_adds((n - 6) as nat, 6);
+            lemma2_to64();
+            assert(pow2(n as nat) == (nblocks as nat) * (wn as nat) * 64);
+            if n < 62 {
+                lemma_pow2_strictly_increases((n - 6) as nat, 56);
+            }
+            lemma_pow2_adds(32, 24);
+            assert((nblocks as nat) * (wn as nat) <= 0x100_0000_0000_0000);
+        } else {
+            assert(nblocks == 1 && wn == 1);
+        }
+    }
+    Plan { ms, kinds, dirty, wn, nblocks, valid }
+}
+
+/// The blocks `lo` up to `hi` of the sweep.
+#[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
+fn sweep_blocks(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert, p: &Plan, lo: u64, hi: u64) -> (ok: bool)
+    requires
+        plan_ok(f@, cv@, *c, *p),
+        lo <= hi <= p.nblocks,
+    ensures
+        ok ==> range_covered(f@, cv@, *c, p.wn as nat, lo, hi),
+{
+    let n = c.inputs.len();
+    let ng = c.gates.len();
+    let nv1 = cv.len();
+    let wn = p.wn;
+    let nblocks = p.nblocks;
+    let valid = p.valid;
     // the signals
     let mut s: Vec<u64> = Vec::new();
     let mut x: usize = 0;
@@ -2315,7 +2454,6 @@ fn sweep(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (ok: bool)
         invariant
             x <= nv1,
             nv1 == cv@.len(),
-            total == nv1 * wn,
             1 <= wn <= 64,
             s@.len() == x * wn,
             forall|y: int, u: int| 0 <= y < x && 0 <= u < wn ==> #[trigger] at(s@, wn as nat, y, u) == base_word(cv@[y]),
@@ -2363,80 +2501,15 @@ fn sweep(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (ok: bool)
         }
         x += 1;
     }
-    // the variables the sweep writes
-    let mut dirty: Vec<usize> = Vec::new();
-    let mut k: usize = 0;
-    while k < n
-        invariant
-            k <= n,
-            n == c.inputs.len(),
-            dirty@.len() == k,
-            forall|q: int| 0 <= q < k ==> #[trigger] dirty@[q] == c.inputs@[q],
-        decreases n - k,
-    {
-        dirty.push(c.inputs[k]);
-        k += 1;
-    }
-    let mut i: usize = 0;
-    while i < ng
-        invariant
-            i <= ng,
-            n == c.inputs.len(),
-            ng == c.gates.len(),
-            dirty@.len() == n + i,
-            forall|q: int| 0 <= q < n ==> #[trigger] dirty@[q] == c.inputs@[q],
-            forall|q: int| n <= q < n + i ==> #[trigger] dirty@[q] == c.gates@[q - n].out,
-        decreases ng - i,
-    {
-        dirty.push(c.gates[i].out);
-        i += 1;
-    }
     proof {
-        assert forall|q: int| 0 <= q < dirty@.len() implies (#[trigger] dirty@[q] as int) < nv1 by {
-            if q < n {
-                assert(dirty@[q] == c.inputs@[q]);
-            } else {
-                assert(dirty@[q] == c.gates@[q - n].out);
-                assert(c.gates@[q - n] == c.gates@[q - n]);
-            }
-        }
-        assert(dirty_ok(dirty@, *c, nv1 as nat));
-        assert(gates_pre(*c, nv1 as nat));
-        assert(plans_ok(ms@, kinds@, *c));
-        assert(writes_dirty(s@, cv@, dirty@, wn as nat, nv1 as nat));
+        assert(writes_dirty(s@, cv@, p.dirty@, wn as nat, nv1 as nat));
     }
-    let nblocks: u64 = if n >= 6 {
-        1u64 << ((n - 6 - lw) as u64)
-    } else {
-        1
-    };
-    let valid: u64 = if n >= 6 {
-        0xffff_ffff_ffff_ffffu64
-    } else {
-        let nn = n as u64;
-        assert(nn < 6u64 ==> (1u64 << nn) <= 32u64) by (bit_vector);
-        !(0xffff_ffff_ffff_ffffu64 << (1u64 << nn))
-    };
-    proof {
-        if n >= 6 {
-            lemma_shl_pow2((n - 6 - lw) as u64);
-            lemma_pow2_adds((n - 6 - lw) as nat, lw as nat);
-            lemma_pow2_adds((n - 6) as nat, 6);
-            lemma2_to64();
-            assert(pow2(n as nat) == (nblocks as nat) * (wn as nat) * 64);
-            if n < 62 {
-                lemma_pow2_strictly_increases((n - 6) as nat, 56);
-            }
-            lemma_pow2_adds(32, 24);
-            assert((nblocks as nat) * (wn as nat) <= 0x100_0000_0000_0000);
-        } else {
-            assert(nblocks == 1 && wn == 1);
-        }
-    }
-    let mut bi: u64 = 0;
-    while bi < nblocks
+    let mut bi: u64 = lo;
+    while bi < hi
         invariant
-            bi <= nblocks,
+            lo <= bi <= hi,
+            hi <= nblocks,
+            wn == p.wn,
             n == c.inputs.len(),
             n <= 62,
             ng == c.gates.len(),
@@ -2450,15 +2523,16 @@ fn sweep(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (ok: bool)
             s@.len() == nv1 * wn,
             1 <= wn <= 64,
             gates_pre(*c, nv1 as nat),
-            plans_ok(ms@, kinds@, *c),
-            dirty_ok(dirty@, *c, nv1 as nat),
-            writes_dirty(s@, cv@, dirty@, wn as nat, nv1 as nat),
+            plans_ok(p.ms@, p.kinds@, *c),
+            dirty_ok(p.dirty@, *c, nv1 as nat),
+            writes_dirty(s@, cv@, p.dirty@, wn as nat, nv1 as nat),
             forall|pat: nat|
-                pat < (bi as nat) * (wn as nat) * 64 && pat < pow2(n as nat) ==> #[trigger] covered(f@, cv@, *c, pat),
-        decreases nblocks - bi,
+                (lo as nat) * (wn as nat) * 64 <= pat < (bi as nat) * (wn as nat) * 64 && pat < pow2(n as nat)
+                    ==> #[trigger] covered(f@, cv@, *c, pat),
+        decreases hi - bi,
     {
-        restore(&mut s, cv, &dirty, wn, nv1);
-        block_inputs(&mut s, c, cv, &dirty, wn, nv1, bi, nblocks);
+        restore(&mut s, cv, &p.dirty, wn, nv1);
+        block_inputs(&mut s, c, cv, &p.dirty, wn, nv1, bi, nblocks);
         proof {
             assert forall|y: int, u: int, j: u64|
                 0 <= y < nv1 && 0 <= u < wn && j < 64 implies #[trigger] wbit(at(s@, wn as nat, y, u), j) == st_gates(
@@ -2472,7 +2546,7 @@ fn sweep(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (ok: bool)
                 assert(wbit(at(s@, wn as nat, y, u), j) == st_inputs(cv@, c.inputs@, wnum(bi, wn as nat, u), j, n as nat)[y]);
             }
         }
-        block_gates(&mut s, c, cv, &dirty, &ms, &kinds, wn, nv1, bi);
+        block_gates(&mut s, c, cv, &p.dirty, &p.ms, &p.kinds, wn, nv1, bi);
         proof {
             assert forall|q: int|
                 #![trigger c.checks@[q]]
@@ -2491,13 +2565,183 @@ fn sweep(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (ok: bool)
         }
         bi += 1;
     }
-    proof {
-        assert forall|pat: nat| pat < pow2(n as nat) implies #[trigger] covered(f@, cv@, *c, pat) by {
-            if n < 6 {
-                lemma2_to64();
-                lemma_pow2_strictly_increases(n as nat, 6);
-            }
+    true
+}
+
+/// The blocks of a plan are all the patterns.
+proof fn lemma_all_covered(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, p: Plan)
+    requires
+        plan_ok(f, cv, c, p),
+        range_covered(f, cv, c, p.wn as nat, 0, p.nblocks),
+    ensures
+        forall|pat: nat| pat < pow2(c.inputs.len() as nat) ==> #[trigger] covered(f, cv, c, pat),
+{
+    let n = c.inputs.len();
+    assert forall|pat: nat| pat < pow2(n as nat) implies #[trigger] covered(f, cv, c, pat) by {
+        if n < 6 {
+            lemma2_to64();
+            lemma_pow2_strictly_increases(n as nat, 6);
         }
+        assert((0u64 as nat) * (p.wn as nat) * 64 == 0);
+    }
+}
+
+/// Two ranges of blocks that meet are one range.
+proof fn lemma_range_join(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, wn: nat, a: u64, b: u64, d: u64)
+    requires
+        range_covered(f, cv, c, wn, a, b),
+        range_covered(f, cv, c, wn, b, d),
+    ensures
+        range_covered(f, cv, c, wn, a, d),
+{
+    assert forall|pat: nat|
+        (a as nat) * wn * 64 <= pat < (d as nat) * wn * 64 && pat < pow2(c.inputs.len() as nat) implies #[trigger] covered(
+        f,
+        cv,
+        c,
+        pat,
+    ) by {
+        if pat < (b as nat) * wn * 64 {
+        } else {
+        }
+    }
+}
+
+/// Every input pattern makes some check clause false.
+fn sweep(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (ok: bool)
+    requires
+        sweep_pre(f@, cv@, *c),
+        c.inputs.len() <= 62,
+    ensures
+        ok ==> forall|pat: nat| pat < pow2(c.inputs.len() as nat) ==> #[trigger] covered(f@, cv@, *c, pat),
+{
+    let p = sweep_plan(f, cv, c);
+    if !sweep_blocks(f, cv, c, &p, 0, p.nblocks) {
+        return false;
+    }
+    proof {
+        lemma_all_covered(f@, cv@, *c, p);
+    }
+    true
+}
+
+/// As [`sweep`], with the blocks divided among `threads` threads: each
+/// thread sweeps a range of blocks, and the ranges are joined when the
+/// threads are.
+fn sweep_threads(f: &Arc<Vec<Vec<i32>>>, cv: &Arc<Vec<Option<bool>>>, c: &Arc<Cert>, threads: usize) -> (ok: bool)
+    requires
+        sweep_pre(f@, cv@, **c),
+        c.inputs.len() <= 62,
+    ensures
+        ok ==> forall|pat: nat| pat < pow2(c.inputs.len() as nat) ==> #[trigger] covered(f@, cv@, **c, pat),
+{
+    let cr: &Cert = c;
+    let p = Arc::new(sweep_plan(f.as_slice(), cv, cr));
+    let pr: &Plan = &p;
+    let nblocks = p.nblocks;
+    let t: u64 = if threads == 0 || nblocks == 0 {
+        1
+    } else if threads as u64 > nblocks {
+        nblocks
+    } else {
+        threads as u64
+    };
+    let per: u64 = nblocks / t;
+    let mut handles: Vec<JoinHandle<bool>> = Vec::new();
+    let ghost mut bounds: Seq<u64> = seq![0u64];
+    let mut lo: u64 = 0;
+    let mut i: u64 = 1;
+    while i < t
+        invariant
+            plan_ok(f@, cv@, **c, *p),
+            nblocks == p.nblocks,
+            lo <= nblocks,
+            bounds.len() == handles@.len() + 1,
+            bounds[0] == 0,
+            bounds[handles@.len() as int] == lo,
+            forall|j: int|
+                0 <= j < handles@.len() ==> (#[trigger] handles@[j]).predicate(true) ==> range_covered(
+                    f@,
+                    cv@,
+                    **c,
+                    p.wn as nat,
+                    bounds[j],
+                    bounds[j + 1],
+                ),
+        decreases t - i,
+    {
+        let hi: u64 = if nblocks - lo >= per {
+            lo + per
+        } else {
+            nblocks
+        };
+        let f2 = f.clone();
+        let cv2 = cv.clone();
+        let c2 = c.clone();
+        let p2 = p.clone();
+        let h = spawn(
+            move || -> (r: bool)
+                requires
+                    plan_ok(f2@, cv2@, *c2, *p2),
+                    lo <= hi <= p2.nblocks,
+                ensures
+                    r ==> range_covered(f2@, cv2@, *c2, p2.wn as nat, lo, hi),
+                { sweep_blocks(f2.as_slice(), &cv2, &c2, &p2, lo, hi) },
+        );
+        proof {
+            bounds = bounds.push(hi);
+        }
+        handles.push(h);
+        lo = hi;
+        i += 1;
+    }
+    // the last range on this thread
+    let mut ok = sweep_blocks(f.as_slice(), cv, cr, pr, lo, nblocks);
+    // the other ranges, last first
+    while handles.len() > 0
+        invariant
+            nblocks == p.nblocks,
+            *cr == **c,
+            bounds.len() >= handles@.len() + 1,
+            bounds[0] == 0,
+            ok ==> range_covered(f@, cv@, **c, p.wn as nat, bounds[handles@.len() as int], nblocks),
+            forall|j: int|
+                0 <= j < handles@.len() ==> (#[trigger] handles@[j]).predicate(true) ==> range_covered(
+                    f@,
+                    cv@,
+                    **c,
+                    p.wn as nat,
+                    bounds[j],
+                    bounds[j + 1],
+                ),
+        decreases handles@.len(),
+    {
+        let ghost k = handles@.len() - 1;
+        let ghost hs = handles@;
+        let h = handles.pop().unwrap();
+        match h.join() {
+            Ok(r) => {
+                if r {
+                    proof {
+                        assert(h == hs[k]);
+                        if ok {
+                            lemma_range_join(f@, cv@, *cr, p.wn as nat, bounds[k], bounds[k + 1], nblocks);
+                        }
+                    }
+                } else {
+                    ok = false;
+                }
+            },
+            Err(_) => {
+                ok = false;
+            },
+        }
+    }
+    if !ok {
+        return false;
+    }
+    proof {
+        lemma_all_covered(f@, cv@, *cr, *pr);
     }
     true
 }
@@ -2823,6 +3067,28 @@ pub fn check(f: &[Vec<i32>], c: &Cert) -> (r: bool)
             }
             proof {
                 lemma_esim_sound(f@, cv@, *c, final_marks(cv@, *c));
+            }
+            true
+        },
+    }
+}
+
+/// The checker with the sweep divided among `threads` threads.  `true` means
+/// the formula is unsatisfiable.
+pub fn check_threads(f: &Arc<Vec<Vec<i32>>>, c: &Arc<Cert>, threads: usize) -> (r: bool)
+    ensures
+        r ==> unsatisfiable(cnf_view(f@)),
+{
+    let cr: &Cert = c;
+    match prepare(f.as_slice(), cr) {
+        None => false,
+        Some(cv) => {
+            let cv = Arc::new(cv);
+            if !sweep_threads(f, &cv, c, threads) {
+                return false;
+            }
+            proof {
+                lemma_esim_sound(f@, cv@, *cr, final_marks(cv@, *cr));
             }
             true
         },

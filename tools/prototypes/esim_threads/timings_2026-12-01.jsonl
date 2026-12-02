@@ -1,0 +1,42 @@
+{"name": "dobdm_14_1", "label": "rust committed, 1 thread", "wall": 3.27, "cpu": 3.27, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "dobdm_14_1", "label": "rust patched, 1 thread", "wall": 1.58, "cpu": 1.58, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "dobdm_14_1", "label": "rust patched, 2 threads", "wall": 0.82, "cpu": 1.63, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "dobdm_14_1", "label": "rust patched, 4 threads", "wall": 0.42, "cpu": 1.65, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "dobdm_14_1", "label": "rust patched, 8 threads", "wall": 0.22, "cpu": 1.72, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "dobdm_14_1", "label": "rust patched, 10 threads", "wall": 0.19, "cpu": 1.83, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "dobdm_14_1", "label": "rust patched, 12 threads", "wall": 0.18, "cpu": 2.01, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "dobdm_14_1", "label": "rust patched, 14 threads", "wall": 0.18, "cpu": 2.39, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "dobdm_14_1", "label": "lean", "wall": 1.42, "cpu": 17.91, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "sbdp4_65", "label": "rust committed, 1 thread", "wall": 3.09, "cpu": 3.08, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "sbdp4_65", "label": "rust patched, 1 thread", "wall": 1.49, "cpu": 1.49, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "sbdp4_65", "label": "rust patched, 2 threads", "wall": 0.76, "cpu": 1.52, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "sbdp4_65", "label": "rust patched, 4 threads", "wall": 0.39, "cpu": 1.53, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "sbdp4_65", "label": "rust patched, 8 threads", "wall": 0.21, "cpu": 1.65, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "sbdp4_65", "label": "rust patched, 10 threads", "wall": 0.18, "cpu": 1.76, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "sbdp4_65", "label": "rust patched, 12 threads", "wall": 0.17, "cpu": 1.96, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "sbdp4_65", "label": "rust patched, 14 threads", "wall": 0.17, "cpu": 2.21, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "sbdp4_65", "label": "lean", "wall": 1.54, "cpu": 19.8, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "bwoawm_28_5", "label": "rust patched, 10 threads", "wall": 8.55, "cpu": 84.64, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "bwoawm_28_5", "label": "rust patched, 14 threads", "wall": 7.98, "cpu": 105.96, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "bwobdm_28_56", "label": "rust patched, 10 threads", "wall": 7.4, "cpu": 73.43, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "bwobdm_28_56", "label": "rust patched, 14 threads", "wall": 6.91, "cpu": 91.0, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "sbdp4_136_2", "label": "rust patched, 10 threads", "wall": 13.13, "cpu": 129.79, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "sbdp4_136_2", "label": "rust patched, 14 threads", "wall": 11.64, "cpu": 155.18, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "mdp-32-12-unsat", "label": "rust patched, 10 threads", "wall": 4.07, "cpu": 40.51, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "mdp-32-12-unsat", "label": "rust patched, 14 threads", "wall": 3.56, "cpu": 48.04, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "mdp-32-14-unsat", "label": "rust patched, 10 threads", "wall": 8.36, "cpu": 83.22, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "mdp-32-14-unsat", "label": "rust patched, 14 threads", "wall": 7.22, "cpu": 96.49, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "bwoawm_28_5", "label": "rust patched, 1 thread", "wall": 73.83, "cpu": 73.79, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "bwobdm_28_56", "label": "rust patched, 1 thread", "wall": 63.05, "cpu": 63.04, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "sbdp4_136_2", "label": "rust patched, 1 thread", "wall": 106.29, "cpu": 106.26, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "mdp-32-12-unsat", "label": "rust patched, 1 thread", "wall": 32.49, "cpu": 32.49, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "mdp-32-14-unsat", "label": "rust patched, 1 thread", "wall": 66.63, "cpu": 66.6, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "bwoawm_28_5", "label": "lean", "wall": 77.04, "cpu": 971.63, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "bwobdm_28_56", "label": "lean", "wall": 71.65, "cpu": 935.75, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "sbdp4_136_2", "label": "lean", "wall": 101.53, "cpu": 1296.73, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "mdp-32-12-unsat", "label": "lean", "wall": 26.77, "cpu": 345.82, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "mdp-32-14-unsat", "label": "lean", "wall": 39.11, "cpu": 499.8, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "bwoawm_28_5", "label": "rust committed, 1 thread", "wall": 151.77, "cpu": 151.72, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "mdp-36-10-unsat", "label": "rust patched, 14 threads", "wall": 73.09, "cpu": 981.35, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "mdp-36-10-unsat", "label": "rust patched, 10 threads", "wall": 85.38, "cpu": 846.84, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "mdp-36-10-unsat", "label": "lean", "wall": 408.38, "cpu": 5277.77, "rc": 0, "last": "s VERIFIED UNSAT"}

@@ -17,15 +17,18 @@ The solver names the format of each proof (proof-format=), and the check
 runs the checkers for that format: one certifier per answer, chosen by the
 answer.
 
-    tools/gbd/check_certs.py --dir RUN [--jobs 4] [--timeout 45000] [--background] [--follow]
+    tools/gbd/check_certs.py --dir RUN [--jobs 4] [--timeout 45000] [--background] [--follow] [--threads N]
 
 --background runs every checker under `taskpolicy -b`, on the efficiency
 cores of Apple silicon, for checks beside a run that owns the performance
-cores.  --follow checks the answers as the run writes them, appending to
-RUN/certs.jsonl and skipping those already there, until the scheduler has
-stopped and every answer is checked; without it every answer is checked and
-RUN/certs.jsonl rewritten.  RUN/checkers.json records each checker's path
-and sha256.  Prints one line per answer and the totals."""
+cores.  --threads N gives esim_check_rs N threads for its sweep, 0 one for
+each processor; without it that sweep runs on one thread.  The Lean ESIM
+checker runs its tasks on every core either way.  --follow checks the
+answers as the run writes them, appending to RUN/certs.jsonl and skipping
+those already there, until the scheduler has stopped and every answer is
+checked; without it every answer is checked and RUN/certs.jsonl rewritten.
+RUN/checkers.json records each checker's path and sha256, and the options
+esim_check_rs was given.  Prints one line per answer and the totals."""
 import argparse
 import hashlib
 import json
@@ -75,6 +78,7 @@ CHECKERS = {
 }
 
 BG: List[str] = []          # ["taskpolicy", "-b"] with --background
+RS_THREADS: List[str] = []  # ["--threads", N] for esim_check_rs with --threads N
 
 
 def model_ok(cnf: Path, model_file: Path) -> str:
@@ -155,7 +159,8 @@ def run_checker(name: str, cnf: Path, cert: Path, td: Path, timeout: int) -> str
         return run_tool([tool, "--cnf", str(cnf), str(cert)], "s VERIFIED UNSATISFIABLE", timeout)
     if name == "drat-trim":
         return run_tool([tool, str(cnf), str(cert), "-t", str(timeout)], "s VERIFIED", timeout)
-    return run_tool([tool, str(cnf), str(cert)], "s VERIFIED UNSAT", timeout)
+    opts = RS_THREADS if name == "esim_check_rs" else []
+    return run_tool([tool] + opts + [str(cnf), str(cert)], "s VERIFIED UNSAT", timeout)
 
 
 def overall(checks: Dict[str, dict]) -> str:
@@ -233,6 +238,7 @@ def record_tools(run: Path) -> None:
         else:
             info[name] = None
     info["background"] = bool(BG)
+    info["esim_check_rs_options"] = RS_THREADS
     (run / "checkers.json").write_text(json.dumps(info, indent=1) + "\n")
 
 
@@ -278,9 +284,12 @@ def main() -> None:
     ap.add_argument("--timeout", type=int, default=45000, help="seconds per checker")
     ap.add_argument("--background", action="store_true", help="checkers under taskpolicy -b (efficiency cores)")
     ap.add_argument("--follow", action="store_true", help="check answers as the run writes them, until it ends")
+    ap.add_argument("--threads", type=int, help="threads for esim_check_rs's sweep; 0 is one for each processor")
     args = ap.parse_args()
     if args.background:
         BG[:] = ["taskpolicy", "-b"]
+    if args.threads is not None:
+        RS_THREADS[:] = ["--threads", str(args.threads)]
     run = Path(args.dir).resolve()
     cfg = duo.read_json(run / "config.json", None)
     if cfg is None:

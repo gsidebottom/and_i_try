@@ -5,7 +5,8 @@
 //! - [`linp::check`]: LINP certificates, an inconsistent linear system
 //!   modulo `p` read from the clauses.
 //! - [`esim::check`]: ESIM certificates, a circuit read from the clauses and
-//!   simulated on every input pattern.
+//!   simulated on every input pattern; [`esim::check_threads`] divides the
+//!   patterns among threads.
 //!
 //! Each is verified to satisfy `r ==> unsatisfiable(cnf_view(f@))`, with
 //! formulas and unsatisfiability defined in [`cnf`].

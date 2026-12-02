@@ -341,7 +341,7 @@ in its left column and explains each line in its right column.
 \small
 \begin{tabular}{ll}
 \toprule
-\texttt{esim 1 9 3 1 6 1} & format 1; 9 variables, 3 inputs, 1 constant, 6 gates, 1 check \\
+\texttt{esim 1 9 3 1 6 1} & version 1 of the format; 9 variables, 3 inputs, 1 constant, 6 gates, 1 check \\
 \texttt{k 9 20} & unit propagation makes $d$ true, by clause 20 \\
 \texttt{i 1 2 3} & the inputs $a$, $b$, $c$ \\
 \texttt{g a 4 1 2 1 2 3} & $p = a \land b$, justified by clauses 1, 2, 3 \\
@@ -923,7 +923,7 @@ These nine lines are the whole format:
 \toprule
 \multicolumn{1}{@{}l}{line} & what it states \\
 \midrule
-esim 1 <nv> <inputs> <constants> <gates> <checks> & the header: format 1; no variable is above \texttt{<nv>}; then the numbers of inputs, constants, gates and check clauses in the lines that follow \\
+esim 1 <nv> <inputs> <constants> <gates> <checks> & the header: the format's name and its version number, 1; no variable is above \texttt{<nv>}; then the numbers of inputs, constants, gates and check clauses in the lines that follow \\
 k <literal> <clause> & a constant: the literal is true in every model, forced by the clause \\
 i <variable> ... & inputs: the variables whose patterns are tried \\
 g u <table> <out> <a> <b> <c> <d> <clause> ... & a gate by its table on four arguments: \texttt{<out>} is entry $a + 2b + 4c + 8d$ of the table, a number from 0 to 65535; the clauses justify it \\
@@ -941,7 +941,10 @@ line a negative number is a negated variable, and a \texttt{k} line with a
 negative literal states a constant that is false, as \texttt{k -7 15} in
 the certificate of \texttt{tablegate}. A clause is named by its
 number in the formula's file, counting from 1. A line that starts with
-\texttt{c} is a comment, and empty lines are skipped. The four counts of
+\texttt{c} is a comment, and empty lines are skipped. The 1 in the header
+is the format's version number. The format has had no other, and both
+checkers stop with an error on a certificate that has another word in
+that place. The four counts of
 the header must equal what the lines give. Inputs and check clauses may be
 spread over several \texttt{i} and \texttt{t} lines; the solver writes 16
 to a line. Lines of different kinds may be mixed. Within a kind the order

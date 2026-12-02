@@ -662,7 +662,9 @@ three things, and the checker verifies each against the clauses.
 
 The text format has one item per line. Clause indices count from 1 in file
 order. Field variables are numbered from 1 in the order of their `v` lines.
-Lines starting with `c` are comments.
+Lines starting with `c` are comments. The `1` after `linp` in the header is
+the format's version number: the format has had no other, and both checkers
+exit 2 on a certificate with another word in that place.
 
 ```
 linp 1 <p> <number of field variables> <number of equations>
@@ -810,6 +812,13 @@ g b <k> <out> <a> <clause> ...        out = a xor k
 g a <out> <a> <b> <clause> ...        out = a and b, as literals
 t <clause> ...                        checks
 ```
+
+The `1` after `esim` is the format's version number. The header has been
+`esim 1` since the format's first commit, and both checkers exit 2 on a
+certificate with another word in that place. The `g t` and `g u` lines
+were added under the same number, on 28 November, the format's first day:
+they add forms, and the earlier forms are written as before and state the
+same functions.
 
 Clause indices count from 1 in file order and `nv` bounds the variables.
 In a `g a` line a negative number is a negated variable, so

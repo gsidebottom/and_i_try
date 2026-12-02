@@ -1304,7 +1304,7 @@ rest on Lean's three standard axioms only. \texttt{linp\_check\_rs} and
 \texttt{esim\_check\_rs} are written in Rust and verified with Verus
 0.2026.11.22 (\path{verus/}); their \texttt{check} functions satisfy
 \texttt{ensures r ==> unsatisfiable(cnf\_view(f@))}, verified with
-\texttt{--no-cheating}, 193 obligations in 4\,s.
+\texttt{--no-cheating}, 201 obligations in 3\,s.
 
 The proofs are checked when the checkers are built, not when a
 certificate is checked. \texttt{lake build} checks the Lean proofs and
@@ -1317,11 +1317,30 @@ and Verus takes no part in it. The compilers and the macro's erasure are
 trusted to keep what was proved. In each checker the DIMACS reader is
 trusted as well, and the certificate reader is not.
 
-Timed alone on the ESIM certificates of five instances of the benchmark
-list (\S\ref{sec:method}), the Rust
-checker uses 4.3 to 6.7 times less processor time than the Lean one,
-which runs 64 tasks in parallel and finishes sooner on the wall clock
-(\path{doc/hydra_star.md}).
+Both ESIM checkers can divide the sweep among the cores of the machine.
+The Lean checker always does: it cuts the patterns into 64 ranges and
+runs them as tasks, which Lean's runtime spreads over the cores. The
+Rust checker sweeps on one thread unless it is run with
+\texttt{--threads}~$N$ before the two file names. It then cuts the
+patterns into $N$ ranges, starts a thread for each range but the last,
+sweeps the last range itself and waits for the threads;
+\texttt{--threads 0} takes one thread for each core. The function that
+does this, \texttt{check\_threads}, is verified to satisfy the condition
+that \texttt{check} satisfies. The sweep of a range is verified to leave
+no pattern of the range without a false check clause; Verus's standard
+library, vstd, returns that fact when the thread is joined; and a lemma
+makes one range of two that meet. A thread that ends in an error, or
+that finds a pattern with no false check clause, makes the check answer
+\texttt{s NOT VERIFIED}. What this adds to the trusted part are vstd's
+specifications of starting a thread, of joining it, and of data that
+threads share and do not write, which wrap \texttt{std::thread} and
+\texttt{Arc}.
+
+Timed one check at a time on the 27 ESIM certificates of the run of
+\S\ref{sec:results}, the Rust checker on one thread takes 2{,}047\,s for
+all of them, the Lean checker on 14 cores 2{,}058\,s with 13 times the
+processor time, and the Rust checker with 14 threads 230\,s
+(\S\ref{sec:certs}).
 
 \paragraph{Inside the solve.} Before it answers with a LINP certificate
 or holds an ESIM one, the solver runs the verified checks on the text of
@@ -1366,7 +1385,22 @@ LINP and ESIM with both their checkers. An answer counts as verified when
 every checker accepts. The limit per checker is the competition's
 45{,}000\,s. The checks ran after the run, ten answers at a time on all
 14 cores.
-\path{checkers.json} in the records gives each checker's path and sha256.
+\path{checkers.json} in the records gives each checker's path and sha256;
+the Rust checkers it names are the builds of commit 3914904, of
+29 November, kept as
+\path{sat_benchmarks/runs/bin/esim_check_rs.ait-3914904} and
+\path{linp_check_rs.ait-3914904}.
+
+The Rust ESIM checker changed after those checks: since 2 December, commit
+f7a7d41, it is faster on one thread and can divide the sweep among
+threads (\S\ref{sec:certificates}). That day
+\path{tools/prototypes/esim_threads/recheck.py} checked the 27 ESIM
+certificates of the run again, one check at a time, in three passes: the
+changed Rust checker with \texttt{--threads 0}, which is 14 threads on
+this machine, then the same checker on one thread, then the Lean checker.
+The machine ran no other job of ours. The records are
+\path{esim_recheck_2026-12-02.jsonl} beside \path{checkers.json}, with
+the sha256 of each checker.
 
 \section{Results on the scored 2026 list}
 \label{sec:results}
@@ -1579,53 +1613,86 @@ The times are wall-clock times as the checks ran, after the run: ten
 answers at a time on all 14 cores, an answer's Lean check and then its
 Rust check, each Lean check with its 64 tasks. That oversubscribes the
 machine, so they show what certification cost here and not what each
-checker costs alone. Alone, on certificates of five of these instances
-from earlier runs, \texttt{esim\_check\_rs} took 99 to 232\,s on one
-core, and \texttt{esim\_check} took 35 to 106\,s on all cores, 432 to
-1{,}317\,s of processor time (\path{doc/hydra_star.md}). The last check
+checker costs alone. The last check
 to end, the Rust check of \texttt{mdp-36-10-unsat}, had a core to itself for most
 of its 1{,}676\,s. All of this is far inside the competition's
 45{,}000\,s per proof.
 
+What a check costs alone was timed on 2 December, one check at a time,
+with the Rust checker as it is since that day (\S\ref{sec:method}). All
+81 checks of the three passes accept.
+
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+the 27 ESIM checks, one at a time & median & largest & total & processor time \\
+\midrule
+Lean checker, 64 tasks on 14 cores & 77.7\,s & 565.9\,s & 2{,}058\,s & 27{,}138\,s \\
+Rust checker, one thread & 66.9\,s & 653.5\,s & 2{,}047\,s & 2{,}047\,s \\
+Rust checker, 14 threads & 7.5\,s & 72.1\,s & 230\,s & 3{,}095\,s \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent On one thread the Rust checker takes about the time the Lean
+checker takes on 14 cores. With 14 threads it takes 7.0 to 11.3 times
+less time than the Lean checker on the 20 certificates whose solve took
+5\,s or more, and 8.1 to 9.4 times less than on one thread; four of the
+14 cores are efficiency cores. The Lean checker's time varies from run to
+run: \texttt{bwobdm\_28\_56} took it 50.6 to 71.7\,s in five runs on
+1 and 2 December, where the Rust checker with 14 threads took 6.9 to
+7.5\,s in five. With the least time measured for the Lean checker on a
+certificate and the largest for the Rust checker, the Rust checker with
+14 threads is still more than 5 times faster on each of the 20. The Rust
+checker of
+the run's certification, the build of 29 November, takes 2.0 to 2.4
+times as long on one thread as the checker of 2 December, on the seven
+certificates timed with both (\path{doc/hydra_star.md}).
+
 A check repeats the sweep with every gate under every pattern, as the
-solver did until 30 November. The solve no longer does, so a check now
-costs many times its solve: on the 20 refutations whose solve took 5\,s
-or more, the Lean check took 2.9 to 36 times the solve and the Rust
-check 6.5 to 47 times, as timed here.
+solver did until 30 November. The solve no longer does, so on one
+thread, which is what the solve has, a check costs several times its
+solve: on the 20 refutations whose solve took 5\,s or more, the Rust
+check takes 2.1 to 10.3 times the solve. With 14 threads it takes 0.23
+to 1.1 times the solve, and the Lean check on 14 cores 1.9 to 11.1
+times.
 
 \begin{center}
 \small
-\begin{tabular}{lrrrrrr}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrrrrrrr}
 \toprule
-ESIM refutation & inputs & gates & certificate & solve & Lean check & Rust check \\
+ & & & & & \multicolumn{3}{c}{check, one at a time} \\
+\cmidrule(l){6-8}
+ESIM refutation & inputs & gates & certificate & solve & Lean & Rust, 1 thread & Rust, 14 threads \\
 \midrule
-\texttt{16\_16\_booth\_dadda\_mapped\ldots} & 32 & 2{,}915 & 98\,KB & 11.4\,s & 288.2\,s & 258.5\,s \\
-\texttt{16\_16\_booth\_dadda\_origin\ldots} & 32 & 2{,}744 & 95\,KB & 8.1\,s & 292.7\,s & 237.7\,s \\
-\texttt{bdmbwm\_28\_94} & 32 & 2{,}332 & 78\,KB & 11.3\,s & 262.8\,s & 182.3\,s \\
-\texttt{bdmdm\_28\_1} & 32 & 3{,}004 & 101\,KB & 13.1\,s & 296.9\,s & 314.4\,s \\
-\texttt{bdoawm\_28\_4} & 32 & 2{,}893 & 98\,KB & 12.7\,s & 296.7\,s & 253.9\,s \\
-\texttt{bdobwm\_28\_54} & 32 & 2{,}532 & 85\,KB & 11.3\,s & 282.9\,s & 184.1\,s \\
-\texttt{bdodo\_28\_6} & 32 & 2{,}721 & 92\,KB & 10.5\,s & 284.7\,s & 212.6\,s \\
-\texttt{bwmdm\_28\_2} & 32 & 3{,}049 & 102\,KB & 13.1\,s & 294.5\,s & 328.5\,s \\
-\texttt{bwoadm\_28\_5} & 32 & 2{,}881 & 98\,KB & 12.2\,s & 293.8\,s & 249.2\,s \\
-\texttt{bwoawm\_28\_5} & 32 & 2{,}915 & 99\,KB & 11.6\,s & 295.7\,s & 261.5\,s \\
-\texttt{bwobdm\_28\_56} & 32 & 2{,}467 & 83\,KB & 10.8\,s & 89.1\,s & 478.3\,s \\
-\texttt{bwodm\_28\_5} & 32 & 2{,}893 & 98\,KB & 13.4\,s & 133.0\,s & 474.1\,s \\
-\texttt{bwodo\_28\_7} & 32 & 2{,}743 & 93\,KB & 8.9\,s & 153.1\,s & 415.9\,s \\
-\texttt{dobdm\_14\_1} & 28 & 1{,}004 & 31\,KB & 0.05\,s & 2.4\,s & 11.0\,s \\
-\texttt{factorize-1022117} & 20 & 2{,}454 & 83\,KB & 0.03\,s & 0.1\,s & 0.05\,s \\
-\texttt{fastlec\_cep\_14\_T27\_58} & 28 & 1{,}070 & 34\,KB & 0.1\,s & 3.1\,s & 26.5\,s \\
-\texttt{gus-md5-08} & 16 & 69{,}381 & 2{,}986\,KB & 4.7\,s & 2.4\,s & 0.2\,s \\
-\texttt{marijn-philips} & 20 & 1{,}371 & 46\,KB & 0.01\,s & 0.08\,s & 0.04\,s \\
-\texttt{mdp-32-12-unsat} & 32 & 953 & 47\,KB & 15.1\,s & 84.4\,s & 301.5\,s \\
-\texttt{mdp-32-14-unsat} & 33 & 946 & 47\,KB & 28.9\,s & 165.7\,s & 381.8\,s \\
-\texttt{mdp-36-10-unsat} & 36 & 1{,}214 & 61\,KB & 258.3\,s & 752.0\,s & 1{,}676.0\,s \\
-\texttt{sbdp4\_136\_2} & 33 & 1{,}722 & 72\,KB & 10.2\,s & 261.9\,s & 425.1\,s \\
-\texttt{sbdp4\_138} & 32 & 2{,}693 & 92\,KB & 11.1\,s & 186.2\,s & 327.2\,s \\
-\texttt{sbdp4\_138\_2} & 33 & 1{,}722 & 72\,KB & 10.5\,s & 242.3\,s & 400.8\,s \\
-\texttt{sbdp4\_140\_2} & 33 & 1{,}722 & 72\,KB & 10.7\,s & 232.6\,s & 398.9\,s \\
-\texttt{sbdp4\_61\_2} & 28 & 613 & 23\,KB & 0.1\,s & 1.9\,s & 5.4\,s \\
-\texttt{sbdp4\_65} & 28 & 950 & 30\,KB & 0.05\,s & 1.9\,s & 6.2\,s \\
+\texttt{16\_16\_booth\_dadda\_mapped\ldots} & 32 & 2{,}915 & 98\,KB & 11.4\,s & 83.5\,s & 72.7\,s & 8.0\,s \\
+\texttt{16\_16\_booth\_dadda\_origin\ldots} & 32 & 2{,}744 & 95\,KB & 8.1\,s & 84.1\,s & 66.9\,s & 7.5\,s \\
+\texttt{bdmbwm\_28\_94} & 32 & 2{,}332 & 78\,KB & 11.3\,s & 68.4\,s & 60.3\,s & 6.7\,s \\
+\texttt{bdmdm\_28\_1} & 32 & 3{,}004 & 101\,KB & 13.1\,s & 91.2\,s & 76.4\,s & 8.8\,s \\
+\texttt{bdoawm\_28\_4} & 32 & 2{,}893 & 98\,KB & 12.7\,s & 79.2\,s & 73.2\,s & 8.5\,s \\
+\texttt{bdobwm\_28\_54} & 32 & 2{,}532 & 85\,KB & 11.3\,s & 69.3\,s & 64.8\,s & 7.2\,s \\
+\texttt{bdodo\_28\_6} & 32 & 2{,}721 & 92\,KB & 10.5\,s & 77.7\,s & 67.2\,s & 7.2\,s \\
+\texttt{bwmdm\_28\_2} & 32 & 3{,}049 & 102\,KB & 13.1\,s & 87.3\,s & 77.8\,s & 9.2\,s \\
+\texttt{bwoadm\_28\_5} & 32 & 2{,}881 & 98\,KB & 12.2\,s & 62.7\,s & 71.8\,s & 8.3\,s \\
+\texttt{bwoawm\_28\_5} & 32 & 2{,}915 & 99\,KB & 11.6\,s & 85.1\,s & 73.5\,s & 8.5\,s \\
+\texttt{bwobdm\_28\_56} & 32 & 2{,}467 & 83\,KB & 10.8\,s & 50.6\,s & 62.5\,s & 7.2\,s \\
+\texttt{bwodm\_28\_5} & 32 & 2{,}893 & 98\,KB & 13.4\,s & 78.6\,s & 72.1\,s & 8.9\,s \\
+\texttt{bwodo\_28\_7} & 32 & 2{,}743 & 93\,KB & 8.9\,s & 78.0\,s & 66.9\,s & 8.0\,s \\
+\texttt{dobdm\_14\_1} & 28 & 1{,}004 & 31\,KB & 0.05\,s & 1.8\,s & 1.6\,s & 0.2\,s \\
+\texttt{factorize-1022117} & 20 & 2{,}454 & 83\,KB & 0.03\,s & 0.07\,s & 0.02\,s & 0.01\,s \\
+\texttt{fastlec\_cep\_14\_T27\_58} & 28 & 1{,}070 & 34\,KB & 0.1\,s & 1.7\,s & 1.7\,s & 0.2\,s \\
+\texttt{gus-md5-08} & 16 & 69{,}381 & 2{,}986\,KB & 4.7\,s & 0.8\,s & 0.08\,s & 0.08\,s \\
+\texttt{marijn-philips} & 20 & 1{,}371 & 46\,KB & 0.01\,s & 0.06\,s & 0.01\,s & 0.01\,s \\
+\texttt{mdp-32-12-unsat} & 32 & 953 & 47\,KB & 15.1\,s & 27.9\,s & 32.1\,s & 3.5\,s \\
+\texttt{mdp-32-14-unsat} & 33 & 946 & 47\,KB & 28.9\,s & 55.0\,s & 65.8\,s & 7.2\,s \\
+\texttt{mdp-36-10-unsat} & 36 & 1{,}214 & 61\,KB & 258.3\,s & 565.9\,s & 653.5\,s & 72.1\,s \\
+\texttt{sbdp4\_136\_2} & 33 & 1{,}722 & 72\,KB & 10.2\,s & 104.5\,s & 105.4\,s & 11.3\,s \\
+\texttt{sbdp4\_138} & 32 & 2{,}693 & 92\,KB & 11.1\,s & 77.7\,s & 67.8\,s & 8.2\,s \\
+\texttt{sbdp4\_138\_2} & 33 & 1{,}722 & 72\,KB & 10.5\,s & 116.6\,s & 105.1\,s & 11.2\,s \\
+\texttt{sbdp4\_140\_2} & 33 & 1{,}722 & 72\,KB & 10.7\,s & 107.9\,s & 105.2\,s & 11.3\,s \\
+\texttt{sbdp4\_61\_2} & 28 & 613 & 23\,KB & 0.1\,s & 1.4\,s & 1.3\,s & 0.1\,s \\
+\texttt{sbdp4\_65} & 28 & 950 & 30\,KB & 0.05\,s & 1.5\,s & 1.5\,s & 0.2\,s \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -1652,8 +1719,10 @@ under every pattern, so its cost grows as $2^n$ times the gates.
 \item sim's sweep goes from block to block, with rows of 128 words. The
   30 sweeps that exhaust the patterns take 236\,s where they took
   1{,}182\,s the day before, and \texttt{mdp-36-10-unsat} is refuted on
-  one thread. The checkers still evaluate every gate under every pattern,
-  so a check costs 3 to 47 times its solve. Going from block to block in
+  one thread. The checkers still evaluate every gate under every pattern:
+  on one thread the Rust check costs 2.1 to 10.3 times its solve. Its
+  sweep divides among threads, and with 14 the check takes 0.23 to 1.1
+  times the solve. Going from block to block in
   a checker needs a proof that a gate's words do not change when no input
   it depends on does.
 \item For the competition, LINP and ESIM with their checkers and

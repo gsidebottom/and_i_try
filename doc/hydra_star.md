@@ -554,7 +554,9 @@ block to block, `mdp-32-11-sat` takes 6.2 s, `mdp-32-12-unsat` 15.1 s,
 are verified by every checker for their format. The checks of
 `mdp-36-10-unsat` took 752 s for the Lean checker on all cores and 1,676 s
 for the Rust one on one core, which had the core to itself for most of
-that.
+that. Checked again alone on 2 December, with the Rust checker of that
+day, the same certificate took the Lean checker 566 s, the Rust checker
+653 s on one thread and 72 s on 14 threads (below, with the checkers).
 
 ### Equivalence checking: UNSAT by exhaustion
 
@@ -928,7 +930,10 @@ ensures r ==> unsatisfiable(cnf_view(f@))
 ```
 
 where `verus/src/cnf.rs` defines literals, clauses, models and
-unsatisfiability as `proof/SatCert/Cnf.lean` does. Verus proves the Rust
+unsatisfiability as `proof/SatCert/Cnf.lean` does. Since 2 December
+`verus/src/esim.rs` has a second such function, `check_threads`, the ESIM
+check with the sweep divided among threads (below); it is verified to
+satisfy the same condition. Verus proves the Rust
 itself, and rustc compiles the same functions, so nothing stands between the
 code that was proved and the code that runs.
 
@@ -945,16 +950,18 @@ release, and the build works with the stable toolchain. So a check by
 `linp_check_rs` or `esim_check_rs` is a run of compiled Rust, and Verus
 takes no part in it.
 
-What the compiler has after the macro, seen on 1 December with rustc
+What the compiler has after the macro, seen on 2 December with rustc
 1.94.0: in `verus/`, `cargo rustc --release --lib --target-dir DIR --
 --emit=mir` writes the body of every function the crate compiles to
 `DIR/release/deps/certcheck-*.mir`. A directory of its own keeps the build
-away from the checkers' binaries in `verus/target/`. All 46 executable functions of
-the library (`verus/src/*.rs`) are there, and none of its 76 specification
-functions and 48 proof functions. No line names a lemma, `unsatisfiable`
+away from the checkers' binaries in `verus/target/`. All 50 executable functions of
+the library (`verus/src/*.rs`) are there, and none of its 78 specification
+functions and 50 proof functions. No line names a lemma, `unsatisfiable`
 or `cnf_view`. The only ghost type in the bodies is the `Ghost<u64>` of
-one parameter of `gate_word`, which holds no data. The 100 run-time checks
-in the bodies are rustc's own: 95 on an index and 5 on a divisor.
+one parameter of `gate_word`, which holds no data; the sequence of range
+bounds that the proof of `sweep_threads` keeps is not there. The 101
+run-time checks in the bodies are rustc's own: 95 on an index and 6 on a
+divisor.
 
 ```bash
 sh verus/build.sh
@@ -962,7 +969,7 @@ sh verus/build.sh
 
 The script verifies the package with `--no-cheating`, which makes Verus
 reject `assume`, `admit`, `external_body` and assumed specifications
-anywhere in the verified code: 193 obligations in 4 s. Verification needs
+anywhere in the verified code: 201 obligations in 3 s. Verification needs
 the Verus release named in the script and the Rust toolchain it pins,
 1.100.0. Then it builds the two binaries with cargo into
 `verus/target/release/`.
@@ -977,11 +984,31 @@ sh proof/Esim/examples/check.sh "$PWD/verus/target/release/esim_check_rs"
 
 Both give the expected verdict on every example: 13 for LINP, 22 for ESIM.
 
+`tools/gbd/check_certs.py`, which checks a run's answers outside the
+solver, writes `checkers.json` into the run's records: each checker's path
+and the sha256 of its binary. The runs of 29 and 30 November name
+`esim_check_rs` a08e57ff… and `linp_check_rs` ea8efc2b…: the builds of
+commit 3914904, the last to change `verus/` before 2 December. With rustc
+1.94.0, `cargo build --release --bins` in `verus/` at that commit gives
+both hashes again, also into another target directory (checked
+2 December). Copies of the two binaries are in `sat_benchmarks/runs/bin/`,
+where the scheduler keeps each run's solver binary, as
+`esim_check_rs.ait-3914904` and `linp_check_rs.ait-3914904`. On 2 December
+the ESIM checker got its threads (below): commit f7a7d41, whose build is
+222801f9…. The source of the LINP checker did not change, but its binary
+did, to 1bf4be05…: both binaries are built from the one library, and
+their symbols show that rustc inlined some of the readers' generic
+functions differently. Its 13 examples give the same verdicts. Copies of
+these two builds are beside the others, as `esim_check_rs.ait-f7a7d41`
+and `linp_check_rs.ait-f7a7d41`.
+
 What is trusted is not the same as for the Lean checkers:
 
 - Verus's translation of Rust into verification conditions, Z3's answers,
   rustc, and the specifications vstd assumes for the standard library.
   Lean's kernel re-checks every proof step; Verus keeps no proof object.
+  With `--threads`, the assumed specifications include those of vstd's
+  `spawn` and `join`, which wrap `std::thread`, and of `Arc`.
 - The `verus!` macro's erasure of proofs in a cargo build.
 - The DIMACS reader `parse_cnf` in `verus/src/cnf.rs`, as in Lean. It also
   rejects literals outside the range of `i32`. In the solver the formula is
@@ -1000,6 +1027,89 @@ multiplexers on top for three and four. A first version that visited every
 gate once per word took 753 s of CPU on `bwoawm_28_5`, about twice the 357
 s the Lean checker takes there on one efficiency core.
 
+The checker sweeps the patterns a block at a time. A block is up to 64
+words for each variable, 4,096 patterns. The loop over the blocks calls
+four functions: `restore`, `block_inputs`, `block_gates` and
+`block_checks`. Since 2 December they are marked `#[inline(never)]`. For
+the checker of 29 November rustc 1.94.0 inlined all four into `check`, one
+function of 1,225 instructions, and the sweep took twice as long: 3.2 s on
+`dobdm_14_1` against 1.5 s for the same source with the four attributes,
+and 2.0 to 2.4 times as long on the seven certificates timed with both
+(the table below). With the sweep divided into two functions and no
+attribute it took 3.9 s. So the time depends on what the compiler chooses
+to inline, and the attributes fix the choice. Why the one large function
+is slower was not established; neither build has vector instructions in
+the loop.
+
+#### The sweep on threads
+
+`esim_check_rs --threads N FORMULA.cnf CERTIFICATE` divides the sweep
+among N threads, and `--threads 0` takes one thread for each processor
+the system reports, 14 on this machine. Without the option the sweep
+runs on the calling thread through `check`, and no thread is started.
+
+- `sweep_plan` prepares once what the sweep needs: each gate's plan, the
+  variables whose words a block writes, and the shape of a block, which is
+  its words per variable, the number of blocks and the bits of a word that
+  are patterns.
+- `sweep_blocks(lo, hi)` sweeps the blocks `lo` up to `hi` on signal words
+  of its own. It is verified to ensure `range_covered(lo, hi)`: every
+  pattern of those blocks makes some check clause false.
+- `sweep_threads` cuts the blocks into N ranges of equal length, the last
+  with the remainder. It starts a thread for each range but the last with
+  vstd's `spawn`, sweeps the last range on the calling thread, and joins
+  the threads. The formula, the certificate and the plan are shared
+  through `Arc`s and are not written.
+- `check_threads` is `check` with `sweep_threads` for the sweep.
+
+The proof follows the ranges. vstd's `spawn` takes a closure with a
+postcondition, and `join` returns the closure's result with that
+postcondition: here `range_covered` of the thread's range. The lemma
+`lemma_range_join` makes one range of two that meet, and
+`lemma_all_covered` reads the range of all blocks as every pattern, which
+is what the soundness lemma of the sequential check needs. A thread that
+answers false, or whose `join` reports a panic, makes the check answer
+false. Verus verifies the package with `--no-cheating` as before, 201
+obligations where there were 193.
+
+What the division leaves open:
+
+- The ranges are fixed before the threads start, so a thread on an
+  efficiency core ends after the others: on eight certificates 14 threads
+  took 5% to 14% less time than 10, on a machine with 10 performance and
+  4 efficiency cores (1 December). A division in which threads take
+  blocks from a shared counter would even that out. It was designed and
+  not built.
+- A thread that finds a pattern no check clause excludes does not stop the
+  other threads, so a rejection can take as long as a full sweep.
+- Each thread has signal words of its own, up to 64 for each variable, so
+  the memory grows with the threads: `gus-md5-08`, with 69,381 gates, takes
+  70 MiB on one thread and 812 MiB on 14. No other certificate of the run
+  takes more than 42 MiB on 14 threads.
+- vstd's `spawn` ends the process when the system refuses a thread.
+
+Tests of the threaded sweep, in `tools/prototypes/esim_threads/`:
+
+- The 22 ESIM examples give the expected verdicts without the option and
+  with `--threads` 0, 2, 3, 7, 14 and 64.
+- `diff_test.py`: every formula with every certificate of
+  `doc/hydra_star_satsuma_solver_examples/` and `proof/Esim/examples/`, 292
+  pairs, most of them a certificate offered for another formula. Without
+  the option and with 3 and 14 threads, the last output line and the exit
+  status are those of the checker of 29 November on all 876 runs.
+- `one_pattern.py`: 102 formulas with exactly one model, at a chosen
+  input pattern: the first, the last, those at the ends of words and of
+  ranges, and random ones, for 5 to 24 inputs. The certificate offered for
+  each must fail at that one pattern, whichever thread has its block. With
+  7 unsatisfiable controls and 1, 2, 3, 10, 14 and 64 threads: 654 runs,
+  all with the verdict of the Lean checker and of the checker of 29
+  November.
+- `mutants.py`: seven changes to `verus/src/esim.rs` after which some
+  pattern is no longer swept, or a failed thread no longer fails the
+  check: a range that is empty, starts a block late or ends a block early,
+  a block skipped between two ranges, a panic or a false answer counted
+  as passed. Verus reports an error on each.
+
 Cross-checks against the Lean checkers:
 
 - LINP: 18 inconsistent random linear systems modulo 3, 5 and 7, with 2 to
@@ -1012,23 +1122,60 @@ Cross-checks against the Lean checkers:
   right-hand side leaves it a refutation.
 - ESIM: the same verdicts on the solver's certificates below.
 
-The certificates are the solver's, from the scans. Each checker ran alone on
-the machine: the Rust checker as cargo builds it, on one thread, and the
-Lean checker with its 64 tasks on all 14 cores, so its CPU seconds mix
-performance and efficiency cores.
+The times below are of 2 December, on the 27 ESIM certificates of the run
+of 30 November. `tools/prototypes/esim_threads/recheck.py` ran one check
+at a time, in three passes over the certificates: the Rust checker with
+`--threads 0`, 14 threads here; the Rust checker on one thread; and the
+Lean checker with its 64 tasks on all 14 cores. The processor seconds of
+the first and the last mix performance and efficiency cores. All 81 checks
+accept. The records are `esim_recheck_2026-12-02.jsonl` in
+`doc/competition/main_2026_scored_star_full2/`. The column of 29 November
+is the Rust checker of commit 3914904 on one thread, timed the same way
+after the passes on seven of the certificates
+(`reference_2026-12-02.jsonl` in the prototype folder). The machine ran no
+other job of ours. Its user's applications and the system's services took
+under one core in 95% of the samples of the processor load, taken every
+20 s from the second pass on, and up to three cores in the others.
 
-| instance | inputs | gates: 2, 3, 4 arguments | Rust: CPU = wall | Lean: wall | Lean: CPU | peak memory, Rust / Lean |
-|---|---|---|---|---|---|---|
-| bwoawm_28_5 | 32 | 2,915, 0, 0 | 152 s | 82 s | 1,014 s | 5 / 74 MB |
-| bwobdm_28_56 | 32 | 2,467, 0, 0 | 127 s | 70 s | 854 s | 5 / 64 MB |
-| sbdp4_136_2 | 33 | 1,233, 319, 170 | 232 s | 106 s | 1,317 s | 4 / 49 MB |
-| mdp-32-12-unsat | 32 | 94, 802, 0 | 99 s | 35 s | 432 s | 3 / 32 MB |
-| mdp-32-14-unsat | 33 | 96, 793, 0 | 198 s | 68 s | 859 s | 3 / 33 MB |
+| instance | inputs | gates: 2, 3, 4 arguments | Rust of 29 November, 1 thread | Rust, 1 thread | Rust, 14 threads: wall | CPU | Lean: wall | CPU | peak memory, MiB: Rust 1 thread / 14 threads / Lean |
+|---|---|---|---|---|---|---|---|---|---|
+| dobdm_14_1 | 28 | 1,004, 0, 0 | 3.3 s | 1.60 s | 0.17 s | 2.2 s | 1.81 s | 24 s | 3 / 18 / 27 |
+| sbdp4_65 | 28 | 950, 0, 0 | 3.1 s | 1.50 s | 0.18 s | 2.3 s | 1.53 s | 19.8 s | 3 / 12 / 26 |
+| bwoawm_28_5 | 32 | 2,915, 0, 0 | 151 s | 73 s | 8.5 s | 114 s | 85 s | 1,123 s | 5 / 37 / 67 |
+| bwobdm_28_56 | 32 | 2,467, 0, 0 | 127 s | 63 s | 7.2 s | 96 s | 51 s | 663 s | 4 / 41 / 58 |
+| sbdp4_136_2 | 33 | 1,233, 319, 170 | 232 s | 105 s | 11.3 s | 154 s | 104 s | 1,378 s | 4 / 22 / 46 |
+| mdp-32-12-unsat | 32 | 95, 858, 0 | 76 s | 32 s | 3.5 s | 47 s | 28 s | 364 s | 3 / 13 / 27 |
+| mdp-32-14-unsat | 33 | 97, 849, 0 | 153 s | 66 s | 7.2 s | 97 s | 55 s | 726 s | 3 / 13 / 28 |
+| mdp-36-10-unsat | 36 | 109, 1,105, 0 |  | 653 s | 72 s | 973 s | 566 s | 7,449 s | 3 / 21 / 33 |
+| all 27 | | | | 2,047 s | 230 s | 3,095 s | 2,058 s | 27,138 s | |
 
-The Rust checker uses 4.3 to 6.7 times less processor time, about 0.8 ns
-for each 64 patterns of a gate of two arguments. The Lean checker finishes
-sooner on the wall clock because it runs on every core. The Rust sweep is
-sequential; threads and vector instructions are what is left.
+- On one thread the checker takes 2.0 to 2.4 times less time than the one
+  of 29 November: 0.38 ns for each 64 patterns of a gate of two arguments
+  where it took 0.77 ns. For all 27 certificates it takes 2,047 s. The
+  Lean checker takes 2,058 s on 14 cores, with 13 times the processor
+  time.
+- With 14 threads the checker takes 8.1 to 9.4 times less time than on one
+  thread, on the 20 certificates whose solve took 5 s or more, for 1.4 to
+  1.7 times the processor time: four of the threads run on efficiency
+  cores. On `dobdm_14_1` it took 1.58, 0.82, 0.42, 0.22, 0.19, 0.18 and
+  0.18 s with 1, 2, 4, 8, 10, 12 and 14 threads
+  (`timings_2026-12-01.jsonl`, the same source before it was in `verus/`).
+- With 14 threads the checker takes 7.0 to 11.3 times less time than the
+  Lean checker on those 20 certificates.
+- The Lean checker's time varies from run to run, and the Rust checker's
+  varies little. Over five runs on 1 and 2 December, the Lean checker took
+  50.6 to 71.7 s on `bwobdm_28_56` and 39.1 to 56.8 s on
+  `mdp-32-14-unsat`, and 408 s and 566 s on `mdp-36-10-unsat` in two. The
+  Rust checker with 14 threads took 6.9 to 7.5 s and 6.9 to 7.6 s over
+  five runs on the first two, and 73.1 s and 72.1 s on the third; on one
+  thread its times of the two days agree within 2%. What makes the Lean
+  checker's time vary was not looked into. With the least time measured
+  for the Lean checker on a certificate and the largest for the Rust
+  checker with 14 threads, the Rust checker is 5.2 to 11.3 times faster
+  on those 20 (`repeats_2026-12-02.jsonl`).
+
+Vector instructions and a sweep from block to block are what is left for
+the Rust checker.
 
 ## A parser fault found on the way
 
@@ -1056,6 +1203,7 @@ the four other DIMACS readers of this repository, with a test.
 | `verus/src/linp.rs`, `verus/src/esim.rs` | the LINP and ESIM checkers in Rust, verified with Verus; the solver calls them |
 | `verus/src/bin/` | the command-line checkers `linp_check_rs` and `esim_check_rs` |
 | `verus/build.sh` | verifies the package with `--no-cheating` and builds the binaries into `verus/target/release/` |
+| `tools/prototypes/esim_threads/` | the tests of the Rust ESIM checker's sweep on threads, `recheck.py`, which checks a run's ESIM certificates again one at a time, and the timings of 1 and 2 December |
 | `tools/gbd/star_scan.py` | tactics-only scan of a benchmark list with independent checks |
 | `tools/gbd/run_benchmark.py`, `duo.py` | the benchmark harness and the paired scheduler: they know the backend `hydra_star_satsuma` and check `linp` and `esim` proofs with the Lean checkers |
 | `tools/prototypes/linp2pbp.py` | LINP to VeriPB |
@@ -1080,10 +1228,10 @@ the four other DIMACS readers of this repository, with a test.
    satisfiable circuit the order also decides where the model is met: the
    22 models of the scored list are met after 40% of the patterns on
    average, and one after 98.5%.
-4. The checkers' sweeps still evaluate every gate under every pattern: 152 s
-   for the Rust one on `bwoawm_28_5`. Going from block to block there needs
-   a proof that a gate's words do not change when no input it depends on
-   does.
+4. The checkers' sweeps still evaluate every gate under every pattern: 73 s
+   for the Rust one on `bwoawm_28_5` on one thread, 8.5 s on 14. Going from
+   block to block there needs a proof that a gate's words do not change
+   when no input it depends on does.
 5. Decoding for the syndrome-decoding instances, whose parities are encoded
    with sorting networks.
 6. A proof that the DIMACS reader returns only clauses of the file, to take

@@ -1,0 +1,9 @@
+{"records": "main_2026_scored_star_full2", "date": "2026-12-02", "machine": "arm64", "processors": 14, "certificates": 7, "checkers": {"reference": {"command": "esim_check_rs.ait-3914904", "sha256": "a08e57ffa2adec143c0dce389bdf41e2d6f585d1d03d1509e6ca08bfc6b8d0f0"}}}
+{"name": "sbdp4_65.sanitized", "hash": "211b0708454f7901054f5f92f525972e", "mode": "reference", "verified": true, "wall": 3.06, "cpu": 3.06, "peak_bytes": 2965504, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "dobdm_14_1.sanitized", "hash": "6ad453d6174581d982c4e75e37a38d79", "mode": "reference", "verified": true, "wall": 3.28, "cpu": 3.28, "peak_bytes": 2998272, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "mdp-32-12-unsat", "hash": "425c81fc3af7f5124b6282583d80df11", "mode": "reference", "verified": true, "wall": 76.08, "cpu": 76.08, "peak_bytes": 3194880, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "mdp-32-14-unsat", "hash": "23daec2c71ce3c1e346e6042f3dc42eb", "mode": "reference", "verified": true, "wall": 152.95, "cpu": 152.93, "peak_bytes": 3162112, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "bwoawm_28_5.sanitized", "hash": "7ac164a9d153f0a2d9bf54a98d429636", "mode": "reference", "verified": true, "wall": 150.69, "cpu": 150.64, "peak_bytes": 4947968, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "bwobdm_28_56.sanitized", "hash": "8e5da99e8323af36e983a99b4df03b92", "mode": "reference", "verified": true, "wall": 126.64, "cpu": 126.63, "peak_bytes": 4489216, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"name": "sbdp4_136_2.sanitized", "hash": "5ab5ac8d66c7e375037f12a536baf721", "mode": "reference", "verified": true, "wall": 231.92, "cpu": 231.86, "peak_bytes": 3899392, "rc": 0, "last": "s VERIFIED UNSAT"}
+{"done": true, "checks": 7, "not_verified": 0}

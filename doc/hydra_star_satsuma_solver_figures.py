@@ -7,8 +7,11 @@ of 28 November (doc/competition/main_2026_scored_star_full2/, copied from
 sat_benchmarks/runs/ when the run ended); the rerun of hydra_circuit_satsuma's
 stages on the same list (doc/competition/main_2026_scored_stages/); the
 organizers' per-instance results (sc_results/2026/scores.csv); the
-external checks of every stage answer (certs.jsonl of the run); and, for
-what the sweep's changes of 30 November did, the same run of the day before
+external checks of every stage answer (certs.jsonl of the run); the checks
+of its ESIM certificates again on 2 December, one at a time
+(esim_recheck_2026-12-02.jsonl of the run, written by
+tools/prototypes/esim_threads/recheck.py); and, for what the sweep's
+changes of 30 November did, the same run of the day before
 (doc/competition/main_2026_scored_star_full/).
 
     doc/hydra_star_satsuma_solver_figures.py            # prints the tables
@@ -478,6 +481,53 @@ if cfile.exists():
         print(f"    {r['name'][:40]:40} {n_in:>3} inputs {n_g:>6} gates {r.get('cert_bytes', 0) / 1024:7.0f} KB "
               f"solve {r['time_s']:7.2f}  lean {ck.get('esim_check', {}).get('s', 0):7.1f}  "
               f"verus {ck.get('esim_check_rs', {}).get('s', 0):7.1f}")
+
+    # The ESIM certificates checked again, each check alone on the machine: the Rust checker
+    # with a thread for each processor (rust-threads), the Rust checker on one thread (rust)
+    # and the Lean checker (lean).  Wall-clock s, with processor s for the totals.
+    rfile = STAR / "esim_recheck_2026-12-02.jsonl"
+    if rfile.exists():
+        recs = [json.loads(line) for line in open(rfile)]
+        head = recs[0]
+        again = {}
+        for r in recs:
+            if "mode" in r:
+                again.setdefault(r["mode"], {})[r["hash"]] = r
+        print(f"\n== ESIM certificates checked again, {head['date']}, one check at a time, {head['processors']} processors: "
+              + "; ".join(f"{m} {sum(r['verified'] for r in rs.values())}/{len(rs)} verified" for m, rs in again.items()))
+        for m, c in head["checkers"].items():
+            print(f"  {m:12} {c['command']:26} sha256 {c['sha256'][:16]}")
+        for m, rs in again.items():
+            ws, cs = [r["wall"] for r in rs.values()], [r["cpu"] for r in rs.values()]
+            print(f"  {m:12} wall: median {st.median(ws):.1f} s, max {max(ws):.1f} s, {sum(ws):.0f} s in all; "
+                  f"processor: {sum(cs):.0f} s in all; peak memory {min(r['peak_bytes'] for r in rs.values()) / 2**20:.0f} "
+                  f"to {max(r['peak_bytes'] for r in rs.values()) / 2**20:.0f} MiB")
+        modes = [m for m in ("lean", "rust", "rust-threads") if m in again and len(again[m]) == len(es)]
+        if modes:
+            print("  instance, solve, then wall-clock s of: " + ", ".join(modes))
+            for r in sorted(es, key=lambda r: r["name"]):
+                print(f"    {r['name'][:40]:40} solve {r['time_s']:7.2f}  "
+                      + "  ".join(f"{m} {again[m][r['hash']]['wall']:7.2f}" for m in modes))
+            long = [r for r in es if r["time_s"] >= 5]
+            print(f"  on the {len(long)} refutations whose solve took 5 s or more, a check over its solve: " + "; ".join(
+                f"{m} {min(again[m][r['hash']]['wall'] / r['time_s'] for r in long):.2f} to "
+                f"{max(again[m][r['hash']]['wall'] / r['time_s'] for r in long):.1f}" for m in modes))
+            if "lean" in modes:
+                for m in modes:
+                    if m != "lean":
+                        ratios = [again["lean"][r["hash"]]["wall"] / again[m][r["hash"]]["wall"] for r in long]
+                        cpus = [again["lean"][r["hash"]]["cpu"] / again[m][r["hash"]]["cpu"] for r in long]
+                        print(f"  on those {len(long)}, the Lean check over {m}: wall {min(ratios):.2f} to {max(ratios):.1f} "
+                              f"(median {st.median(ratios):.2f}), processor time {min(cpus):.1f} to {max(cpus):.1f}; "
+                              f"{m} takes less wall time on {sum(x > 1 for x in ratios)}")
+            if "rust" in modes and "rust-threads" in modes:
+                ratios = [again["rust"][r["hash"]]["wall"] / again["rust-threads"][r["hash"]]["wall"] for r in long]
+                cpus = [again["rust-threads"][r["hash"]]["cpu"] / again["rust"][r["hash"]]["cpu"] for r in long]
+                print(f"  on those {len(long)}, rust over rust-threads: wall {min(ratios):.1f} to {max(ratios):.1f}; "
+                      f"processor time of rust-threads over rust {min(cpus):.2f} to {max(cpus):.2f}")
+            if "rust" in modes:
+                old = [r["checks"]["esim_check_rs"]["s"] / again["rust"][r["hash"]]["wall"] for r in long]
+                print(f"  on those {len(long)}, the Rust check as timed in the run over rust here: {min(old):.1f} to {max(old):.1f}")
 
 if "--cactus" in sys.argv:
     import matplotlib

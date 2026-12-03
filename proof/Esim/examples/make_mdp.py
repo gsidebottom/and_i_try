@@ -34,7 +34,7 @@ for xs, o in EQS:
     d = var()
     vs = list(xs) + [d]
     ids = add(*[[-vs[i] if m >> i & 1 else vs[i] for i in range(4)] for m in range(16) if bin(m).count("1") % 2 != o])
-    gates.append(f"g t {105 if o else 150} {d} {xs[0]} {xs[1]} {xs[2]} {ids}")
+    gates.append(f"g 3 {105 if o else 150} {d} {xs[0]} {xs[1]} {xs[2]} {ids}")
     nxt = list(s)
     for j in range(1, k + 2):
         below = "true" if j == 1 else s[j - 1]
@@ -55,7 +55,7 @@ for xs, o in EQS:
             nxt[j] = o_
         else:                                       # the table gate s' = p or (d and q): table over (p, d, q)
             o_ = var()
-            gates.append(f"g t 234 {o_} {p} {d} {below} " + add([-p, o_], [-d, -below, o_], [-o_, p, d], [-o_, p, below]))
+            gates.append(f"g 3 234 {o_} {p} {d} {below} " + add([-p, o_], [-d, -below, o_], [-o_, p, d], [-o_, p, below]))
             nxt[j] = o_
     s = nxt
 test = add([-s[k + 1]])
@@ -66,7 +66,7 @@ for c in cls:
 if esim:
     with open(esim, "w") as f:
         f.write("c written by make_mdp.py from the construction of the circuit\n")
-        f.write(f"esim 1 {nv[0]} 8 0 {len(gates)} 1\n")
+        f.write(f"esim 2 {nv[0]} 8 0 {len(gates)} 1\n")
         f.write("i 1 2 3 4 5 6 7 8\n")
         f.write("".join(g + "\n" for g in gates))
         f.write(f"t {test}\n")

@@ -1,5 +1,5 @@
 c written by make_adder_miter.py from the construction of the circuit
-esim 1 121 8 8 105 1
+esim 2 121 8 8 105 1
 k -1 355
 k 2 356
 k -3 357

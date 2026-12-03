@@ -3131,7 +3131,7 @@ fn clause_list(ws: &[&str]) -> Result<Vec<usize>, String> {
     ws.iter().map(|w| index(w)).collect()
 }
 
-/// Read an ESIM certificate.
+/// Read an ESIM certificate, version 2 of the format.
 pub fn parse_esim(text: &str) -> Result<Cert, String> {
     let lines: Vec<&str> = text
         .split('\n')
@@ -3142,8 +3142,8 @@ pub fn parse_esim(text: &str) -> Result<Cert, String> {
         return Err("empty certificate".to_string());
     };
     let hw: Vec<&str> = words(head).collect();
-    if hw.len() != 7 || hw[0] != "esim" || hw[1] != "1" {
-        return Err("expected the header `esim 1 <nv> <inputs> <constants> <gates> <tests>`".to_string());
+    if hw.len() != 7 || hw[0] != "esim" || hw[1] != "2" {
+        return Err("expected the header `esim 2 <nv> <inputs> <constants> <gates> <tests>`".to_string());
     }
     let nv = index(hw[2])?;
     let mut consts = Vec::new();
@@ -3159,7 +3159,7 @@ pub fn parse_esim(text: &str) -> Result<Cert, String> {
                     inputs.push(index(v)?);
                 }
             }
-            ["g", "u", t, o, a, b, c, d, cls @ ..] => {
+            ["g", "4", t, o, a, b, c, d, cls @ ..] => {
                 let t = nat(t)?;
                 if t >= 65536 {
                     return Err(format!("a table above 65535: {line}"));
@@ -3174,7 +3174,7 @@ pub fn parse_esim(text: &str) -> Result<Cert, String> {
                     clauses: clause_list(cls)?,
                 });
             }
-            ["g", "t", t, o, a, b, c, cls @ ..] => {
+            ["g", "3", t, o, a, b, c, cls @ ..] => {
                 let t = nat(t)?;
                 if t >= 256 {
                     return Err(format!("a table above 255: {line}"));

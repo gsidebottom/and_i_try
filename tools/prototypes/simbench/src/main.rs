@@ -67,7 +67,7 @@ fn parse(text: &str) -> Circuit {
                                                 b: n(4).unsigned_abs() as u32, kb: sgn(n(4)), ko: sgn(n(2)) }),
                 "x" => c.steps.push(Step::Xor3 { out: n(3) as u32, a: n(4) as u32, b: n(5) as u32, k: if n(2) == 1 { !0 } else { 0 } }),
                 "b" => c.steps.push(Step::Xor2 { out: n(3) as u32, a: n(4) as u32, k: if n(2) == 1 { !0 } else { 0 } }),
-                "t" => {
+                "t" | "3" => {
                     let (tt, o, a, b, cc) = (n(2) as u16, n(3) as u32, n(4) as u32, n(5) as u32, n(6) as u32);
                     if tt == 150 || tt == 105 {
                         c.steps.push(Step::Xor4 { out: o, a, b, c: cc, k: if tt == 105 { !0 } else { 0 } });
@@ -76,7 +76,7 @@ fn parse(text: &str) -> Circuit {
                         c.tables.push(tt | tt << 8);
                     }
                 }
-                "u" => {
+                "u" | "4" => {
                     let tt = n(2) as u16;
                     c.luts.push(lut_words(tt as u8));
                     c.luts.push(lut_words((tt >> 8) as u8));

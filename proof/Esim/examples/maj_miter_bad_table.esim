@@ -1,9 +1,9 @@
 c must be rejected: the four-argument table says the output is 0 when a = b = c = d = 1
-esim 1 8 4 1 4 1
+esim 2 8 4 1 4 1
 k 8 21
 i 1 2 3 4
-g u 10368 5 1 2 3 4 1 2 5 3 6 4 7
-g t 232 6 2 3 4 8 11 9 12 10 13
+g 4 10368 5 1 2 3 4 1 2 5 3 6 4 7
+g 3 232 6 2 3 4 8 11 9 12 10 13
 g a 7 1 6 14 15 16
 g x 0 8 5 7 17 18 19 20
 t 21

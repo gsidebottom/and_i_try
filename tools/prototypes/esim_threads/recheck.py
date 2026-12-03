@@ -22,6 +22,10 @@ each over all the certificates, those the run checked fastest first.  OUT
 gets one JSON line per check as it ends: wall seconds, the processor
 seconds and peak memory of the checker's process, its exit status and its
 last output line.  The first line of OUT names the checkers' sha256.
+A certificate kept in version 1 of the format is given to the three
+checkers of this repository in version 2, rewritten by tools/esim1to2.py,
+and to the reference checker as it was kept; the first line of OUT says
+how many were rewritten.
 --only keeps the certificates of the instances whose names start with one
 of the given names.  --repeat N makes the passes of all the modes N times
 over, to see how much a check's time varies from run to run; each line
@@ -43,7 +47,9 @@ import time
 
 R = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(R / 'tools' / 'gbd'))
+sys.path.insert(0, str(R / 'tools'))
 import duo  # noqa: E402  (find_xz, read_json)
+import esim1to2  # noqa: E402  (convert)
 
 RUST = R / 'verus/target/release/esim_check_rs'
 LEAN = R / 'proof/.lake/build/bin/esim_check'
@@ -97,23 +103,30 @@ def main():
             out.write(json.dumps(rec) + '\n')
             out.flush()
             print(json.dumps(rec), flush=True)
-        used = {m: MODES[m][0] for m in modes}
-        emit(dict(records=run.name, date=time.strftime('%Y-%m-%d'), machine=platform.machine(),
-                  processors=os.cpu_count(), certificates=len(rows),
-                  checkers={m: dict(command=' '.join([pathlib.Path(MODES[m][0]).name] + MODES[m][1:]),
-                                    sha256=hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest())
-                            for m, p in used.items()}))
-        cnfs = {}
+        cnfs, v2 = {}, {}
         for r in rows:
             xz = duo.find_xz(cfg['records'][r['hash']])
             assert xz is not None and pathlib.Path(r['cert']).exists(), r['name']
             cnfs[r['hash']] = pathlib.Path(td) / (r['hash'] + '.cnf')
             with open(cnfs[r['hash']], 'wb') as f:
                 subprocess.run(['xz', '-dc', str(xz)], stdout=f, check=True)
+            try:  # a version 1 certificate, in version 2 for the checkers of this repository
+                text = esim1to2.convert(pathlib.Path(r['cert']).read_bytes())
+                v2[r['hash']] = pathlib.Path(td) / (r['hash'] + '.esim')
+                v2[r['hash']].write_bytes(text)
+            except ValueError:
+                pass
+        used = {m: MODES[m][0] for m in modes}
+        emit(dict(records=run.name, date=time.strftime('%Y-%m-%d'), machine=platform.machine(),
+                  processors=os.cpu_count(), certificates=len(rows), rewritten_from_version_1=len(v2),
+                  checkers={m: dict(command=' '.join([pathlib.Path(MODES[m][0]).name] + MODES[m][1:]),
+                                    sha256=hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest())
+                            for m, p in used.items()}))
         for rnd in range(1, args.repeat + 1):
             for m in modes:
                 for r in rows:
-                    res = check(MODES[m], cnfs[r['hash']], r['cert'], args.limit, pathlib.Path(td) / 'check.log')
+                    cert = r['cert'] if m == 'reference' else v2.get(r['hash'], r['cert'])
+                    res = check(MODES[m], cnfs[r['hash']], cert, args.limit, pathlib.Path(td) / 'check.log')
                     ok = res['rc'] == 0 and res['last'] == 's VERIFIED UNSAT'
                     bad += not ok
                     rec = dict(name=r['name'], hash=r['hash'], mode=m, verified=ok, **res)

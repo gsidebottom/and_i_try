@@ -1,5 +1,5 @@
 c written by make_adder_miter.py from the construction of the circuit
-esim 1 56 8 0 48 1
+esim 2 56 8 0 48 1
 i 1 2 3 4 5 6 7 8
 g x 0 9 1 5 1 2 3 4
 g a 10 1 5 5 6 7

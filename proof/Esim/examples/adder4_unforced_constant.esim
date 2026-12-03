@@ -1,5 +1,5 @@
 c must be rejected: variable 1 is declared true, and clause 1 does not force it
-esim 1 57 8 2 49 1
+esim 2 57 8 2 49 1
 k 1 1
 k 57 167
 i 1 2 3 4 9 12 17 22

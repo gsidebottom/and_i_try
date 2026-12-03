@@ -33,7 +33,7 @@ def parse(path):
         elif w[0] == "i":
             inputs += [int(v) for v in w[1:]]
         elif w[0] == "g":
-            nargs = {"u": 4, "t": 3, "x": 2, "b": 1, "a": 2}[w[1]]
+            nargs = {"u": 4, "4": 4, "t": 3, "3": 3, "x": 2, "b": 1, "a": 2}[w[1]]
             first = 2 if w[1] == "a" else 3
             out = abs(int(w[first]))
             args = [abs(int(v)) for v in w[first + 1:first + 1 + nargs]]

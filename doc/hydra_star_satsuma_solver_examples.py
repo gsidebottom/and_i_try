@@ -9,7 +9,7 @@ inputs and constraints the tactic reads, the model or the certificate, and
 the checkers' verdicts.
 
 It then writes variants of those certificates and runs both checkers on
-each: the same certificates with every gate as a `g u` line and with their
+each: the same certificates with every gate as a `g 4` line and with their
 lines rearranged, which must verify, and certificates that each break one
 rule of the format, which must be rejected.  Last, it checks that every
 certificate line the section quotes starts a line of a certificate here.
@@ -106,23 +106,23 @@ def table2(f):
 
 
 def long_form(line):
-    """A gate line as a `g u` line, as both checkers' readers expand it: the
+    """A gate line as a `g 4` line, as both checkers' readers expand it: the
     table over four arguments, the unused arguments repeating the first."""
     w = line.split()
-    if w[:1] != ["g"] or w[1] == "u":
+    if w[:1] != ["g"] or w[1] == "4":
         return line
-    if w[1] == "t":
+    if w[1] == "3":
         t, (o, a, b, c), cls = int(w[2]), w[3:7], w[7:]
-        return " ".join(["g", "u", str(t + 256 * t), o, a, b, c, a] + cls)
+        return " ".join(["g", "4", str(t + 256 * t), o, a, b, c, a] + cls)
     if w[1] == "x":
         k, (o, a, b), cls = int(w[2]), w[3:6], w[6:]
-        return " ".join(["g", "u", str(table2(lambda x, y: x ^ y ^ k)), o, a, b, a, a] + cls)
+        return " ".join(["g", "4", str(table2(lambda x, y: x ^ y ^ k)), o, a, b, a, a] + cls)
     if w[1] == "b":
         k, (o, a), cls = int(w[2]), w[3:5], w[5:]
-        return " ".join(["g", "u", str(table2(lambda x, y: x ^ k)), o, a, a, a, a] + cls)
+        return " ".join(["g", "4", str(table2(lambda x, y: x ^ k)), o, a, a, a, a] + cls)
     o, a, b = map(int, w[2:5])  # g a: out = a and b, as literals
     t = table2(lambda x, y: ((x ^ (a < 0)) & (y ^ (b < 0))) ^ (o < 0))
-    return " ".join(["g", "u", str(t)] + [str(abs(v)) for v in (o, a, b, a, a)] + w[5:])
+    return " ".join(["g", "4", str(t)] + [str(abs(v)) for v in (o, a, b, a, a)] + w[5:])
 
 
 def edited(text, *pairs):
@@ -176,7 +176,7 @@ def main():
             print("  " + "\n  ".join(cert.read_text().splitlines()))
             ok = expect(cnf, cert, "s VERIFIED UNSAT", 0) and ok
 
-    print("\n== every gate as a `g u` line: the short forms are abbreviations")
+    print("\n== every gate as a `g 4` line: the short forms are abbreviations")
     for name, _, expected in EXAMPLES:
         if expected == "UNSATISFIABLE":
             src = (OUT / f"{name}.esim").read_text().splitlines()
@@ -199,26 +199,26 @@ def main():
     ok = expect(OUT / "miter.cnf", cert, "s VERIFIED UNSAT", 0) and ok
 
     print("\n== certificates that break one rule each: both checkers must reject them")
-    head = "esim 1 9 3 1 6 1"
+    head = "esim 2 9 3 1 6 1"
     rejected = [
         ("miter_wrong_function", "miter", "the gate of d with the wrong function",
          edited(m, ("g x 0 9 6 8", "g x 1 9 6 8"))),
         ("miter_borrowed_clauses", "miter", "the gate of p citing the clauses of q",
          edited(m, ("g a 4 1 2 1 2 3", "g a 4 1 2 4 5 6"))),
         ("miter_missing_input", "miter", "c is not an input, so the gate of q reads a variable with no value",
-         edited(m, (head, "esim 1 9 2 1 6 1"), ("i 1 2 3", "i 1 2"))),
+         edited(m, (head, "esim 2 9 2 1 6 1"), ("i 1 2 3", "i 1 2"))),
         ("miter_gate_too_early", "miter", "the gate of x before the gates of its arguments p and q",
          edited(m, ("g a 4 1 2 1 2 3\ng a 5 1 3 4 5 6\ng a -6 -4 -5 7 8 9\n",
                     "g a -6 -4 -5 7 8 9\ng a 4 1 2 1 2 3\ng a 5 1 3 4 5 6\n"))),
         ("miter_unforced_constant", "miter", "a made a constant by clause 2, whose other literal is not false",
-         edited(m, (head, "esim 1 9 3 2 6 1"), ("k 9 20\n", "k 9 20\nk 1 2\n"))),
+         edited(m, (head, "esim 2 9 3 2 6 1"), ("k 9 20\n", "k 9 20\nk 1 2\n"))),
         ("miter_no_test", "miter", "no test clause",
-         edited(m, (head, "esim 1 9 3 1 6 0"), ("t 20\n", ""))),
+         edited(m, (head, "esim 2 9 3 1 6 0"), ("t 20\n", ""))),
         ("miter_true_test", "miter", "the test clause 1, which pattern 0 satisfies",
          edited(m, ("t 20", "t 1"))),
         ("miter", "miter_bug", "the certificate of miter for the formula miter_bug", None),
         ("miter_bug_own", "miter_bug", "the solver's lines for miter_bug_closed without the two added test clauses",
-         edited((OUT / "miter_bug_closed.esim").read_text(), ("esim 1 9 3 1 6 3", head), ("t 20 21 22", "t 20"))),
+         edited((OUT / "miter_bug_closed.esim").read_text(), ("esim 2 9 3 1 6 3", head), ("t 20 21 22", "t 20"))),
     ]
     for name, formula, what, text in rejected:
         cert = OUT / f"{name}.esim"
@@ -237,7 +237,7 @@ def main():
     tex = (ROOT / "doc" / "hydra_star_satsuma_solver.tex").read_text()
     sec = tex[tex.index("\\subsection{sim}"):tex.index("\\section{Certificates}")]
     have = {line.strip() for f in OUT.glob("*.esim") for line in f.read_text().splitlines()}
-    line = r"(?:esim 1 \d|k -?\d|i \d|g [atxbu] -?\d|t \d)[-0-9 ]*"
+    line = r"(?:esim 2 \d|k -?\d|i \d|g [axb34] -?\d|t \d)[-0-9 ]*"
     quoted = re.findall(r"\\texttt\{(" + line + r")\}", sec) + re.findall(r"\{(" + line + r")\};", sec)
     absent = [q for q in quoted if not any(h == q or h.startswith(q + " ") for h in have)]
     print(f"  {len(quoted)} lines quoted; not the start of a line of any certificate: {absent}")

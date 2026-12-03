@@ -597,7 +597,7 @@ The other four datapath instances use gates of four inputs, such as
 `x = a ∧ majority(b, c, d)`, written with clauses of four and five literals:
 table gates on five variables. With those the tactic reads them with 28 to 34
 inputs, and they are certified the same way, with gates of four arguments
-(`g u` lines):
+(`g 4` lines, `g u` in version 1 of the format):
 
 | instance | inputs | gates of four arguments | the 2026 winner | fastest verified entrant (how many) | sim, 2 threads | certificate | `esim_check`, parallel |
 |---|---|---|---|---|---|---|---|
@@ -802,12 +802,12 @@ and then tries every pattern itself. It names four things.
 4. Test clauses: clauses of the formula over inputs, constants and gate outputs.
 
 ```
-esim 1 <nv> <inputs> <constants> <gates> <tests>
+esim 2 <nv> <inputs> <constants> <gates> <tests>
 k <literal> <clause>                  a constant and the clause that forces it
 i <variable> ...                      inputs
-g u <table> <out> <a> <b> <c> <d> <clause> ...
+g 4 <table> <out> <a> <b> <c> <d> <clause> ...
                                       out = bit a + 2b + 4c + 8d of the table, 0 to 65535
-g t <table> <out> <a> <b> <c> <clause> ...
+g 3 <table> <out> <a> <b> <c> <clause> ...
                                       out = bit a + 2b + 4c of the table, 0 to 255
 g x <k> <out> <a> <b> <clause> ...    out = a xor b xor k
 g b <k> <out> <a> <clause> ...        out = a xor k
@@ -815,31 +815,37 @@ g a <out> <a> <b> <clause> ...        out = a and b, as literals
 t <clause> ...                        test clauses
 ```
 
-The `1` after `esim` is the format's version number. The header has been
-`esim 1` since the format's first commit, and both checkers exit 2 on a
-certificate with another word in that place. The `g t` and `g u` lines
-were added under the same number, on 28 November, the format's first day:
-they add forms, and the earlier forms are written as before and state the
-same functions.
+The `2` after `esim` is the format's version number, and both checkers
+exit 2 on a certificate with another word in that place. Version 1, from
+the format's first commit on 28 November until 2 December, wrote `g t`
+where version 2 writes `g 3` and `g u` where it writes `g 4`, and was the
+same otherwise. Greg's reason for the change, 2 December: the digit says
+how many arguments the table has, where `u` was only the letter after `t`,
+and `t` is left with one meaning, the test line. The solver writes
+version 2 and both checkers read version 2 only. `tools/esim1to2.py`
+rewrites a version 1 certificate as version 2, changing the header's
+second word and the second word of those gate lines. The certificates
+kept from the runs up to 30 November are version 1 files, and the checkers
+of those days read them: copies are in `sat_benchmarks/runs/bin/` (below).
 
 Clause indices count from 1 in file order and `nv` bounds the variables.
 In a `g a` line a negative number is a negated variable, so
 `g a -7 -3 -5 ...` says that variable 7 is the OR of variables 3 and 5. The
-`t`, `x`, `b` and `a` lines are short forms of `u` lines: the reader turns
-each into its table, with the unused arguments repeating `a`.
-`g t 150 d a b c` is `d = a xor b xor c`, `g t 234 s p d q` is
-`s = p or (d and q)`, a gate of a counter, and `g u 43136 x a b c d` is
+`g 3`, `g x`, `g b` and `g a` lines are short forms of `g 4` lines: the
+reader turns each into its table, with the unused arguments repeating `a`.
+`g 3 150 d a b c` is `d = a xor b xor c`, `g 3 234 s p d q` is
+`s = p or (d and q)`, a gate of a counter, and `g 4 43136 x a b c d` is
 `x = a and majority(b, c, d)`.
 
 The first word of a line is a letter: `k` a constant, and not `c`, which
 starts a comment line, `i` inputs, `g` a gate, `t` the clauses tested,
-which are the test clauses. The second word of a `g` line is a letter for
-the way the line states the gate's function: `t` its truth table on three
-arguments, `u`, the letter after `t`, its truth table on four, `x` XOR, `b`
-buffer, a copy of the argument or its negation, and `a` AND. The solver
-writes an AND/OR gate as `g a`, an XOR on three variables as `g x`, on two
-as `g b`, and on four as `g t` with the table 150 or 105; a table gate is
-`g t` with at most three arguments and `g u` with four.
+which are the test clauses. The second word of a `g` line says how the
+line states the gate's function: `3` its truth table on three arguments,
+`4` its truth table on four, `x` XOR, `b` buffer, a copy of the argument
+or its negation, and `a` AND. The solver writes an AND/OR gate as `g a`,
+an XOR on three variables as `g x`, on two as `g b`, and on four as `g 3`
+with the table 150 or 105; a table gate is `g 3` with at most three
+arguments and `g 4` with four.
 
 The checker accepts when, under every input pattern, some test clause is
 false.
@@ -898,7 +904,7 @@ encoding of the mdp family, and a miter of two forms of
 with 8 constants, and the parity formula, each written once by the solver
 and once by the generator of the formula, from its construction, and the
 majority miter, with one gate of four arguments. The parity certificate
-from the construction has 22 `g t` lines: twelve XORs on four variables and
+from the construction has 22 `g 3` lines: twelve XORs on four variables and
 ten table gates of the counter.
 Thirteen must be rejected: a gate with the wrong function, two tables with
 one entry flipped, a gate citing another gate's clauses, a missing input, a
@@ -1000,7 +1006,11 @@ did, to 1bf4be05…: both binaries are built from the one library, and
 their symbols show that rustc inlined some of the readers' generic
 functions differently. Its 13 examples give the same verdicts. Copies of
 these two builds are beside the others, as `esim_check_rs.ait-f7a7d41`
-and `linp_check_rs.ait-f7a7d41`.
+and `linp_check_rs.ait-f7a7d41`. The Lean ESIM checker the runs name,
+924d57f8…, is the build of commit f9c61a9, kept as
+`esim_check.ait-f9c61a9`. All of these read version 1 of the ESIM format.
+The checkers built since the format's version 2, later the same day, read
+version 2 only.
 
 What is trusted is not the same as for the Lean checkers:
 

@@ -71,7 +71,7 @@ if esim:
     inputs = (B if pin is not None else A + B)
     with open(esim, "w") as f:
         f.write(f"c written by make_adder_miter.py from the construction of the circuit\n")
-        f.write(f"esim 1 {nv[0]} {len(inputs)} {len(consts)} {len(gates)} 1\n")
+        f.write(f"esim 2 {nv[0]} {len(inputs)} {len(consts)} {len(gates)} 1\n")
         f.write("".join(k + "\n" for k in consts))
         f.write("i " + " ".join(map(str, inputs)) + "\n")
         f.write("".join(g + "\n" for g in gates))

@@ -221,10 +221,10 @@ if LOGS.exists():
         import lzma
         with lzma.open(MDP, "rt") as f:
             cl = [[int(x) for x in ln.split()[:-1]] for ln in f if ln[:1] not in ("c", "p") and ln.strip()]
-        tgates = [0, 0]  # `g t 208` lines; those citing exactly the four clauses of z = w and (not u or v)
+        tgates = [0, 0]  # `g 3 208` lines, `g t 208` in a version 1 certificate; those citing exactly the four clauses of z = w and (not u or v)
         for ln in open(mcert):
             w = ln.split()
-            if w[:3] == ["g", "t", "208"]:
+            if w[:1] == ["g"] and w[1:3] in (["3", "208"], ["t", "208"]):
                 z, u, v, x = map(int, w[3:7])
                 tgates[0] += 1
                 tgates[1] += (sorted(sorted(cl[int(i) - 1]) for i in w[7:])
@@ -466,7 +466,7 @@ if cfile.exists():
         if r["check"] != "verified":
             print(f"  NOT VERIFIED: {r['name']} {r['check']}")
     # the ESIM refutations one by one: the header of each kept certificate
-    # (esim 1 nv inputs constants gates checks), the solve and both checks
+    # (esim <version> nv inputs constants gates tests), the solve and both checks
     cdir = CERTS
     print("  ESIM refutations: instance, inputs, gates, certificate, solve, Lean check, Rust check (wall-clock s)")
     es = [r for r in certs.values() if r.get("proof_format") == "esim"]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The ESIM checker verified with Verus against an earlier build of it, on
+"""The ESIM checker verified with Verus against another ESIM checker, on
 every pair of a formula and a certificate in the two example folders.
 
     python3 diff_test.py REFERENCE_CHECKER
@@ -9,10 +9,11 @@ doc/hydra_star_satsuma_solver_examples and of proof/Esim/examples, so most
 of them are a certificate offered for another formula.
 verus/target/release/esim_check_rs runs without --threads, with 3 threads
 and with 14.  Its last output line and exit status must be those of
-REFERENCE_CHECKER, which runs without options.  The reference of the
-measurements in doc/hydra_star.md is the checker before it had threads:
-`cargo build --release --bins` in verus/ at commit 3914904, sha256
-a08e57ff...
+REFERENCE_CHECKER, which runs without options and must read the same
+version of the format: the Lean checker proof/.lake/build/bin/esim_check,
+or another build of the Rust one.  The run of 2 December recorded in
+doc/hydra_star.md had the Rust checker of commit 3914904 as its reference;
+the examples were version 1 certificates then, which that checker reads.
 """
 import collections, pathlib, subprocess, sys
 

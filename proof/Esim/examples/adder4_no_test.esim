@@ -1,5 +1,5 @@
 c must be rejected: nothing is tested, so no pattern is refuted
-esim 1 57 8 1 49 0
+esim 2 57 8 1 49 0
 k 57 167
 i 1 2 3 4 9 12 17 22
 g x 0 5 1 9 1 2 3 4

@@ -35,7 +35,7 @@ def make(n, pat, control, stem):
     pathlib.Path(stem + '.cnf').write_text(
         f'p cnf {nv} {len(clauses)}\n' + ''.join(' '.join(map(str, c)) + ' 0\n' for c in clauses))
     pathlib.Path(stem + '.esim').write_text(
-        f'esim 1 {nv} {n} 0 {len(gates)} 1\n' + 'i ' + ' '.join(str(k + 1) for k in range(n)) + '\n'
+        f'esim 2 {nv} {n} 0 {len(gates)} 1\n' + 'i ' + ' '.join(str(k + 1) for k in range(n)) + '\n'
         + '\n'.join(gates) + f'\nt {len(clauses)}\n')
 
 

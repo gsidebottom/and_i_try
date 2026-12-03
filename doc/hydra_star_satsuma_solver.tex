@@ -347,7 +347,7 @@ in its left column and explains each line in its right column.
 \small
 \begin{tabular}{ll}
 \toprule
-\texttt{esim 1 9 3 1 6 1} & version 1 of the format; 9 variables, 3 inputs, 1 constant, 6 gates, 1 test clause \\
+\texttt{esim 2 9 3 1 6 1} & version 2 of the format; 9 variables, 3 inputs, 1 constant, 6 gates, 1 test clause \\
 \texttt{k 9 20} & unit propagation makes $d$ true, by clause 20 \\
 \texttt{i 1 2 3} & the inputs $a$, $b$, $c$ \\
 \texttt{g a 4 1 2 1 2 3} & $p = a \land b$, justified by clauses 1, 2, 3 \\
@@ -497,7 +497,7 @@ Its second circuit computes the same function of $u$, $v$ and $w$ with
 two AND/OR gates on two more variables, $t = \lnot u \lor v$ and
 $z' = w \land t$. A seventh variable compares the outputs $z$ and $z'$,
 and a unit clause asks for them to differ. sim refutes it, and its
-certificate has the line \texttt{g t 208 4 1 2 3 1 2 3 4}: variable 4 is
+certificate has the line \texttt{g 3 208 4 1 2 3 1 2 3 4}: variable 4 is
 the table 208 of the variables 1, 2 and 3, justified by clauses 1 to 4.
 The certificate of \texttt{mdp-32-12-unsat} has 392 such lines. No
 variable other than $z$ is a function of the others
@@ -915,13 +915,11 @@ other line is of one of four kinds, named by its first word, a letter:
 gate, and \texttt{t} names the clauses to be tested, which are called the
 \emph{test clauses}. A constant's letter is \texttt{k} and not
 \texttt{c}, which starts a comment line. A gate line has five forms,
-named by its second word, a letter for the way the line states the gate's
-function: \texttt{t} for its truth table on three arguments, \texttt{u},
-the letter after \texttt{t}, for its truth table on four arguments,
-\texttt{x} for XOR, \texttt{b} for buffer, a gate that copies its one
-argument or negates it, and \texttt{a} for AND. The letter \texttt{t} thus
-has two meanings, one as the first word of a line and one as the second.
-These nine lines are the whole format:
+named by its second word, which says how the line states the gate's
+function: \texttt{3} for its truth table on three arguments, \texttt{4}
+for its truth table on four arguments, \texttt{x} for XOR, \texttt{b}
+for buffer, a gate that copies its one argument or negates it, and
+\texttt{a} for AND. These nine lines are the whole format:
 
 \begin{center}
 \small
@@ -929,11 +927,11 @@ These nine lines are the whole format:
 \toprule
 \multicolumn{1}{@{}l}{line} & what it states \\
 \midrule
-esim 1 <nv> <inputs> <constants> <gates> <tests> & the header: the format's name and its version number, 1; no variable is above \texttt{<nv>}; then the numbers of inputs, constants, gates and test clauses in the lines that follow \\
+esim 2 <nv> <inputs> <constants> <gates> <tests> & the header: the format's name and its version number, 2; no variable is above \texttt{<nv>}; then the numbers of inputs, constants, gates and test clauses in the lines that follow \\
 k <literal> <clause> & a constant: the literal is true in every model, forced by the clause \\
 i <variable> ... & inputs: the variables whose patterns are tried \\
-g u <table> <out> <a> <b> <c> <d> <clause> ... & a gate by its table on four arguments: \texttt{<out>} is entry $a + 2b + 4c + 8d$ of the table, a number from 0 to 65535; the clauses justify it \\
-g t <table> <out> <a> <b> <c> <clause> ... & a gate by its table on three arguments: \texttt{<out>} is entry $a + 2b + 4c$ of the table, from 0 to 255 \\
+g 4 <table> <out> <a> <b> <c> <d> <clause> ... & a gate by its table on four arguments: \texttt{<out>} is entry $a + 2b + 4c + 8d$ of the table, a number from 0 to 65535; the clauses justify it \\
+g 3 <table> <out> <a> <b> <c> <clause> ... & a gate by its table on three arguments: \texttt{<out>} is entry $a + 2b + 4c$ of the table, from 0 to 255 \\
 g x <k> <out> <a> <b> <clause> ... & an XOR: \texttt{<out>} is $a \oplus b \oplus k$, where $k$ is 0 or 1 \\
 g b <k> <out> <a> <clause> ... & a buffer: \texttt{<out>} is $a \oplus k$, a copy of $a$ or its negation \\
 g a <out> <a> <b> <clause> ... & an AND: \texttt{<out>} is $a \land b$, where all three are literals \\
@@ -947,10 +945,14 @@ line a negative number is a negated variable, and a \texttt{k} line with a
 negative literal states a constant that is false, as \texttt{k -7 15} in
 the certificate of \texttt{tablegate}. A clause is named by its
 number in the formula's file, counting from 1. A line that starts with
-\texttt{c} is a comment, and empty lines are skipped. The 1 in the header
-is the format's version number. The format has had no other, and both
+\texttt{c} is a comment, and empty lines are skipped. The 2 in the header
+is the format's version number, and both
 checkers stop with an error on a certificate that has another word in
-that place. The four counts of
+that place. Version 1, which the solver wrote until 2 December, had
+\texttt{g t} where version 2 has \texttt{g 3} and \texttt{g u} where it
+has \texttt{g 4}, and was the same otherwise;
+\path{tools/esim1to2.py} rewrites a version 1 certificate as version 2.
+The certificates of the run of \S\ref{sec:results} are version 1 files. The four counts of
 the header must equal what the lines give. Inputs and test clauses may be
 spread over several \texttt{i} and \texttt{t} lines; the solver writes 16
 to a line. Lines of different kinds may be mixed. Within a kind the order
@@ -970,9 +972,9 @@ constant, and of an AND/OR gate with an argument whose constant value
 makes the output equal the other argument, as in \texttt{pinned}. An XOR
 on four variables has three
 arguments, one more than a \texttt{g x} line takes, so the solver writes
-it as a \texttt{g t} line with the table 150, or 105 where the output is
-negated. It writes a table gate as a \texttt{g t} line where the gate has
-at most three arguments and as a \texttt{g u} line where it has four.
+it as a \texttt{g 3} line with the table 150, or 105 where the output is
+negated. It writes a table gate as a \texttt{g 3} line where the gate has
+at most three arguments and as a \texttt{g 4} line where it has four.
 
 \begin{figure}[ht]
 \centering
@@ -1005,8 +1007,8 @@ at most three arguments and as a \texttt{g u} line where it has four.
   \node[above, inner sep=2pt] at (5.65,1.1) {$m$, 6};
   \node[above, inner sep=2pt] at (7.32,0.9) {$y$, 7};
   \node[cline, anchor=south west] at (-0.75,3.95) {i 1 2 3 4};
-  \node[cline, anchor=south, yshift=1.5pt] at (X.north) {g u 43136 5 1 2 3 4 1 2 5 3 6 4 7};
-  \node[cline, anchor=south west, yshift=1.5pt] at (M.north west) {g t 232 6 2 3 4 8 11 9 12 10 13};
+  \node[cline, anchor=south, yshift=1.5pt] at (X.north) {g 4 43136 5 1 2 3 4 1 2 5 3 6 4 7};
+  \node[cline, anchor=south west, yshift=1.5pt] at (M.north west) {g 3 232 6 2 3 4 8 11 9 12 10 13};
   \node[cline, anchor=north west] at (5.7,0.42) {g a 7 1 6 14 15 16};
   \node[cline, anchor=south west] at (7.9,2.45) {g x 0 8 5 7 17 18 19 20};
   \node[cline, anchor=north west] at (9.85,1.65) {k 8 21};
@@ -1016,7 +1018,7 @@ at most three arguments and as a \texttt{g u} line where it has four.
 $x = a \land \mathrm{majority}(b, c, d)$, written as one table gate of
 seven clauses, with the same function as two gates. Each line of the certificate
 is beside the part of the circuit it states; its header is
-\texttt{esim 1 8 4 1 4 1}. Clause 21 is the unit clause on $o$.}
+\texttt{esim 2 8 4 1 4 1}. Clause 21 is the unit clause on $o$.}
 \label{fig:esim}
 \end{figure}
 
@@ -1057,7 +1059,7 @@ $\lnot b$ are false, and $p$ is the output's literal with the entry's
 sign. Under the other assignments the entry is 0, and clause 2 or clause 3
 forces it. The table in the paragraph on table gates is this check on the
 line
-\texttt{g t 208 4 1 2 3 1 2 3 4}. A variable may be a constant and the
+\texttt{g 3 208 4 1 2 3 1 2 3 4}. A variable may be a constant and the
 output of a gate at once, as $d$ is in \texttt{miter}; the sweep then uses
 the gate's value.
 
@@ -1103,13 +1105,13 @@ table of the first gate of \texttt{maj}.
   \node[left] at (-0.8,-0.15) {bit $e$ of the table};
   \node[right] at (15.7,-0.15) {$= 43136$};
 \end{tikzpicture}
-\caption{The table of \texttt{g u 43136 5 1 2 3 4}. The function
+\caption{The table of \texttt{g 4 43136 5 1 2 3 4}. The function
 $a \land \mathrm{majority}(b, c, d)$ is 1 at the entries 7, 11, 13 and 15,
 and $2^7 + 2^{11} + 2^{13} + 2^{15} = 43136$.}
 \label{fig:table}
 \end{figure}
 
-The other four forms are short forms of \texttt{g u}. Both readers turn
+The other four forms are short forms of \texttt{g 4}. Both readers turn
 each into a table of four arguments in which the unused arguments repeat
 $a$, and keep its cited clauses:
 
@@ -1119,13 +1121,13 @@ $a$, and keep its cited clauses:
 \toprule
 short form & what the readers make of it & the gate \\
 \midrule
-\texttt{g t} $T$ $o$ $a$ $b$ $c$ & \texttt{g u} $257\,T$ $o$ $a$ $b$ $c$ $a$ & a function of three arguments \\
-\texttt{g x 0} $o$ $a$ $b$ & \texttt{g u 26214} $o$ $a$ $b$ $a$ $a$ & $o = a \oplus b$ \\
-\texttt{g x 1} $o$ $a$ $b$ & \texttt{g u 39321} $o$ $a$ $b$ $a$ $a$ & $o = \lnot(a \oplus b)$ \\
-\texttt{g b 0} $o$ $a$ & \texttt{g u 43690} $o$ $a$ $a$ $a$ $a$ & $o = a$ \\
-\texttt{g b 1} $o$ $a$ & \texttt{g u 21845} $o$ $a$ $a$ $a$ $a$ & $o = \lnot a$ \\
-\texttt{g a} $o$ $a$ $b$ & \texttt{g u 34952} $o$ $a$ $b$ $a$ $a$ & $o = a \land b$, all three positive \\
-\texttt{g a -6 -4 -5} & \texttt{g u 61166 6 4 5 4 4} & $x = p \lor q$ in \texttt{miter} \\
+\texttt{g 3} $T$ $o$ $a$ $b$ $c$ & \texttt{g 4} $257\,T$ $o$ $a$ $b$ $c$ $a$ & a function of three arguments \\
+\texttt{g x 0} $o$ $a$ $b$ & \texttt{g 4 26214} $o$ $a$ $b$ $a$ $a$ & $o = a \oplus b$ \\
+\texttt{g x 1} $o$ $a$ $b$ & \texttt{g 4 39321} $o$ $a$ $b$ $a$ $a$ & $o = \lnot(a \oplus b)$ \\
+\texttt{g b 0} $o$ $a$ & \texttt{g 4 43690} $o$ $a$ $a$ $a$ $a$ & $o = a$ \\
+\texttt{g b 1} $o$ $a$ & \texttt{g 4 21845} $o$ $a$ $a$ $a$ $a$ & $o = \lnot a$ \\
+\texttt{g a} $o$ $a$ $b$ & \texttt{g 4 34952} $o$ $a$ $b$ $a$ $a$ & $o = a \land b$, all three positive \\
+\texttt{g a -6 -4 -5} & \texttt{g 4 61166 6 4 5 4 4} & $x = p \lor q$ in \texttt{miter} \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -1133,7 +1135,7 @@ short form & what the readers make of it & the gate \\
 \noindent The table $257\,T$ is $T$ twice, once for $d = 0$ and once for
 $d = 1$. Every row of the table occurs in the five certificates of this
 subsection. The script of the examples writes each of them with every gate
-as a \texttt{g u} line, and both checkers accept all five as before. They also accept the certificate of
+as a \texttt{g 4} line, and both checkers accept all five as before. They also accept the certificate of
 \texttt{miter} with a comment, its kinds of line mixed and its inputs on
 two lines.
 

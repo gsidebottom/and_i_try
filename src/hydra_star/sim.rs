@@ -140,12 +140,12 @@ pub enum EsimGate {
 /// 1 in file order):
 ///
 /// ```text
-/// esim 1 <nv> <inputs> <constants> <gates> <tests>
+/// esim 2 <nv> <inputs> <constants> <gates> <tests>
 /// k <literal> <clause>                  a constant and the clause that forces it
 /// i <variable> ...                      inputs
-/// g u <table> <out> <a> <b> <c> <d> <clause> ...
+/// g 4 <table> <out> <a> <b> <c> <d> <clause> ...
 ///                                       out = bit a + 2b + 4c + 8d of the table
-/// g t <table> <out> <a> <b> <c> <clause> ...
+/// g 3 <table> <out> <a> <b> <c> <clause> ...
 ///                                       out = bit a + 2b + 4c of the table
 /// g x <k> <out> <a> <b> <clause> ...    out = a xor b xor k
 /// g b <k> <out> <a> <clause> ...        out = a xor k
@@ -164,7 +164,7 @@ pub struct EsimCert {
 
 impl EsimCert {
     pub fn write<W: Write>(&self, w: &mut W) -> std::io::Result<()> {
-        writeln!(w, "esim 1 {} {} {} {} {}", self.nv, self.inputs.len(), self.consts.len(), self.gates.len(), self.tests.len())?;
+        writeln!(w, "esim 2 {} {} {} {} {}", self.nv, self.inputs.len(), self.consts.len(), self.gates.len(), self.tests.len())?;
         for &(l, c) in &self.consts {
             writeln!(w, "k {} {}", l, c)?;
         }
@@ -190,11 +190,11 @@ impl EsimCert {
                     cls
                 }
                 EsimGate::Lut { tt, out, a, b, c, cls } => {
-                    write!(w, "g t {} {} {} {} {}", tt, out, a, b, c)?;
+                    write!(w, "g 3 {} {} {} {} {}", tt, out, a, b, c)?;
                     cls
                 }
                 EsimGate::Lut4 { tt, out, a, b, c, d, cls } => {
-                    write!(w, "g u {} {} {} {} {} {}", tt, out, a, b, c, d)?;
+                    write!(w, "g 4 {} {} {} {} {} {}", tt, out, a, b, c, d)?;
                     cls
                 }
             };
@@ -1637,7 +1637,7 @@ mod tests {
                 let mut text = Vec::new();
                 cert.write(&mut text).unwrap();
                 let text = String::from_utf8(text).unwrap();
-                assert!(text.starts_with("esim 1 27 "));
+                assert!(text.starts_with("esim 2 27 "));
                 assert_eq!(text.lines().filter(|l| l.starts_with("g ")).count(), cert.gates.len());
                 // a gate with a wrong function is rejected
                 let mut bad = cert.clone();
@@ -1878,7 +1878,7 @@ mod tests {
                 assert!(bad.check_static(&cls).is_err());
                 let mut text = Vec::new();
                 cert.write(&mut text).unwrap();
-                assert!(String::from_utf8(text).unwrap().contains("\ng u "));
+                assert!(String::from_utf8(text).unwrap().contains("\ng 4 "));
             }
             _ => panic!("expected exhaustion"),
         }

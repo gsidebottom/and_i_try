@@ -21,13 +21,13 @@ cannot read.
 The certificate, one item per line (`c` lines are comments; clause indices
 count from 1 in file order):
 
-    esim 1 <nv> <inputs> <constants> <gates> <tests>
+    esim 2 <nv> <inputs> <constants> <gates> <tests>
     k <literal> <clause>                     a constant and the clause that forces it
     i <variable> ...                         inputs
-    g u <table> <out> <a> <b> <c> <d> <clause> ...
+    g 4 <table> <out> <a> <b> <c> <d> <clause> ...
                                              out = bit a + 2b + 4c + 8d of the table
                                              (0..65535)
-    g t <table> <out> <a> <b> <c> <clause> ...
+    g 3 <table> <out> <a> <b> <c> <clause> ...
                                              out = bit a + 2b + 4c of the table (0..255)
     g x <k> <out> <a> <b> <clause> ...       out = a xor b xor k
     g b <k> <out> <a> <clause> ...           out = a xor k
@@ -35,8 +35,8 @@ count from 1 in file order):
                                              number is a negated variable
     t <clause> ...                           test clauses
 
-The `t`, `x`, `b` and `a` lines are short forms of `u` lines: the reader
-turns each into its table, with the unused arguments repeating `a`.
+The `g 3`, `g x`, `g b` and `g a` lines are short forms of `g 4` lines: the
+reader turns each into its table, with the unused arguments repeating `a`.
 
 As for every checker here, the DIMACS reader (`SatCert/Dimacs.lean`) is
 trusted and the certificate reader below is not: the theorem holds for every
@@ -69,7 +69,7 @@ def parseEsim (text : String) : Except String Cert := do
   | [] => throw "empty certificate"
   | head :: rest =>
     match words head with
-    | ["esim", "1", nv, ni, nk, ng, nt] =>
+    | ["esim", "2", nv, ni, nk, ng, nt] =>
       let nv ← nat nv
       let mut consts : Array (Lit × Nat) := #[]
       let mut inputs : Array Nat := #[]
@@ -79,12 +79,12 @@ def parseEsim (text : String) : Except String Cert := do
         match words line with
         | ["k", l, ci] => consts := consts.push (← int l, ← nat ci)
         | "i" :: vs => for v in vs do inputs := inputs.push (← nat v)
-        | "g" :: "u" :: t :: o :: a :: b :: c :: d :: cls =>
+        | "g" :: "4" :: t :: o :: a :: b :: c :: d :: cls =>
           let t ← nat t
           if t ≥ 65536 then throw s!"a table above 65535: {line}"
           gates := gates.push { out := ← nat o, a := ← nat a, b := ← nat b, c := ← nat c, d := ← nat d,
                                 tt := t, clauses := ← cls.mapM nat }
-        | "g" :: "t" :: t :: o :: a :: b :: c :: cls =>
+        | "g" :: "3" :: t :: o :: a :: b :: c :: cls =>
           let t ← nat t
           if t ≥ 256 then throw s!"a table above 255: {line}"
           let a ← nat a
@@ -111,7 +111,7 @@ def parseEsim (text : String) : Except String Cert := do
       if inputs.size != (← nat ni) || consts.size != (← nat nk) || gates.size != (← nat ng) || tests.size != (← nat nt) then
         throw "the header's counts do not match the lines"
       return { nv := nv, consts := consts.toList, inputs := inputs.toList, gates := gates.toList, tests := tests.toList }
-    | _ => throw "expected the header `esim 1 <nv> <inputs> <constants> <gates> <tests>`"
+    | _ => throw "expected the header `esim 2 <nv> <inputs> <constants> <gates> <tests>`"
 
 def main (args : List String) : IO UInt32 := do
   match args with

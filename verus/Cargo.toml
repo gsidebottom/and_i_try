@@ -26,3 +26,9 @@ verus_builtin_macros = "=0.0.0-2026-11-22-0344"
 
 [profile.release]
 opt-level = 3
+
+# vstd's macros for atomics test `verus_keep_ghost`, the configuration name
+# Verus sets when it is the compiler, in the code they expand to in this
+# crate.  Declared here so that a cargo build does not warn of an unknown name.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(verus_keep_ghost)'] }

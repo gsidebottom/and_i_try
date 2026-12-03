@@ -41,6 +41,7 @@ use vstd::arithmetic::div_mod::*;
 #[allow(unused_imports)] // used by the proofs, erased in a cargo build
 use vstd::arithmetic::power2::*;
 use std::sync::Arc;
+use vstd::atomic_ghost::*;
 use vstd::prelude::*;
 use vstd::thread::*;
 
@@ -2433,22 +2434,24 @@ fn sweep_plan(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (p: Plan)
     Plan { ms, kinds, dirty, wn, nblocks, valid }
 }
 
-/// The blocks `lo` up to `hi` of the sweep.
-#[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
-fn sweep_blocks(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert, p: &Plan, lo: u64, hi: u64) -> (ok: bool)
+/// The signal words fit the plan, and a word that is not its variable's base
+/// word belongs to a variable that a block writes.  This holds between two
+/// blocks of a sweep.
+pub open spec fn sig_ok(s: Seq<u64>, cv: Seq<Option<bool>>, p: Plan) -> bool {
+    &&& s.len() == cv.len() * p.wn
+    &&& writes_dirty(s, cv, p.dirty@, p.wn as nat, cv.len() as nat)
+}
+
+/// The signal words of a sweep, before its first block: every word of every
+/// variable is the variable's base word.
+fn signals(cv: &Vec<Option<bool>>, p: &Plan) -> (s: Vec<u64>)
     requires
-        plan_ok(f@, cv@, *c, *p),
-        lo <= hi <= p.nblocks,
+        1 <= p.wn <= 64,
     ensures
-        ok ==> range_covered(f@, cv@, *c, p.wn as nat, lo, hi),
+        sig_ok(s@, cv@, *p),
 {
-    let n = c.inputs.len();
-    let ng = c.gates.len();
     let nv1 = cv.len();
     let wn = p.wn;
-    let nblocks = p.nblocks;
-    let valid = p.valid;
-    // the signals
     let mut s: Vec<u64> = Vec::new();
     let mut x: usize = 0;
     while x < nv1
@@ -2505,6 +2508,34 @@ fn sweep_blocks(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert, p: &Plan, lo: 
     proof {
         assert(writes_dirty(s@, cv@, p.dirty@, wn as nat, nv1 as nat));
     }
+    s
+}
+
+/// The blocks `lo` up to `hi` of the sweep, on the signal words `s`.
+#[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
+fn sweep_blocks(
+    f: &[Vec<i32>],
+    cv: &Vec<Option<bool>>,
+    c: &Cert,
+    p: &Plan,
+    s: &mut Vec<u64>,
+    lo: u64,
+    hi: u64,
+) -> (ok: bool)
+    requires
+        plan_ok(f@, cv@, *c, *p),
+        lo <= hi <= p.nblocks,
+        sig_ok(old(s)@, cv@, *p),
+    ensures
+        sig_ok(final(s)@, cv@, *p),
+        ok ==> range_covered(f@, cv@, *c, p.wn as nat, lo, hi),
+{
+    let n = c.inputs.len();
+    let ng = c.gates.len();
+    let nv1 = cv.len();
+    let wn = p.wn;
+    let nblocks = p.nblocks;
+    let valid = p.valid;
     let mut bi: u64 = lo;
     while bi < hi
         invariant
@@ -2532,8 +2563,8 @@ fn sweep_blocks(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert, p: &Plan, lo: 
                     ==> #[trigger] covered(f@, cv@, *c, pat),
         decreases hi - bi,
     {
-        restore(&mut s, cv, &p.dirty, wn, nv1);
-        block_inputs(&mut s, c, cv, &p.dirty, wn, nv1, bi, nblocks);
+        restore(s, cv, &p.dirty, wn, nv1);
+        block_inputs(s, c, cv, &p.dirty, wn, nv1, bi, nblocks);
         proof {
             assert forall|y: int, u: int, j: u64|
                 0 <= y < nv1 && 0 <= u < wn && j < 64 implies #[trigger] wbit(at(s@, wn as nat, y, u), j) == st_gates(
@@ -2547,7 +2578,7 @@ fn sweep_blocks(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert, p: &Plan, lo: 
                 assert(wbit(at(s@, wn as nat, y, u), j) == st_inputs(cv@, c.inputs@, wnum(bi, wn as nat, u), j, n as nat)[y]);
             }
         }
-        block_gates(&mut s, c, cv, &p.dirty, &p.ms, &p.kinds, wn, nv1, bi);
+        block_gates(s, c, cv, &p.dirty, &p.ms, &p.kinds, wn, nv1, bi);
         proof {
             assert forall|q: int|
                 #![trigger c.tests@[q]]
@@ -2556,7 +2587,7 @@ fn sweep_blocks(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert, p: &Plan, lo: 
                         f@[c.tests@[q] - 1]@[kk] as int,
                     ) < nv1 by {}
         }
-        if !block_tests(f, c, cv, &s, wn, nv1, bi, nblocks, valid) {
+        if !block_tests(f, c, cv, s, wn, nv1, bi, nblocks, valid) {
             return false;
         }
         proof {
@@ -2617,7 +2648,8 @@ fn sweep(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (ok: bool)
         ok ==> forall|pat: nat| pat < pow2(c.inputs.len() as nat) ==> #[trigger] covered(f@, cv@, *c, pat),
 {
     let p = sweep_plan(f, cv, c);
-    if !sweep_blocks(f, cv, c, &p, 0, p.nblocks) {
+    let mut s = signals(cv, &p);
+    if !sweep_blocks(f, cv, c, &p, &mut s, 0, p.nblocks) {
         return false;
     }
     proof {
@@ -2626,9 +2658,183 @@ fn sweep(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (ok: bool)
     true
 }
 
-/// As [`sweep`], with the blocks divided among `threads` threads: each
-/// thread sweeps a range of blocks, and the ranges are joined when the
-/// threads are.
+/// The predicate of the two shared atomics: any value.  No proof reads what
+/// they hold, so a thread may find any number in the counter and either
+/// value in the flag.
+pub struct AnyValue {}
+
+impl AtomicInvariantPredicate<(), u64, ()> for AnyValue {
+    open spec fn atomic_inv(k: (), v: u64, g: ()) -> bool {
+        true
+    }
+}
+
+impl AtomicInvariantPredicate<(), bool, ()> for AnyValue {
+    open spec fn atomic_inv(k: (), v: bool, g: ()) -> bool {
+        true
+    }
+}
+
+/// What the threads of a sweep share and write: the number of the next chunk
+/// to take, and whether a thread has found a pattern with no false test
+/// clause.
+pub struct Shared {
+    pub next: AtomicU64<(), (), AnyValue>,
+    pub stop: AtomicBool<(), (), AnyValue>,
+}
+
+impl Shared {
+    pub open spec fn wf(&self) -> bool {
+        self.next.well_formed() && self.stop.well_formed()
+    }
+}
+
+/// The number of a chunk no other thread has been given, while the counter
+/// has not gone round.
+fn take_chunk(sh: &Shared) -> u64
+    requires
+        sh.wf(),
+{
+    atomic_with_ghost!(&sh.next => fetch_add_wrapping(1); ghost g => { })
+}
+
+/// Whether a thread has asked the others to stop.
+fn stop_asked(sh: &Shared) -> bool
+    requires
+        sh.wf(),
+{
+    atomic_with_ghost!(&sh.stop => load(); ghost g => { })
+}
+
+/// Ask the other threads to stop.
+fn ask_stop(sh: &Shared)
+    requires
+        sh.wf(),
+{
+    atomic_with_ghost!(&sh.stop => store(true); ghost g => { })
+}
+
+/// The chunks of a sweep: chunk `k` is the blocks `b[k]` up to `b[k + 1]`,
+/// and the chunks follow one another from block 0 to the last.
+pub open spec fn bounds_ok(b: Seq<u64>, nblocks: u64) -> bool {
+    &&& b.len() >= 1
+    &&& b[0] == 0
+    &&& b[b.len() - 1] == nblocks
+    &&& forall|k: int| 0 <= k < b.len() - 1 ==> #[trigger] b[k] <= b[k + 1]
+    &&& forall|k: int| 0 <= k < b.len() ==> #[trigger] b[k] <= nblocks
+}
+
+/// The blocks cut into chunks of equal length, about 4,096 of them, the last
+/// one shorter where the length does not divide the number of blocks.
+fn chunk_bounds(nblocks: u64) -> (b: Vec<u64>)
+    ensures
+        bounds_ok(b@, nblocks),
+{
+    let per: u64 = if nblocks / 4096 == 0 {
+        1
+    } else {
+        nblocks / 4096
+    };
+    let mut b: Vec<u64> = Vec::new();
+    b.push(0);
+    let mut lo: u64 = 0;
+    while lo < nblocks
+        invariant
+            per >= 1,
+            lo <= nblocks,
+            b@.len() >= 1,
+            b@[0] == 0,
+            b@[b@.len() - 1] == lo,
+            forall|k: int| 0 <= k < b@.len() - 1 ==> #[trigger] b@[k] <= b@[k + 1],
+            forall|k: int| 0 <= k < b@.len() ==> #[trigger] b@[k] <= nblocks,
+        decreases nblocks - lo,
+    {
+        let hi: u64 = if nblocks - lo >= per {
+            lo + per
+        } else {
+            nblocks
+        };
+        b.push(hi);
+        lo = hi;
+    }
+    b
+}
+
+/// A thread's record of the chunks it swept: where `done[k]` is true, every
+/// pattern of chunk `k` makes some test clause false.
+pub open spec fn done_ok(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, p: Plan, b: Seq<u64>, done: Seq<bool>) -> bool {
+    &&& done.len() == b.len() - 1
+    &&& forall|k: int|
+        0 <= k < done.len() && #[trigger] done[k] ==> range_covered(f, cv, c, p.wn as nat, b[k], b[k + 1])
+}
+
+/// One thread of the sweep.  It takes chunks from the shared counter and
+/// sweeps each, until the counter has passed the last chunk or a thread has
+/// asked to stop.  It answers whether it found a pattern with no false test
+/// clause, and which chunks it swept.  What the counter and the flag hold
+/// decides only which chunks this thread sweeps: the record says what it did.
+fn worker(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert, p: &Plan, b: &Vec<u64>, sh: &Shared) -> (r: (bool, Vec<bool>))
+    requires
+        plan_ok(f@, cv@, *c, *p),
+        bounds_ok(b@, p.nblocks),
+        sh.wf(),
+    ensures
+        done_ok(f@, cv@, *c, *p, b@, r.1@),
+{
+    let nchunks = b.len() - 1;
+    let mut done: Vec<bool> = Vec::new();
+    let mut k: usize = 0;
+    while k < nchunks
+        invariant
+            k <= nchunks,
+            done@.len() == k,
+            forall|j: int| 0 <= j < k ==> !(#[trigger] done@[j]),
+        decreases nchunks - k,
+    {
+        done.push(false);
+        k += 1;
+    }
+    let mut s = signals(cv, p);
+    let mut bad = false;
+    // No thread takes more chunks than there are: each take moves the counter on.
+    let mut left: usize = nchunks;
+    while left > 0 && !bad
+        invariant
+            plan_ok(f@, cv@, *c, *p),
+            bounds_ok(b@, p.nblocks),
+            sh.wf(),
+            nchunks == b@.len() - 1,
+            sig_ok(s@, cv@, *p),
+            done_ok(f@, cv@, *c, *p, b@, done@),
+        decreases left,
+    {
+        left -= 1;
+        if stop_asked(sh) {
+            break ;
+        }
+        let k = take_chunk(sh);
+        if k >= nchunks as u64 {
+            break ;
+        }
+        let k = k as usize;
+        let lo = b[k];
+        let hi = b[k + 1];
+        if sweep_blocks(f, cv, c, p, &mut s, lo, hi) {
+            done.set(k, true);
+        } else {
+            ask_stop(sh);
+            bad = true;
+        }
+    }
+    (bad, done)
+}
+
+/// As [`sweep`], on `threads` threads.  The blocks are cut into chunks, and
+/// every thread takes chunks from a shared counter, so a thread on a faster
+/// processor sweeps more of them.  A thread that finds a pattern with no
+/// false test clause asks the others to stop.  Each thread records the chunks
+/// it swept, and the records are joined when the threads are: the answer is
+/// true only when every chunk is in some record, or is swept here.
 fn sweep_threads(f: &Arc<Vec<Vec<i32>>>, cv: &Arc<Vec<Option<bool>>>, c: &Arc<Cert>, threads: usize) -> (ok: bool)
     requires
         sweep_pre(f@, cv@, **c),
@@ -2639,107 +2845,139 @@ fn sweep_threads(f: &Arc<Vec<Vec<i32>>>, cv: &Arc<Vec<Option<bool>>>, c: &Arc<Ce
     let cr: &Cert = c;
     let p = Arc::new(sweep_plan(f.as_slice(), cv, cr));
     let pr: &Plan = &p;
-    let nblocks = p.nblocks;
-    let t: u64 = if threads == 0 || nblocks == 0 {
-        1
-    } else if threads as u64 > nblocks {
-        nblocks
+    let b = Arc::new(chunk_bounds(p.nblocks));
+    let br: &Vec<u64> = &b;
+    let nchunks = b.len() - 1;
+    let sh = Arc::new(
+        Shared {
+            next: AtomicU64::<(), (), AnyValue>::new(Ghost(()), 0, Tracked(())),
+            stop: AtomicBool::<(), (), AnyValue>::new(Ghost(()), false, Tracked(())),
+        },
+    );
+    // no more threads than chunks
+    let t: usize = if threads > nchunks {
+        nchunks
     } else {
-        threads as u64
+        threads
     };
-    let per: u64 = nblocks / t;
-    let mut handles: Vec<JoinHandle<bool>> = Vec::new();
-    let ghost mut bounds: Seq<u64> = seq![0u64];
-    let mut lo: u64 = 0;
-    let mut i: u64 = 1;
+    let mut handles: Vec<JoinHandle<(bool, Vec<bool>)>> = Vec::new();
+    let mut i: usize = 1;
     while i < t
         invariant
             plan_ok(f@, cv@, **c, *p),
-            nblocks == p.nblocks,
-            lo <= nblocks,
-            bounds.len() == handles@.len() + 1,
-            bounds[0] == 0,
-            bounds[handles@.len() as int] == lo,
-            forall|j: int|
-                0 <= j < handles@.len() ==> (#[trigger] handles@[j]).predicate(true) ==> range_covered(
+            bounds_ok(b@, p.nblocks),
+            sh.wf(),
+            forall|j: int, r: (bool, Vec<bool>)|
+                0 <= j < handles@.len() && (#[trigger] handles@[j].predicate(r)) ==> done_ok(
                     f@,
                     cv@,
                     **c,
-                    p.wn as nat,
-                    bounds[j],
-                    bounds[j + 1],
+                    *p,
+                    b@,
+                    r.1@,
                 ),
         decreases t - i,
     {
-        let hi: u64 = if nblocks - lo >= per {
-            lo + per
-        } else {
-            nblocks
-        };
         let f2 = f.clone();
         let cv2 = cv.clone();
         let c2 = c.clone();
         let p2 = p.clone();
+        let b2 = b.clone();
+        let sh2 = sh.clone();
         let h = spawn(
-            move || -> (r: bool)
+            move || -> (r: (bool, Vec<bool>))
                 requires
                     plan_ok(f2@, cv2@, *c2, *p2),
-                    lo <= hi <= p2.nblocks,
+                    bounds_ok(b2@, p2.nblocks),
+                    sh2.wf(),
                 ensures
-                    r ==> range_covered(f2@, cv2@, *c2, p2.wn as nat, lo, hi),
-                { sweep_blocks(f2.as_slice(), &cv2, &c2, &p2, lo, hi) },
+                    done_ok(f2@, cv2@, *c2, *p2, b2@, r.1@),
+                { worker(f2.as_slice(), &cv2, &c2, &p2, &b2, &sh2) },
         );
-        proof {
-            bounds = bounds.push(hi);
-        }
         handles.push(h);
-        lo = hi;
         i += 1;
     }
-    // the last range on this thread
-    let mut ok = sweep_blocks(f.as_slice(), cv, cr, pr, lo, nblocks);
-    // the other ranges, last first
+    // this thread takes chunks too
+    let (bad0, mut all) = worker(f.as_slice(), cv, cr, pr, br, &sh);
+    let mut bad = bad0;
+    // the other threads' records, joined to this one's
     while handles.len() > 0
         invariant
-            nblocks == p.nblocks,
             *cr == **c,
-            bounds.len() >= handles@.len() + 1,
-            bounds[0] == 0,
-            ok ==> range_covered(f@, cv@, **c, p.wn as nat, bounds[handles@.len() as int], nblocks),
-            forall|j: int|
-                0 <= j < handles@.len() ==> (#[trigger] handles@[j]).predicate(true) ==> range_covered(
+            *pr == *p,
+            *br == *b,
+            done_ok(f@, cv@, **c, *p, b@, all@),
+            forall|j: int, r: (bool, Vec<bool>)|
+                0 <= j < handles@.len() && (#[trigger] handles@[j].predicate(r)) ==> done_ok(
                     f@,
                     cv@,
                     **c,
-                    p.wn as nat,
-                    bounds[j],
-                    bounds[j + 1],
+                    *p,
+                    b@,
+                    r.1@,
                 ),
         decreases handles@.len(),
     {
-        let ghost k = handles@.len() - 1;
         let ghost hs = handles@;
         let h = handles.pop().unwrap();
         match h.join() {
             Ok(r) => {
-                if r {
-                    proof {
-                        assert(h == hs[k]);
-                        if ok {
-                            lemma_range_join(f@, cv@, *cr, p.wn as nat, bounds[k], bounds[k + 1], nblocks);
-                        }
+                proof {
+                    assert(h == hs[hs.len() - 1]);
+                }
+                let (bad1, done1) = r;
+                if bad1 {
+                    bad = true;
+                }
+                let mut k: usize = 0;
+                while k < all.len()
+                    invariant
+                        k <= all@.len(),
+                        done1@.len() == all@.len(),
+                        done_ok(f@, cv@, **c, *p, b@, all@),
+                        done_ok(f@, cv@, **c, *p, b@, done1@),
+                    decreases all@.len() - k,
+                {
+                    if done1[k] {
+                        all.set(k, true);
                     }
-                } else {
-                    ok = false;
+                    k += 1;
                 }
             },
             Err(_) => {
-                ok = false;
+                bad = true;
             },
         }
     }
-    if !ok {
+    if bad {
         return false;
+    }
+    // Every chunk in turn.  A chunk in no record is swept here: the proof does not
+    // know what the counter gave the threads.
+    let mut k: usize = 0;
+    while k < nchunks
+        invariant
+            k <= nchunks,
+            nchunks == b@.len() - 1,
+            *cr == **c,
+            *pr == *p,
+            *br == *b,
+            plan_ok(f@, cv@, **c, *p),
+            bounds_ok(b@, p.nblocks),
+            done_ok(f@, cv@, **c, *p, b@, all@),
+            range_covered(f@, cv@, **c, p.wn as nat, 0, b@[k as int]),
+        decreases nchunks - k,
+    {
+        if !all[k] {
+            let mut s = signals(cv, pr);
+            if !sweep_blocks(f.as_slice(), cv, cr, pr, &mut s, br[k], br[k + 1]) {
+                return false;
+            }
+        }
+        proof {
+            lemma_range_join(f@, cv@, *cr, p.wn as nat, 0, b@[k as int], b@[k + 1]);
+        }
+        k += 1;
     }
     proof {
         lemma_all_covered(f@, cv@, *cr, *pr);

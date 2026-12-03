@@ -3,38 +3,57 @@
 
     python3 mutants.py
 
-Each mutant is a copy of verus/src with one place of esim.rs changed so
-that some input pattern is no longer swept, or a failed thread no longer
-fails the check; verus/ itself is not written to.  Verus must
-report an error on each: a mutant that verifies means the theorem does not
-depend on the line.  Needs the Verus release verus/build.sh names; set
-VERUS to its binary if it is not at the path below.  3 s a mutant.
+Each mutant is a copy of verus/src with one place of esim.rs changed.  After
+a change of the first list some input pattern is no longer swept, or a
+thread's record says more than the thread did: Verus must report an error
+on each, and a mutant that verifies means the theorem does not depend on
+the line.  The changes of the second list make a failed thread go
+unnoticed.  They must still verify: a chunk that no record has is swept by
+the thread that joins the records, so the answer does not rest on the flags
+the threads pass.  verus/ itself is not written to.  Needs the Verus release
+verus/build.sh names; set VERUS to its binary if it is not at the path
+below.  3 s a mutant.
 """
 import os, pathlib, shutil, subprocess, sys, tempfile
 
 VERUS = os.environ.get('VERUS', os.path.expanduser('~/tools/verus/verus-arm64-macos/verus'))
 MUTANTS = [
-    ('this thread sweeps an empty range',
-     "let mut ok = sweep_blocks(f.as_slice(), cv, cr, pr, lo, nblocks);",
-     "let mut ok = sweep_blocks(f.as_slice(), cv, cr, pr, nblocks, nblocks);"),
-    ('a spawned thread sweeps an empty range',
-     "{ sweep_blocks(f2.as_slice(), &cv2, &c2, &p2, lo, hi) },",
-     "{ sweep_blocks(f2.as_slice(), &cv2, &c2, &p2, lo, lo) },"),
-    ('a thread that ended in a panic counts as passed',
-     "            Err(_) => {\n                ok = false;\n            },\n        }\n    }\n    if !ok {",
-     "            Err(_) => {},\n        }\n    }\n    if !ok {"),
-    ('a thread that answers false counts as passed',
-     "                } else {\n                    ok = false;\n                }\n            },\n            Err(_) => {",
-     "                } else {\n                }\n            },\n            Err(_) => {"),
-    ('a block is skipped between two ranges',
-     "        handles.push(h);\n        lo = hi;\n",
-     "        handles.push(h);\n        lo = if hi < nblocks { hi + 1 } else { hi };\n"),
+    ('a thread records a chunk it failed on',
+     "        } else {\n            ask_stop(sh);\n            bad = true;\n        }\n",
+     "        } else {\n            done.set(k, true);\n            ask_stop(sh);\n            bad = true;\n        }\n"),
+    ('a thread sweeps an empty range for its chunk',
+     "        let lo = b[k];\n        let hi = b[k + 1];\n",
+     "        let lo = b[k];\n        let hi = b[k];\n"),
+    ('a record is joined without what it says',
+     "                    if done1[k] {\n                        all.set(k, true);\n                    }\n",
+     "                    all.set(k, true);\n"),
+    ('a chunk in no record is not swept',
+     "        if !all[k] {\n            let mut s = signals(cv, pr);\n            if !sweep_blocks(f.as_slice(), cv, cr, pr, &mut s, br[k], br[k + 1]) {\n                return false;\n            }\n        }\n",
+     ""),
+    ('the last chunk is left out',
+     "    while k < nchunks\n        invariant\n            k <= nchunks,\n            nchunks == b@.len() - 1,\n",
+     "    while k + 1 < nchunks\n        invariant\n            k <= nchunks,\n            nchunks == b@.len() - 1,\n"),
+    ('a block is skipped between two chunks',
+     "        b.push(hi);\n        lo = hi;\n",
+     "        b.push(hi);\n        lo = if hi < nblocks { hi + 1 } else { hi };\n"),
     ('a range starts one block late',
      "    let mut bi: u64 = lo;\n",
      "    let mut bi: u64 = if lo < hi { lo + 1 } else { lo };\n"),
     ('the sequential sweep stops one block early',
-     "    if !sweep_blocks(f, cv, c, &p, 0, p.nblocks) {",
-     "    if !sweep_blocks(f, cv, c, &p, 0, if p.nblocks > 0 { p.nblocks - 1 } else { 0 }) {"),
+     "    if !sweep_blocks(f, cv, c, &p, &mut s, 0, p.nblocks) {",
+     "    if !sweep_blocks(f, cv, c, &p, &mut s, 0, if p.nblocks > 0 { p.nblocks - 1 } else { 0 }) {"),
+]
+# changes that leave the theorem true: Verus must still verify them
+HARMLESS = [
+    ('a thread that found a pattern is not counted',
+     "                if bad1 {\n                    bad = true;\n                }\n",
+     ""),
+    ('a thread that ended in a panic is not counted',
+     "            Err(_) => {\n                bad = true;\n            },\n",
+     "            Err(_) => {},\n"),
+    ('no thread asks the others to stop',
+     "            ask_stop(sh);\n            bad = true;\n",
+     "            bad = true;\n"),
 ]
 
 
@@ -63,8 +82,15 @@ def main():
             rc, line = verus(d)
             survived += rc == 0
             print(f"{name:52s} exit {rc}  {line}")
-    print(f'{len(MUTANTS)} mutants, {survived} verified')
-    sys.exit(1 if survived else 0)
+        broken = 0
+        for name, a, b in HARMLESS:
+            assert base.count(a) == 1, (name, base.count(a))
+            (d / 'src' / 'esim.rs').write_text(base.replace(a, b))
+            rc, line = verus(d)
+            broken += rc != 0
+            print(f"{name:52s} exit {rc}  {line}")
+    print(f'{len(MUTANTS)} mutants, {survived} verified; {len(HARMLESS)} harmless changes, {broken} rejected')
+    sys.exit(1 if survived or broken else 0)
 
 
 if __name__ == '__main__':

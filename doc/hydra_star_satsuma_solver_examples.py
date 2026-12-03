@@ -65,13 +65,14 @@ def miter(bug, closed=False):
 
 def tablegate():
     """z = w and (not u or v) written as four clauses, one function of three
-    variables and no AND/OR gate, against the same function as two gates.
-    The four clauses are those of a gate of mdp-32-12-unsat's counter.  The
-    two are compared by m = not (z xor z2), asked to be false: the certificate
-    has a constant that is false and an XOR gate with k = 1."""
-    u, v, w, z, t, z2, m = range(1, 8)
+    variables and no AND/OR gate, against the same function as two gates,
+    t = not u or v and y = w and t.  The four clauses are those of a gate of
+    mdp-32-12-unsat's counter.  The two are compared by e = not (z xor y),
+    asked to be false: the certificate has a constant that is false and an
+    XOR gate with k = 1.  The report names the variables as here."""
+    u, v, w, z, t, y, e = range(1, 8)
     return 7, ([[-u, v, -z], [w, -z], [u, -w, z], [-v, -w, z]]
-               + or2(t, -u, v) + and2(z2, w, t) + xnor2(m, z, z2) + [[-m]])
+               + or2(t, -u, v) + and2(y, w, t) + xnor2(e, z, y) + [[-e]])
 
 
 def maj():

@@ -493,16 +493,86 @@ is the number in binary, 11010000.
 The directory of examples named at the end of this subsection has a
 formula built on this gate, called \texttt{tablegate}. It is a miter, of
 15 clauses on 7 variables. Its first circuit is the table gate: the four
-clauses of~(\ref{eq:tablegate}), with $u$, $v$, $w$ and $z$ as the
-variables 1 to 4.
-Its second circuit computes the same function of $u$, $v$ and $w$ with
-two AND/OR gates on two more variables, $t = \lnot u \lor v$ and
-$z' = w \land t$. A seventh variable compares the outputs $z$ and $z'$,
-and a unit clause asks for them to differ. sim refutes it, and its
-certificate has the line \texttt{g 3 208 4 1 2 3 1 2 3 4}: variable 4 is
-the table 208 of the variables 1, 2 and 3, justified by clauses 1 to 4.
-The certificate of \texttt{mdp-32-12-unsat} has 392 such lines. No
-variable other than $z$ is a function of the others
+clauses of~(\ref{eq:tablegate}). Its second circuit computes the same
+function of $u$, $v$ and $w$ with two AND/OR gates on two more variables,
+$t$ and $y$. The seventh variable, $e$, is 1 where the outputs $z$ and $y$
+are equal, and a unit clause asks for $e$ to be 0. These are the
+variables with their numbers in the formula's file, and the clauses with
+theirs:
+
+\begin{center}
+\small
+\begin{tabular}[t]{ccl}
+\toprule
+variable & number & what it is \\
+\midrule
+$u$ & 1 & an input \\
+$v$ & 2 & an input \\
+$w$ & 3 & an input \\
+$z$ & 4 & the table gate's output \\
+$t$ & 5 & $\lnot u \lor v$ \\
+$y$ & 6 & $w \land t$ \\
+$e$ & 7 & $\lnot(z \oplus y)$, 1 where $z = y$ \\
+\bottomrule
+\end{tabular}
+\qquad
+\begin{tabular}[t]{cll}
+\toprule
+number & clause & what the clauses say \\
+\midrule
+1 & $(\lnot u \lor v \lor \lnot z)$ & $z = w \land (\lnot u \lor v)$ \\
+2 & $(w \lor \lnot z)$ & \\
+3 & $(u \lor \lnot w \lor z)$ & \\
+4 & $(\lnot v \lor \lnot w \lor z)$ & \\
+\addlinespace[2pt]
+5 & $(\lnot t \lor \lnot u \lor v)$ & $t = \lnot u \lor v$ \\
+6 & $(t \lor u)$ & \\
+7 & $(t \lor \lnot v)$ & \\
+\addlinespace[2pt]
+8 & $(y \lor \lnot w \lor \lnot t)$ & $y = w \land t$ \\
+9 & $(\lnot y \lor w)$ & \\
+10 & $(\lnot y \lor t)$ & \\
+\addlinespace[2pt]
+11 & $(e \lor z \lor y)$ & $e = \lnot(z \oplus y)$ \\
+12 & $(e \lor \lnot z \lor \lnot y)$ & \\
+13 & $(\lnot e \lor z \lor \lnot y)$ & \\
+14 & $(\lnot e \lor \lnot z \lor y)$ & \\
+\addlinespace[2pt]
+15 & $(\lnot e)$ & $z$ and $y$ differ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent sim reads clauses 1 to 4 as the table gate, 5 to 7 as an OR
+gate, 8 to 10 as an AND gate, and 11 to 14 as an XOR gate with its output
+negated. Clause 15 belongs to no gate: it is the one constraint. No
+pattern of $u$, $v$ and $w$ passes it, and the solver answers UNSAT with
+this certificate, the file \texttt{tablegate.esim}, here with what each
+line says:
+
+\begin{center}
+\small
+\begin{tabular}{ll}
+\toprule
+\texttt{esim 2 7 3 1 4 1} & version 2 of the format; 7 variables, 3 inputs, 1 constant, 4 gates, 1 test clause \\
+\texttt{k -7 15} & unit propagation makes $e$ false, by clause 15 \\
+\texttt{i 1 2 3} & the inputs $u$, $v$, $w$ \\
+\texttt{g 3 208 4 1 2 3 1 2 3 4} & $z$ is the table 208 of $u$, $v$, $w$, justified by clauses 1 to 4 \\
+\texttt{g a -5 1 -2 5 6 7} & $\lnot t = u \land \lnot v$, that is $t = \lnot u \lor v$, by clauses 5 to 7 \\
+\texttt{g a 6 3 5 8 9 10} & $y = w \land t$, by clauses 8 to 10 \\
+\texttt{g x 1 7 4 6 11 12 13 14} & $e = z \oplus y \oplus 1$, by clauses 11 to 14 \\
+\texttt{t 15} & the test clause: clause 15, $(\lnot e)$, is to be false under every pattern \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The second line says what $e$ is in a model, if there is one,
+and the seventh says what the gates make of $e$ under each pattern. That
+is 1 under all eight patterns, since the two circuits agree, so the test
+clause $(\lnot e)$ is false under each and the formula has no model. The
+fourth line is the table gate: variable 4 is the table 208 of the
+variables 1, 2 and 3. The certificate of \texttt{mdp-32-12-unsat} has 392
+such lines. No variable other than $z$ is a function of the others
 in~(\ref{eq:tablegate}). With $z = 0$, $u = 1$ and $v = 0$, for instance, no
 clause forces $w$.
 
@@ -1308,7 +1378,7 @@ rest on Lean's three standard axioms only. \texttt{linp\_check\_rs} and
 \texttt{esim\_check\_rs} are written in Rust and verified with Verus
 0.2026.11.22 (\path{verus/}); their \texttt{check} functions satisfy
 \texttt{ensures r ==> unsatisfiable(cnf\_view(f@))}, verified with
-\texttt{--no-cheating}, 201 obligations in 3\,s.
+\texttt{--no-cheating}, 212 obligations in 3\,s.
 
 The proofs are checked when the checkers are built, not when a
 certificate is checked. \texttt{lake build} checks the Lean proofs and
@@ -1325,20 +1395,25 @@ Both ESIM checkers can divide the sweep among the cores of the machine.
 The Lean checker always does: it cuts the patterns into 64 ranges and
 runs them as tasks, which Lean's runtime spreads over the cores. The
 Rust checker sweeps on one thread unless it is run with
-\texttt{--threads}~$N$ before the two file names. It then cuts the
-patterns into $N$ ranges, starts a thread for each range but the last,
-sweeps the last range itself and waits for the threads;
-\texttt{--threads 0} takes one thread for each core. The function that
-does this, \texttt{check\_threads}, is verified to satisfy the condition
-that \texttt{check} satisfies. The sweep of a range is verified to leave
-no pattern of the range without a false test clause; Verus's standard
-library, vstd, returns that fact when the thread is joined; and a lemma
-makes one range of two that meet. A thread that ends in an error, or
-that finds a pattern with no false test clause, makes the check answer
-\texttt{s NOT VERIFIED}. What this adds to the trusted part are vstd's
-specifications of starting a thread, of joining it, and of data that
-threads share and do not write, which wrap \texttt{std::thread} and
-\texttt{Arc}.
+\texttt{--threads}~$N$ before the two file names;
+\texttt{--threads 0} takes one thread for each core. It then cuts the
+patterns into chunks, 4{,}096 of them where the sweep is long enough, and
+each of the $N$ threads takes chunks from a counter that the threads
+share and sweeps them. A thread that finds a pattern with no false test
+clause sets a flag, and the other threads stop at their next chunk, so a
+rejection does not wait for the whole sweep. Each thread returns a
+record of the chunks it swept. The function that does this,
+\texttt{check\_threads}, is verified to satisfy the condition that
+\texttt{check} satisfies. A record is verified to name only chunks in
+which every pattern has a false test clause; Verus's standard library,
+vstd, returns that fact with the record when the thread is joined; and
+the check answers \texttt{s VERIFIED UNSAT} only after it has found every
+chunk in a record or swept the chunk itself. Nothing is proved of what
+the counter and the flag hold, and the condition does not depend on it.
+What this adds to the trusted part are vstd's specifications of starting
+a thread, of joining it, of the two atomic variables, and of data that
+threads share and do not write, which wrap \texttt{std::thread},
+\texttt{std::sync::atomic} and \texttt{Arc}.
 
 Timed one check at a time on the 27 ESIM certificates of the run of
 \S\ref{sec:results}, the Rust checker on one thread takes 2{,}047\,s for

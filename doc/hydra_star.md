@@ -960,14 +960,14 @@ What the compiler has after the macro, seen on 2 December with rustc
 1.94.0: in `verus/`, `cargo rustc --release --lib --target-dir DIR --
 --emit=mir` writes the body of every function the crate compiles to
 `DIR/release/deps/certcheck-*.mir`. A directory of its own keeps the build
-away from the checkers' binaries in `verus/target/`. All 50 executable functions of
-the library (`verus/src/*.rs`) are there, and none of its 78 specification
-functions and 50 proof functions. No line names a lemma, `unsatisfiable`
-or `cnf_view`. The only ghost type in the bodies is the `Ghost<u64>` of
-one parameter of `gate_word`, which holds no data; the sequence of range
-bounds that the proof of `sweep_threads` keeps is not there. The 101
-run-time checks in the bodies are rustc's own: 95 on an index and 6 on a
-divisor.
+away from the checkers' binaries in `verus/target/`. All 56 executable functions of
+the library (`verus/src/*.rs`) are there, and none of its 84 specification
+functions and 50 proof functions. No line names a lemma, `unsatisfiable`,
+`cnf_view`, `range_covered` or `done_ok`. The ghost types in the bodies
+are the `Ghost<u64>` of one parameter of `gate_word`, and the invariant
+and the permissions of the two atomics of `sweep_threads`; none holds
+data. The 106 run-time checks in the bodies are rustc's own: 101 on an
+index and 5 on a divisor.
 
 ```bash
 sh verus/build.sh
@@ -975,7 +975,7 @@ sh verus/build.sh
 
 The script verifies the package with `--no-cheating`, which makes Verus
 reject `assume`, `admit`, `external_body` and assumed specifications
-anywhere in the verified code: 201 obligations in 3 s. Verification needs
+anywhere in the verified code: 212 obligations in 3 s. Verification needs
 the Verus release named in the script and the Rust toolchain it pins,
 1.100.0. Then it builds the two binaries with cargo into
 `verus/target/release/`.
@@ -1040,85 +1040,135 @@ s the Lean checker takes there on one efficiency core.
 The checker sweeps the patterns a block at a time. A block is up to 64
 words for each variable, 4,096 patterns. The loop over the blocks calls
 four functions: `restore`, `block_inputs`, `block_gates` and
-`block_checks`. Since 2 December they are marked `#[inline(never)]`. For
+`block_tests`. Since 2 December they are marked `#[inline(never)]`. For
 the checker of 29 November rustc 1.94.0 inlined all four into `check`, one
 function of 1,225 instructions, and the sweep took twice as long: 3.2 s on
 `dobdm_14_1` against 1.5 s for the same source with the four attributes,
 and 2.0 to 2.4 times as long on the seven certificates timed with both
 (the table below). With the sweep divided into two functions and no
 attribute it took 3.9 s. So the time depends on what the compiler chooses
-to inline, and the attributes fix the choice. Why the one large function
-is slower was not established; neither build has vector instructions in
-the loop.
+to inline, and the attributes fix the choice.
+
+The reason, found on 2 December by disassembling the binaries: as a
+function of its own, `block_gates` is compiled with vector instructions,
+and inlined it was not. The compiler turns each of its three loops over
+the words of a gate, one for each number of arguments, into a NEON loop
+that evaluates two words, 128 patterns, an instruction, behind a test at
+run time that the words it writes do not overlap the words it reads; the
+loop of one word at a time remains for the other case. `block_gates` has
+60 vector logic instructions in the checkers since commit f7a7d41, and the
+whole of `check` had 6 in the checker of 29 November, none of them in the
+gate loop. No `asm!` and no intrinsic is involved, and the Verus proof is
+of the source, which has one word at a time. The notes of 1 December said
+that neither build had vector instructions in the loop. That was wrong.
 
 #### The sweep on threads
 
-`esim_check_rs --threads N FORMULA.cnf CERTIFICATE` divides the sweep
-among N threads, and `--threads 0` takes one thread for each processor
-the system reports, 14 on this machine. Without the option the sweep
-runs on the calling thread through `check`, and no thread is started.
+`esim_check_rs --threads N FORMULA.cnf CERTIFICATE` sweeps on N threads,
+and `--threads 0` takes one thread for each processor the system reports,
+14 on this machine. Without the option the sweep runs on the calling
+thread through `check`, and no thread is started.
 
 - `sweep_plan` prepares once what the sweep needs: each gate's plan, the
   variables whose words a block writes, and the shape of a block, which is
   its words per variable, the number of blocks and the bits of a word that
   are patterns.
-- `sweep_blocks(lo, hi)` sweeps the blocks `lo` up to `hi` on signal words
-  of its own. It is verified to ensure `range_covered(lo, hi)`: every
-  pattern of those blocks makes some test clause false.
-- `sweep_threads` cuts the blocks into N ranges of equal length, the last
-  with the remainder. It starts a thread for each range but the last with
-  vstd's `spawn`, sweeps the last range on the calling thread, and joins
-  the threads. The formula, the certificate and the plan are shared
-  through `Arc`s and are not written.
+- `signals` makes a thread's signal words: every word of every variable is
+  the variable's base word.
+- `sweep_blocks(lo, hi)` sweeps the blocks `lo` up to `hi` on the signal
+  words it is given, and leaves them fit for the next call. It is verified
+  to ensure `range_covered(lo, hi)`: every pattern of those blocks makes
+  some test clause false.
+- `chunk_bounds` cuts the blocks into chunks of equal length, about 4,096
+  of them.
+- `worker` is one thread. It takes the number of a chunk from a counter
+  that the threads share, sweeps the chunk, and goes on until the counter
+  has passed the last chunk. A thread that finds a pattern with no false
+  test clause sets a flag that the threads share, and a thread that finds
+  the flag set takes no more chunks. Each thread returns a record of the
+  chunks it swept.
+- `sweep_threads` starts N - 1 threads with vstd's `spawn`, is a worker
+  itself, and joins the threads and their records. It answers false when
+  a thread found such a pattern or ended in a panic. Then it goes through
+  the chunks in order, and a chunk that is in no record it sweeps itself.
+  The formula, the certificate, the plan and the chunks' bounds are shared
+  through `Arc`s and are not written. The counter and the flag are vstd's
+  atomics.
 - `check_threads` is `check` with `sweep_threads` for the sweep.
 
-The proof follows the ranges. vstd's `spawn` takes a closure with a
-postcondition, and `join` returns the closure's result with that
-postcondition: here `range_covered` of the thread's range. The lemma
-`lemma_range_join` makes one range of two that meet, and
-`lemma_all_covered` reads the range of all blocks as every pattern, which
-is what the soundness lemma of the sequential check needs. A thread that
-answers false, or whose `join` reports a panic, makes the check answer
-false. Verus verifies the package with `--no-cheating` as before, 201
-obligations where there were 193.
+The proof follows the records. `worker` is verified to ensure `done_ok`:
+where its record has a chunk, `range_covered` holds of the chunk's blocks.
+vstd's `spawn` takes a closure with a postcondition, and `join` returns
+the closure's result with that postcondition, so every joined record
+carries `done_ok`. The loop over the chunks joins their ranges with
+`lemma_range_join`, and `lemma_all_covered` reads the range of all blocks
+as every pattern, which is what the soundness lemma of the sequential
+check needs. Nothing is proved of what the counter and the flag hold:
+their invariant is `true`. They decide which thread sweeps which chunk and
+when a thread stops, and the theorem holds whatever they do, because
+`sweep_threads` answers true only after it has found each chunk in a
+record or swept it. Verus verifies the package with `--no-cheating` as
+before, 212 obligations where the sequential checker had 193.
 
-What the division leaves open:
+Until the evening of 2 December (commit f7a7d41) the blocks were divided
+into N ranges fixed before the threads started, one to a thread, and a
+thread that found a pattern did not stop the others. What the counter and
+the flag change, measured that evening against that checker:
 
-- The ranges are fixed before the threads start, so a thread on an
-  efficiency core ends after the others: on eight certificates 14 threads
-  took 5% to 14% less time than 10, on a machine with 10 performance and
-  4 efficiency cores (1 December). A division in which threads take
-  blocks from a shared counter would even that out. It was designed and
-  not built.
-- A thread that finds a pattern no test clause excludes does not stop the
-  other threads, so a rejection can take as long as a full sweep.
+- A rejection ends when the failing pattern is reached. On a formula of 36
+  inputs with one model, 14 threads reject the certificate in 0.00 s where
+  the model is the first pattern, in 0.61 s where it is a third of the way,
+  and in 1.83 s where it is the last. With fixed ranges they took 1.80,
+  1.84 and 1.85 s, the time of the whole sweep.
+- An accepted certificate takes the same time, within 2% on
+  `bwoawm_28_5`, `mdp-32-14-unsat` and `sbdp4_136_2` with 10 and with 14
+  threads, and also beside four busy processes. With fixed ranges no thread
+  was left behind on an efficiency core: the system moves the threads
+  among the cores, and the 14 threads were busy for 13.5 processors' time
+  either way. On a system that keeps a thread on its core the counter
+  would matter. That was not measured.
+- 14 threads do 9.5 times the work of one in the same time on
+  `bwoawm_28_5`, and 10 threads 8.7 times: ten performance cores at 0.87
+  of the speed of one alone, and four efficiency cores at about 0.2 each.
+  More threads cannot give more, so an accepted check gets faster only by
+  fewer operations: a form for each kind of gate, or a sweep from block to
+  block (below).
+
+What is left open:
+
 - Each thread has signal words of its own, up to 64 for each variable, so
   the memory grows with the threads: `gus-md5-08`, with 69,381 gates, takes
-  70 MiB on one thread and 812 MiB on 14. No other certificate of the run
+  70 MiB on one thread and 889 MiB on 14. No other certificate of the run
   takes more than 42 MiB on 14 threads.
 - vstd's `spawn` ends the process when the system refuses a thread.
+- A thread that ends in a panic makes the check answer false, where
+  `sweep_threads` could sweep that thread's chunks itself.
 
 Tests of the threaded sweep, in `tools/prototypes/esim_threads/`:
 
 - The 22 ESIM examples give the expected verdicts without the option and
-  with `--threads` 0, 2, 3, 7, 14 and 64.
+  with `--threads` 0, 3 and 14.
 - `diff_test.py`: every formula with every certificate of
   `doc/hydra_star_satsuma_solver_examples/` and `proof/Esim/examples/`, 292
   pairs, most of them a certificate offered for another formula. Without
   the option and with 3 and 14 threads, the last output line and the exit
-  status are those of the checker of 29 November on all 876 runs.
+  status are those of the Lean checker on all 876 runs.
 - `one_pattern.py`: 102 formulas with exactly one model, at a chosen
   input pattern: the first, the last, those at the ends of words and of
   ranges, and random ones, for 5 to 24 inputs. The certificate offered for
   each must fail at that one pattern, whichever thread has its block. With
   7 unsatisfiable controls and 1, 2, 3, 10, 14 and 64 threads: 654 runs,
-  all with the verdict of the Lean checker and of the checker of 29
-  November.
-- `mutants.py`: seven changes to `verus/src/esim.rs` after which some
-  pattern is no longer swept, or a failed thread no longer fails the
-  check: a range that is empty, starts a block late or ends a block early,
-  a block skipped between two ranges, a panic or a false answer counted
-  as passed. Verus reports an error on each.
+  all with the verdict the Lean checker gives.
+- `mutants.py`: eight changes to `verus/src/esim.rs` after which some
+  pattern is no longer swept, or a record says more than its thread did: a
+  thread that records a chunk it failed on or sweeps an empty range for
+  it, a record joined without what it says, a chunk in no record left
+  unswept, the last chunk left out, a block skipped between two chunks, a
+  range that starts a block late, a sequential sweep that ends a block
+  early. Verus reports an error on each. Three more changes make a failed
+  thread go unnoticed: its answer not counted, its panic not counted, no
+  request to stop. Verus still verifies each of the three, which shows
+  that the theorem does not rest on what the threads tell each other.
 
 Cross-checks against the Lean checkers:
 
@@ -1184,8 +1234,32 @@ under one core in 95% of the samples of the processor load, taken every
   checker with 14 threads, the Rust checker is 5.2 to 11.3 times faster
   on those 20 (`repeats_2026-12-02.jsonl`).
 
-Vector instructions and a sweep from block to block are what is left for
-the Rust checker.
+What is left for the Rust checker, with estimates from measurements already
+made:
+
+- A form for each kind of gate. The checker evaluates every gate of two
+  arguments through its four masks, seven operations a word, where an AND
+  or an XOR needs two to four. The solver's loops, which decode those
+  gates and which the compiler also vectorizes, evaluate 5.1e9 gate words a
+  second on `bwmdm_28_2` at 64 words a row, 3.6e9 on `mdp-32-12-unsat` and
+  3.8e9 on `sbdp4_136_2` (`tools/prototypes/simbench`, 30 November). The
+  checker does 2.6e9, 2.0e9 and 2.2e9 on one thread: 1.7 to 2.0 times
+  fewer. Each form needs a proof of the kind `gate_word` has.
+- A sweep from block to block, as the solver's. By the solver's counts in
+  the run it evaluates 1.5 to 7.2 times fewer gate words than every gate at
+  every block on the 20 long refutations, median 3.5: 1.5 to 1.8 on the
+  three parity instances, 3.2 to 4.9 on the multiplier miters, and 7.2 on
+  three datapath instances. It needs a proof that a gate's words do not
+  change when no input it depends on does.
+- Both together would bring a check near its solve, which does both: a
+  check on one thread takes 2.1 to 10.3 times its solve now, median 5.9.
+- Wider vectors. NEON has 128 bits. On a processor with AVX2 or AVX-512
+  the compiler could evaluate four or eight words an instruction from the
+  same source, if the checker is built for that processor. This was not
+  measured: there is no such machine here.
+- A NEON loop written by hand, eight words an iteration, was 3% to 18%
+  faster than the compiler's in the solver's measurements. It needs
+  intrinsics, which are unsafe code and have no specification in vstd.
 
 ## A parser fault found on the way
 

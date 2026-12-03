@@ -8,9 +8,11 @@ sat_benchmarks/runs/ when the run ended); the rerun of hydra_circuit_satsuma's
 stages on the same list (doc/competition/main_2026_scored_stages/); the
 organizers' per-instance results (sc_results/2026/scores.csv); the
 external checks of every stage answer (certs.jsonl of the run); the checks
-of its ESIM certificates again on 2 December, one at a time
-(esim_recheck_2026-12-02.jsonl of the run, written by
-tools/prototypes/esim_threads/recheck.py); and, for what the sweep's
+of its ESIM certificates again on the evening of 2 December, one at a
+time, in version 2 of the format (esim_recheck_v2_2026-12-02.jsonl of the
+run, written by tools/prototypes/esim_threads/recheck.py; the file without
+v2 in its name is the same re-check that morning, by the checkers of
+commits f7a7d41 and f9c61a9 on the certificates as kept); and, for what the sweep's
 changes of 30 November did, the same run of the day before
 (doc/competition/main_2026_scored_star_full/).
 
@@ -485,7 +487,7 @@ if cfile.exists():
     # The ESIM certificates checked again, each check alone on the machine: the Rust checker
     # with a thread for each processor (rust-threads), the Rust checker on one thread (rust)
     # and the Lean checker (lean).  Wall-clock s, with processor s for the totals.
-    rfile = STAR / "esim_recheck_2026-12-02.jsonl"
+    rfile = STAR / "esim_recheck_v2_2026-12-02.jsonl"
     if rfile.exists():
         recs = [json.loads(line) for line in open(rfile)]
         head = recs[0]

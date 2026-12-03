@@ -8,11 +8,16 @@ sat_benchmarks/runs/ when the run ended); the rerun of hydra_circuit_satsuma's
 stages on the same list (doc/competition/main_2026_scored_stages/); the
 organizers' per-instance results (sc_results/2026/scores.csv); the
 external checks of every stage answer (certs.jsonl of the run); the checks
-of its ESIM certificates again on the evening of 2 December, one at a
-time, in version 2 of the format (esim_recheck_v2_2026-12-02.jsonl of the
-run, written by tools/prototypes/esim_threads/recheck.py; the file without
-v2 in its name is the same re-check that morning, by the checkers of
-commits f7a7d41 and f9c61a9 on the certificates as kept); and, for what the sweep's
+of its ESIM certificates again on 2 December, one at a time, in version 2
+of the format (written by tools/prototypes/esim_threads/recheck.py into the
+run's records: esim_recheck_v2_2026-12-02.jsonl that evening, by the Rust
+checker of commit 1beaf2f and the Lean checker of commit 706ced9;
+esim_recheck_blocks_2026-12-02.jsonl that night, by the Rust checker of
+commit 81976a9, which goes from block to block; and
+esim_recheck_blocks_and_2026-12-02.jsonl after it, by the Rust checker of
+commit 93bb7ef, which also has a loop for AND gates; the file with neither
+v2 nor blocks in its name is the same re-check that morning, by the checkers
+of commits f7a7d41 and f9c61a9 on the certificates as kept); and, for what the sweep's
 changes of 30 November did, the same run of the day before
 (doc/competition/main_2026_scored_star_full/).
 
@@ -484,52 +489,78 @@ if cfile.exists():
               f"solve {r['time_s']:7.2f}  lean {ck.get('esim_check', {}).get('s', 0):7.1f}  "
               f"verus {ck.get('esim_check_rs', {}).get('s', 0):7.1f}")
 
-    # The ESIM certificates checked again, each check alone on the machine: the Rust checker
-    # with a thread for each processor (rust-threads), the Rust checker on one thread (rust)
-    # and the Lean checker (lean).  Wall-clock s, with processor s for the totals.
-    rfile = STAR / "esim_recheck_v2_2026-12-02.jsonl"
-    if rfile.exists():
+    # The ESIM certificates checked again on 2 December, each check alone on the machine, in three
+    # files of passes: the evening's, with the Rust checker that evaluates every gate at every
+    # block (commit 1beaf2f) and the Lean checker (commit 706ced9); the night's, with the Rust
+    # checker that goes from block to block (commit 81976a9); and the one after it, with that
+    # checker and a loop for AND gates (commit 93bb7ef), which is the checker the report's
+    # numbers are of.  The modes: rust-threads is
+    # the Rust checker with a thread for each processor, rust the Rust checker on one thread,
+    # rust-threads-keep-order the first with the inputs in the certificate's order, lean the
+    # Lean checker.  Wall-clock s, with processor s for the totals.
+    passes = [("every gate at every block", STAR / "esim_recheck_v2_2026-12-02.jsonl"),
+              ("from block to block, no loop for AND gates", STAR / "esim_recheck_blocks_2026-12-02.jsonl"),
+              ("from block to block", STAR / "esim_recheck_blocks_and_2026-12-02.jsonl")]
+    sets = {}
+    for label, rfile in passes:
+        if not rfile.exists():
+            continue
         recs = [json.loads(line) for line in open(rfile)]
         head = recs[0]
         again = {}
         for r in recs:
             if "mode" in r:
                 again.setdefault(r["mode"], {})[r["hash"]] = r
-        print(f"\n== ESIM certificates checked again, {head['date']}, one check at a time, {head['processors']} processors: "
+        sets[label] = again
+        print(f"\n== ESIM certificates checked again, {label}: {rfile.name}, {head['date']}, one check at a time, "
+              f"{head['processors']} processors: "
               + "; ".join(f"{m} {sum(r['verified'] for r in rs.values())}/{len(rs)} verified" for m, rs in again.items()))
         for m, c in head["checkers"].items():
-            print(f"  {m:12} {c['command']:26} sha256 {c['sha256'][:16]}")
+            print(f"  {m:24} {c['command']:40} sha256 {c['sha256'][:16]}")
         for m, rs in again.items():
             ws, cs = [r["wall"] for r in rs.values()], [r["cpu"] for r in rs.values()]
-            print(f"  {m:12} wall: median {st.median(ws):.1f} s, max {max(ws):.1f} s, {sum(ws):.0f} s in all; "
+            print(f"  {m:24} wall: median {st.median(ws):.1f} s, max {max(ws):.1f} s, {sum(ws):.0f} s in all; "
                   f"processor: {sum(cs):.0f} s in all; peak memory {min(r['peak_bytes'] for r in rs.values()) / 2**20:.0f} "
                   f"to {max(r['peak_bytes'] for r in rs.values()) / 2**20:.0f} MiB")
-        modes = [m for m in ("lean", "rust", "rust-threads") if m in again and len(again[m]) == len(es)]
-        if modes:
-            print("  instance, solve, then wall-clock s of: " + ", ".join(modes))
-            for r in sorted(es, key=lambda r: r["name"]):
-                print(f"    {r['name'][:40]:40} solve {r['time_s']:7.2f}  "
-                      + "  ".join(f"{m} {again[m][r['hash']]['wall']:7.2f}" for m in modes))
-            long = [r for r in es if r["time_s"] >= 5]
-            print(f"  on the {len(long)} refutations whose solve took 5 s or more, a check over its solve: " + "; ".join(
-                f"{m} {min(again[m][r['hash']]['wall'] / r['time_s'] for r in long):.2f} to "
-                f"{max(again[m][r['hash']]['wall'] / r['time_s'] for r in long):.1f}" for m in modes))
-            if "lean" in modes:
-                for m in modes:
-                    if m != "lean":
-                        ratios = [again["lean"][r["hash"]]["wall"] / again[m][r["hash"]]["wall"] for r in long]
-                        cpus = [again["lean"][r["hash"]]["cpu"] / again[m][r["hash"]]["cpu"] for r in long]
-                        print(f"  on those {len(long)}, the Lean check over {m}: wall {min(ratios):.2f} to {max(ratios):.1f} "
-                              f"(median {st.median(ratios):.2f}), processor time {min(cpus):.1f} to {max(cpus):.1f}; "
-                              f"{m} takes less wall time on {sum(x > 1 for x in ratios)}")
-            if "rust" in modes and "rust-threads" in modes:
-                ratios = [again["rust"][r["hash"]]["wall"] / again["rust-threads"][r["hash"]]["wall"] for r in long]
-                cpus = [again["rust-threads"][r["hash"]]["cpu"] / again["rust"][r["hash"]]["cpu"] for r in long]
-                print(f"  on those {len(long)}, rust over rust-threads: wall {min(ratios):.1f} to {max(ratios):.1f}; "
-                      f"processor time of rust-threads over rust {min(cpus):.2f} to {max(cpus):.2f}")
-            if "rust" in modes:
-                old = [r["checks"]["esim_check_rs"]["s"] / again["rust"][r["hash"]]["wall"] for r in long]
-                print(f"  on those {len(long)}, the Rust check as timed in the run over rust here: {min(old):.1f} to {max(old):.1f}")
+    if "every gate at every block" in sets and "from block to block" in sets:
+        old, new = sets["every gate at every block"], sets["from block to block"]
+        cols = {"lean": old.get("lean"), "rust before": old.get("rust"), "rust-threads before": old.get("rust-threads"),
+                "rust": new.get("rust"), "rust-threads": new.get("rust-threads"),
+                "rust-threads-keep-order": new.get("rust-threads-keep-order")}
+        cols = {m: rs for m, rs in cols.items() if rs is not None and len(rs) == len(es)}
+        print("\n== the first and the last file together; `before` is every gate at every block")
+        print("  instance, solve, then wall-clock s of: " + ", ".join(cols))
+        for r in sorted(es, key=lambda r: r["name"]):
+            print(f"    {r['name'][:40]:40} solve {r['time_s']:7.2f}  "
+                  + "  ".join(f"{cols[m][r['hash']]['wall']:7.2f}" for m in cols))
+        long = [r for r in es if r["time_s"] >= 5]
+
+        def span(xs, digits=2):
+            return f"{min(xs):.{digits}f} to {max(xs):.{digits}f} (median {st.median(xs):.{digits}f})"
+
+        def over(a, b, key="wall"):
+            return [cols[a][r["hash"]][key] / cols[b][r["hash"]][key] for r in long]
+
+        print(f"  on the {len(long)} refutations whose solve took 5 s or more, a check over its solve: " + "; ".join(
+            f"{m} " + span([cols[m][r['hash']]['wall'] / r['time_s'] for r in long]) for m in cols))
+        for a, b in (("rust before", "rust"), ("rust-threads before", "rust-threads"),
+                     ("rust-threads-keep-order", "rust-threads"), ("rust", "rust-threads"),
+                     ("lean", "rust"), ("lean", "rust-threads")):
+            if a in cols and b in cols:
+                print(f"  on those {len(long)}, {a} over {b}: wall {span(over(a, b))}; processor time {span(over(a, b, 'cpu'))}; "
+                      f"all {len(es)} certificates: {sum(x['wall'] for x in cols[a].values()):.0f} s over "
+                      f"{sum(x['wall'] for x in cols[b].values()):.0f} s")
+        if "rust" in cols:
+            run_s = [r["checks"]["esim_check_rs"]["s"] / cols["rust"][r["hash"]]["wall"] for r in long]
+            print(f"  on those {len(long)}, the Rust check as timed in the run over rust here: {span(run_s, 1)}")
+        # what the loop for AND gates changed, between two files of passes made half an hour apart
+        mid = sets.get("from block to block, no loop for AND gates", {})
+        for m in ("rust", "rust-threads"):
+            if m in mid and m in new and len(mid[m]) == len(es) and len(new[m]) == len(es):
+                rs = [mid[m][r["hash"]]["wall"] / new[m][r["hash"]]["wall"] for r in long]
+                print(f"  on those {len(long)}, {m} without the loop for AND gates over {m}: {span(rs)}; all {len(es)} "
+                      f"certificates: {sum(x['wall'] for x in mid[m].values()):.0f} s over "
+                      f"{sum(x['wall'] for x in new[m].values()):.0f} s")
 
 if "--cactus" in sys.argv:
     import matplotlib

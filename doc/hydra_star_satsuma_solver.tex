@@ -13,6 +13,8 @@
 % (main_2026_scored_star_full2, doc/competition/main_2026_scored_star_full2/),
 % and every number of sec:method, sec:results and sec:certs is from it.
 % The run of the day before is what sec:sim compares the sweep with.
+% 2026-12-02: the Rust ESIM checker got its threads and its sweep from
+% block to block; sec:certs' check times are of that day's re-checks.
 \documentclass[10pt]{article}
 \usepackage[margin=2.4cm]{geometry}
 \usepackage{amsmath,amssymb}
@@ -866,7 +868,9 @@ evaluates 846 gates and constraints on average in place of 3{,}051.
 
 None of this is in the certificate. An ESIM certificate lists the inputs
 in the order of their variables and the gates in the order of the
-orientation, and the checkers evaluate every gate under every pattern.
+orientation. The Lean checker evaluates every gate under every pattern,
+and the Rust checker makes a plan of its own to go from block to block
+(\S\ref{sec:certificates}).
 
 \paragraph{The length of a row.}
 A gate's loop over a row costs something to start and something for each
@@ -1378,7 +1382,7 @@ rest on Lean's three standard axioms only. \texttt{linp\_check\_rs} and
 \texttt{esim\_check\_rs} are written in Rust and verified with Verus
 0.2026.11.22 (\path{verus/}); their \texttt{check} functions satisfy
 \texttt{ensures r ==> unsatisfiable(cnf\_view(f@))}, verified with
-\texttt{--no-cheating}, 212 obligations in 3\,s.
+\texttt{--no-cheating}, 265 obligations in 7\,s.
 
 The proofs are checked when the checkers are built, not when a
 certificate is checked. \texttt{lake build} checks the Lean proofs and
@@ -1415,10 +1419,55 @@ a thread, of joining it, of the two atomic variables, and of data that
 threads share and do not write, which wrap \texttt{std::thread},
 \texttt{std::sync::atomic} and \texttt{Arc}.
 
+Since 2 December the Rust checker's sweep also goes from block to block,
+as the solver's does (\S\ref{sec:sim}), with rows of 64 words at most.
+The checker first tests that the certificate is \emph{clean}: every
+variable is written by one input or by one gate and by nothing else, and
+no gate reads its own output or the output of a later gate. All 27 ESIM
+certificates of the run are clean; for a certificate that is not, the
+checker evaluates every gate at every block, as it did before. For a
+clean certificate it computes, for each variable, the outer inputs that
+the variable depends on: itself for an outer input, and for the output of
+a gate the outer inputs that the gate depends on. At the first block of a
+chunk, or of the whole sweep on one thread, it evaluates every gate. To
+go on to another block it writes the words of the outer inputs that
+differ between the two blocks, evaluates the gates that depend on one of
+those inputs, and leaves every other word as it is. It takes the blocks
+of a chunk, or of the whole sweep, in Gray code order, in which a block
+differs from the block before it in one outer input. Three kinds of gate
+have a loop of their own, with fewer
+operations a word than the evaluation from the table: an AND of two
+arguments, each of them and the result negated or not, an XOR of two
+arguments, and an XOR of three.
+
+Which inputs are the block inputs, and which outer input changes at every
+second block, decides how many gates a step evaluates. The certificate
+lists the inputs in the order of their variables. So
+\texttt{esim\_check\_rs} reorders them before the check, as the solver's
+plan does: the inputs that the most gates depend on become the block
+inputs, and the outer inputs that the fewest gates depend on change most
+often. With \texttt{--keep-order} after \texttt{--threads}~$N$ the inputs
+stay in the certificate's order.
+
+Verus verifies \texttt{check} and \texttt{check\_threads} with the
+condition they had. The proof of the sweep from block to block has three
+parts. For a clean certificate, two blocks that agree on the outer inputs
+a variable depends on give that variable the same value at each pattern
+of the block. So a step from one block to another leaves, in every word
+it does not write, the value of the new block. And the Gray code takes
+every block of a chunk: every number below $2^j$ is the code of a number
+below $2^j$, which Z3, the solver Verus calls, proves for 64-bit words by
+its theory of bit vectors. The reordering of the inputs is not verified
+and needs no proof:
+the condition holds for every certificate, so it holds for the
+certificate with its inputs in another order. Nothing is proved about how
+many gates a step evaluates.
+
 Timed one check at a time on the 27 ESIM certificates of the run of
-\S\ref{sec:results}, the Rust checker on one thread takes 2{,}047\,s for
-all of them, the Lean checker on 14 cores 2{,}058\,s with 13 times the
-processor time, and the Rust checker with 14 threads 230\,s
+\S\ref{sec:results}, the Rust checker takes 662\,s for all of them on
+one thread and 74\,s with 14 threads. When it evaluated every gate
+at every block it took 2{,}061\,s and 238\,s. The Lean checker, which
+still does, takes 1{,}892\,s with its 64 tasks on 14 cores
 (\S\ref{sec:certs}).
 
 \paragraph{Inside the solve.} Before it answers with a LINP certificate
@@ -1470,16 +1519,28 @@ the Rust checkers it names are the builds of commit 3914904, of
 \path{sat_benchmarks/runs/bin/esim_check_rs.ait-3914904} and
 \path{linp_check_rs.ait-3914904}.
 
-The Rust ESIM checker changed after those checks: since 2 December, commit
-f7a7d41, it is faster on one thread and can divide the sweep among
-threads (\S\ref{sec:certificates}). That day
+The Rust ESIM checker changed after those checks. On 2 December it got
+the sweep on threads and then the sweep from block to block
+(\S\ref{sec:certificates}), and the format got its version 2
+(\S\ref{sec:sim}). That day
 \path{tools/prototypes/esim_threads/recheck.py} checked the 27 ESIM
-certificates of the run again, one check at a time, in three passes: the
-changed Rust checker with \texttt{--threads 0}, which is 14 threads on
-this machine, then the same checker on one thread, then the Lean checker.
-The machine ran no other job of ours. The records are
-\path{esim_recheck_2026-12-02.jsonl} beside \path{checkers.json}, with
-the sha256 of each checker.
+certificates of the run again, rewritten in version 2, one check at a
+time, in six passes. In the evening: the Rust checker of commit 1beaf2f,
+which evaluates every gate at every block, with \texttt{--threads 0},
+which is 14 threads on this machine; the same checker on one thread; and
+the Lean checker of commit 706ced9. Late that night: the Rust checker of
+commit 93bb7ef, which goes from block to block, with 14 threads, on one
+thread, and with 14 threads and \texttt{--keep-order}. Late that night
+the machine ran no other job of ours. In the evening, builds and
+verifications of ours ran at background priority, which keeps them on the
+efficiency cores, for some minutes beside the one-thread check of
+\texttt{mdp-36-10-unsat} and beside part of the Lean pass. That
+one-thread check took 657\,s, and 653\,s in a pass of that morning with
+the checker of commit f7a7d41, which evaluates every gate at every block
+as well. The records are
+\path{esim_recheck_v2_2026-12-02.jsonl} and
+\path{esim_recheck_blocks_and_2026-12-02.jsonl} beside
+\path{checkers.json}, with the sha256 of each checker.
 
 \section{Results on the scored 2026 list}
 \label{sec:results}
@@ -1697,44 +1758,59 @@ to end, the Rust check of \texttt{mdp-36-10-unsat}, had a core to itself for mos
 of its 1{,}676\,s. All of this is far inside the competition's
 45{,}000\,s per proof.
 
-What a check costs alone was timed on 2 December, one check at a time,
-with the Rust checker as it is since that day (\S\ref{sec:method}). All
-81 checks of the three passes accept.
+What a check costs alone was timed on 2 December, one check at a time
+(\S\ref{sec:method}). All 162 checks of the six passes accept.
 
 \begin{center}
 \begin{tabular}{lrrrr}
 \toprule
 the 27 ESIM checks, one at a time & median & largest & total & processor time \\
 \midrule
-Lean checker, 64 tasks on 14 cores & 77.7\,s & 565.9\,s & 2{,}058\,s & 27{,}138\,s \\
-Rust checker, one thread & 66.9\,s & 653.5\,s & 2{,}047\,s & 2{,}047\,s \\
-Rust checker, 14 threads & 7.5\,s & 72.1\,s & 230\,s & 3{,}095\,s \\
+Lean checker, 64 tasks on 14 cores & 58.6\,s & 533.3\,s & 1{,}892\,s & 24{,}634\,s \\
+\addlinespace
+\multicolumn{5}{l}{Rust checker, every gate at every block} \\
+\quad one thread & 67.1\,s & 656.8\,s & 2{,}061\,s & 2{,}060\,s \\
+\quad 14 threads & 8.1\,s & 72.4\,s & 238\,s & 3{,}206\,s \\
+\addlinespace
+\multicolumn{5}{l}{Rust checker, from block to block} \\
+\quad one thread & 16.3\,s & 318.4\,s & 662\,s & 662\,s \\
+\quad 14 threads & 1.7\,s & 36.9\,s & 74\,s & 996\,s \\
+\quad 14 threads, the inputs in the certificate's order & 2.4\,s & 42.8\,s & 97\,s & 1{,}331\,s \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-\noindent On one thread the Rust checker takes about the time the Lean
-checker takes on 14 cores. With 14 threads it takes 7.0 to 11.3 times
-less time than the Lean checker on the 20 certificates whose solve took
-5\,s or more, and 8.1 to 9.4 times less than on one thread; four of the
-14 cores are efficiency cores. The Lean checker's time varies from run to
-run: \texttt{bwobdm\_28\_56} took it 50.6 to 71.7\,s in five runs on
-1 and 2 December, where the Rust checker with 14 threads took 6.9 to
-7.5\,s in five. With the least time measured for the Lean checker on a
-certificate and the largest for the Rust checker, the Rust checker with
-14 threads is still more than 5 times faster on each of the 20. The Rust
-checker of
-the run's certification, the build of 29 November, takes 2.0 to 2.4
-times as long on one thread as the checker of 2 December, on the seven
-certificates timed with both (\path{doc/hydra_star.md}).
+\noindent Call the 20 refutations whose solve took 5\,s or more the long
+ones: the 13 multiplier equivalence checks of 32 inputs, the 4 datapath
+equivalence checks of 32 and 33 inputs, and the 3 \texttt{mdp} instances.
+From block to block the Rust checker takes 1.9 to 6.5 times
+less time on them on one thread than it took with every gate at every
+block: 1.9 to 2.1 on the \texttt{mdp} instances, 3.6 to 4.9 on the
+multipliers and 4.2 to 6.5 on the datapath instances. The solver's counts
+in the run had given the estimate before the change: its sweep from block
+to block evaluates a gate on a word 1.5 to 7.2 times less often on these
+20 (\path{doc/hydra_star.md}). The reordering of the inputs is part of
+the gain: with the inputs in the certificate's order a check with 14
+threads takes 1.2 to 2.5 times as long. With 14 threads the
+checker takes 8.6 to 10.0 times less time than on one thread,
+for 1.4 to 1.6 times the processor time; four of the 14 cores
+are efficiency cores.
 
-A check repeats the sweep with every gate under every pattern, as the
-solver did until 30 November. The solve no longer does, so on one
-thread, which is what the solve has, a check costs several times its
-solve: on the 20 refutations whose solve took 5\,s or more, the Rust
-check takes 2.1 to 10.3 times the solve. With 14 threads it takes 0.23
-to 1.1 times the solve, and the Lean check on 14 cores 1.9 to 11.1
-times.
+The Lean checker still evaluates every gate under every pattern. On the
+long refutations it takes 1.6 to 6.7 times as long with its 64
+tasks on 14 cores as the Rust checker on one thread, and 14 to
+59 times as long as the Rust checker with 14 threads. Its time
+varies from run to run: \texttt{bwobdm\_28\_56} took it 50.1 to 71.7\,s
+in six runs on 1 and 2 December.
+
+The solve has one thread. On one thread the Rust check now takes
+1.1 to 1.7 times its solve on the long refutations, where it
+took 2.1 to 10.4 times with every gate at every block. With 14 threads it
+takes 0.11 to 0.19 times the solve, and the Lean check on 14
+cores 1.8 to 10.4 times. What the solver's sweep has and the checker's
+has not: rows of 128 words, a list of the gates that depend on each outer
+input in place of a pass over all the gates, and the test clauses' masks
+by level.
 
 \begin{center}
 \small
@@ -1745,41 +1821,41 @@ times.
 \cmidrule(l){6-8}
 ESIM refutation & inputs & gates & certificate & solve & Lean & Rust, 1 thread & Rust, 14 threads \\
 \midrule
-\texttt{16\_16\_booth\_dadda\_mapped\ldots} & 32 & 2{,}915 & 98\,KB & 11.4\,s & 83.5\,s & 72.7\,s & 8.0\,s \\
-\texttt{16\_16\_booth\_dadda\_origin\ldots} & 32 & 2{,}744 & 95\,KB & 8.1\,s & 84.1\,s & 66.9\,s & 7.5\,s \\
-\texttt{bdmbwm\_28\_94} & 32 & 2{,}332 & 78\,KB & 11.3\,s & 68.4\,s & 60.3\,s & 6.7\,s \\
-\texttt{bdmdm\_28\_1} & 32 & 3{,}004 & 101\,KB & 13.1\,s & 91.2\,s & 76.4\,s & 8.8\,s \\
-\texttt{bdoawm\_28\_4} & 32 & 2{,}893 & 98\,KB & 12.7\,s & 79.2\,s & 73.2\,s & 8.5\,s \\
-\texttt{bdobwm\_28\_54} & 32 & 2{,}532 & 85\,KB & 11.3\,s & 69.3\,s & 64.8\,s & 7.2\,s \\
-\texttt{bdodo\_28\_6} & 32 & 2{,}721 & 92\,KB & 10.5\,s & 77.7\,s & 67.2\,s & 7.2\,s \\
-\texttt{bwmdm\_28\_2} & 32 & 3{,}049 & 102\,KB & 13.1\,s & 87.3\,s & 77.8\,s & 9.2\,s \\
-\texttt{bwoadm\_28\_5} & 32 & 2{,}881 & 98\,KB & 12.2\,s & 62.7\,s & 71.8\,s & 8.3\,s \\
-\texttt{bwoawm\_28\_5} & 32 & 2{,}915 & 99\,KB & 11.6\,s & 85.1\,s & 73.5\,s & 8.5\,s \\
-\texttt{bwobdm\_28\_56} & 32 & 2{,}467 & 83\,KB & 10.8\,s & 50.6\,s & 62.5\,s & 7.2\,s \\
-\texttt{bwodm\_28\_5} & 32 & 2{,}893 & 98\,KB & 13.4\,s & 78.6\,s & 72.1\,s & 8.9\,s \\
-\texttt{bwodo\_28\_7} & 32 & 2{,}743 & 93\,KB & 8.9\,s & 78.0\,s & 66.9\,s & 8.0\,s \\
-\texttt{dobdm\_14\_1} & 28 & 1{,}004 & 31\,KB & 0.05\,s & 1.8\,s & 1.6\,s & 0.2\,s \\
-\texttt{factorize-1022117} & 20 & 2{,}454 & 83\,KB & 0.03\,s & 0.07\,s & 0.02\,s & 0.01\,s \\
-\texttt{fastlec\_cep\_14\_T27\_58} & 28 & 1{,}070 & 34\,KB & 0.1\,s & 1.7\,s & 1.7\,s & 0.2\,s \\
-\texttt{gus-md5-08} & 16 & 69{,}381 & 2{,}986\,KB & 4.7\,s & 0.8\,s & 0.08\,s & 0.08\,s \\
+\texttt{16\_16\_booth\_dadda\_mapped\ldots} & 32 & 2{,}915 & 98\,KB & 11.4\,s & 87.6\,s & 18.2\,s & 1.9\,s \\
+\texttt{16\_16\_booth\_dadda\_origin\ldots} & 32 & 2{,}744 & 95\,KB & 8.1\,s & 64.7\,s & 13.6\,s & 1.4\,s \\
+\texttt{bdmbwm\_28\_94} & 32 & 2{,}332 & 78\,KB & 11.3\,s & 47.1\,s & 16.7\,s & 1.7\,s \\
+\texttt{bdmdm\_28\_1} & 32 & 3{,}004 & 101\,KB & 13.1\,s & 90.4\,s & 21.4\,s & 2.4\,s \\
+\texttt{bdoawm\_28\_4} & 32 & 2{,}893 & 98\,KB & 12.7\,s & 58.6\,s & 18.9\,s & 2.0\,s \\
+\texttt{bdobwm\_28\_54} & 32 & 2{,}532 & 85\,KB & 11.3\,s & 69.3\,s & 16.6\,s & 1.7\,s \\
+\texttt{bdodo\_28\_6} & 32 & 2{,}721 & 92\,KB & 10.5\,s & 77.2\,s & 15.5\,s & 1.6\,s \\
+\texttt{bwmdm\_28\_2} & 32 & 3{,}049 & 102\,KB & 13.1\,s & 80.2\,s & 19.4\,s & 2.2\,s \\
+\texttt{bwoadm\_28\_5} & 32 & 2{,}881 & 98\,KB & 12.2\,s & 58.3\,s & 19.3\,s & 2.0\,s \\
+\texttt{bwoawm\_28\_5} & 32 & 2{,}915 & 99\,KB & 11.6\,s & 78.1\,s & 18.6\,s & 2.1\,s \\
+\texttt{bwobdm\_28\_56} & 32 & 2{,}467 & 83\,KB & 10.8\,s & 50.1\,s & 17.0\,s & 1.9\,s \\
+\texttt{bwodm\_28\_5} & 32 & 2{,}893 & 98\,KB & 13.4\,s & 82.2\,s & 19.1\,s & 2.1\,s \\
+\texttt{bwodo\_28\_7} & 32 & 2{,}743 & 93\,KB & 8.9\,s & 53.8\,s & 15.4\,s & 1.7\,s \\
+\texttt{dobdm\_14\_1} & 28 & 1{,}004 & 31\,KB & 0.05\,s & 1.8\,s & 0.1\,s & 0.02\,s \\
+\texttt{factorize-1022117} & 20 & 2{,}454 & 83\,KB & 0.03\,s & 0.08\,s & 0.01\,s & 0.01\,s \\
+\texttt{fastlec\_cep\_14\_T27\_58} & 28 & 1{,}070 & 34\,KB & 0.1\,s & 2.2\,s & 0.2\,s & 0.02\,s \\
+\texttt{gus-md5-08} & 16 & 69{,}381 & 2{,}986\,KB & 4.7\,s & 0.7\,s & 0.06\,s & 0.08\,s \\
 \texttt{marijn-philips} & 20 & 1{,}371 & 46\,KB & 0.01\,s & 0.06\,s & 0.01\,s & 0.01\,s \\
-\texttt{mdp-32-12-unsat} & 32 & 953 & 47\,KB & 15.1\,s & 27.9\,s & 32.1\,s & 3.5\,s \\
-\texttt{mdp-32-14-unsat} & 33 & 946 & 47\,KB & 28.9\,s & 55.0\,s & 65.8\,s & 7.2\,s \\
-\texttt{mdp-36-10-unsat} & 36 & 1{,}214 & 61\,KB & 258.3\,s & 565.9\,s & 653.5\,s & 72.1\,s \\
-\texttt{sbdp4\_136\_2} & 33 & 1{,}722 & 72\,KB & 10.2\,s & 104.5\,s & 105.4\,s & 11.3\,s \\
-\texttt{sbdp4\_138} & 32 & 2{,}693 & 92\,KB & 11.1\,s & 77.7\,s & 67.8\,s & 8.2\,s \\
-\texttt{sbdp4\_138\_2} & 33 & 1{,}722 & 72\,KB & 10.5\,s & 116.6\,s & 105.1\,s & 11.2\,s \\
-\texttt{sbdp4\_140\_2} & 33 & 1{,}722 & 72\,KB & 10.7\,s & 107.9\,s & 105.2\,s & 11.3\,s \\
-\texttt{sbdp4\_61\_2} & 28 & 613 & 23\,KB & 0.1\,s & 1.4\,s & 1.3\,s & 0.1\,s \\
-\texttt{sbdp4\_65} & 28 & 950 & 30\,KB & 0.05\,s & 1.5\,s & 1.5\,s & 0.2\,s \\
+\texttt{mdp-32-12-unsat} & 32 & 953 & 47\,KB & 15.1\,s & 27.3\,s & 16.8\,s & 1.7\,s \\
+\texttt{mdp-32-14-unsat} & 33 & 946 & 47\,KB & 28.9\,s & 54.0\,s & 31.4\,s & 3.3\,s \\
+\texttt{mdp-36-10-unsat} & 36 & 1{,}214 & 61\,KB & 258.3\,s & 533.3\,s & 318.4\,s & 36.9\,s \\
+\texttt{sbdp4\_136\_2} & 33 & 1{,}722 & 72\,KB & 10.2\,s & 104.0\,s & 16.3\,s & 1.8\,s \\
+\texttt{sbdp4\_138} & 32 & 2{,}693 & 92\,KB & 11.1\,s & 81.8\,s & 16.2\,s & 1.6\,s \\
+\texttt{sbdp4\_138\_2} & 33 & 1{,}722 & 72\,KB & 10.5\,s & 108.5\,s & 16.3\,s & 1.8\,s \\
+\texttt{sbdp4\_140\_2} & 33 & 1{,}722 & 72\,KB & 10.7\,s & 78.3\,s & 16.3\,s & 1.8\,s \\
+\texttt{sbdp4\_61\_2} & 28 & 613 & 23\,KB & 0.1\,s & 1.0\,s & 0.2\,s & 0.02\,s \\
+\texttt{sbdp4\_65} & 28 & 950 & 30\,KB & 0.05\,s & 1.5\,s & 0.1\,s & 0.02\,s \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \noindent A certificate is linear in the gates it names: 23 to 102\,KB for
 the circuits of 20 to 36 inputs, and 3\,MB for \texttt{gus-md5-08}'s
-69{,}381 gates on 16 inputs. Its check repeats the sweep with every gate
-under every pattern, so its cost grows as $2^n$ times the gates.
+69{,}381 gates on 16 inputs. Its check repeats the sweep, so the check's
+cost grows as $2^n$, as the solve's does.
 
 \section{Conclusions and next steps}
 
@@ -1798,12 +1874,14 @@ under every pattern, so its cost grows as $2^n$ times the gates.
 \item sim's sweep goes from block to block, with rows of 128 words. The
   30 sweeps that exhaust the patterns take 236\,s where they took
   1{,}182\,s the day before, and \texttt{mdp-36-10-unsat} is refuted on
-  one thread. The checkers still evaluate every gate under every pattern:
-  on one thread the Rust check costs 2.1 to 10.3 times its solve. Its
-  sweep divides among threads, and with 14 the check takes 0.23 to 1.1
-  times the solve. Going from block to block in
-  a checker needs a proof that a gate's words do not change when no input
-  it depends on does.
+  one thread.
+\item The Rust checker's sweep goes from block to block too, with a Verus
+  proof that every word a step leaves holds the new block's value. On the
+  refutations whose solve took 5\,s or more, a check on one thread takes
+  1.1 to 1.7 times its solve, where it took 2.1 to 10.4 times.
+  Its sweep divides among threads, and with 14 the check takes 0.11
+  to 0.19 times the solve. The Lean checker still evaluates every
+  gate under every pattern.
 \item For the competition, LINP and ESIM with their checkers and
   soundness proofs are the material to send the organizers.
 \end{itemize}

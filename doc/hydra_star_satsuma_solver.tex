@@ -461,32 +461,34 @@ value. That variable is the gate's output and the others are its
 arguments. The tactic keeps the function as a truth table, which gives
 this kind of gate its name. The four variables of~(\ref{eq:tablegate})
 are a table gate in which $z$ is a function of $u$, $v$ and $w$. The
-table below has a row for each assignment of $u$, $v$ and $w$, numbered
-$u + 2v + 4w$ from 0, with a clause of~(\ref{eq:tablegate}) that forces
-$z$ there and the value it forces:
+table below has a row for each assignment of $u$, $v$ and $w$, in the
+order of $u + 2v + 4w$, with a clause of~(\ref{eq:tablegate}) that forces
+$z$ there and the value it forces $z$ to:
 
 \begin{center}
 \small
-\begin{tabular}{ccccll}
+\begin{tabular}{cccclc}
 \toprule
-row & $u$ & $v$ & $w$ & a clause whose literals on $u$, $v$, $w$ are all false & it forces \\
+$u + 2v + 4w$ & $u$ & $v$ & $w$ & a clause whose literals on $u$, $v$, $w$ are all false & it forces $z$ to \\
 \midrule
-0 & 0 & 0 & 0 & $(w \lor \lnot z)$ & $z = 0$ \\
-1 & 1 & 0 & 0 & $(w \lor \lnot z)$ & $z = 0$ \\
-2 & 0 & 1 & 0 & $(w \lor \lnot z)$ & $z = 0$ \\
-3 & 1 & 1 & 0 & $(w \lor \lnot z)$ & $z = 0$ \\
-4 & 0 & 0 & 1 & $(u \lor \lnot w \lor z)$ & $z = 1$ \\
-5 & 1 & 0 & 1 & $(\lnot u \lor v \lor \lnot z)$ & $z = 0$ \\
-6 & 0 & 1 & 1 & $(u \lor \lnot w \lor z)$ & $z = 1$ \\
-7 & 1 & 1 & 1 & $(\lnot v \lor \lnot w \lor z)$ & $z = 1$ \\
+0 & 0 & 0 & 0 & $(w \lor \lnot z)$ & \rotatebox[origin=c]{90}{0} \\
+1 & 1 & 0 & 0 & $(w \lor \lnot z)$ & \rotatebox[origin=c]{90}{0} \\
+2 & 0 & 1 & 0 & $(w \lor \lnot z)$ & \rotatebox[origin=c]{90}{0} \\
+3 & 1 & 1 & 0 & $(w \lor \lnot z)$ & \rotatebox[origin=c]{90}{0} \\
+4 & 0 & 0 & 1 & $(u \lor \lnot w \lor z)$ & \rotatebox[origin=c]{90}{1} \\
+5 & 1 & 0 & 1 & $(\lnot u \lor v \lor \lnot z)$ & \rotatebox[origin=c]{90}{0} \\
+6 & 0 & 1 & 1 & $(u \lor \lnot w \lor z)$ & \rotatebox[origin=c]{90}{1} \\
+7 & 1 & 1 & 1 & $(\lnot v \lor \lnot w \lor z)$ & \rotatebox[origin=c]{90}{1} \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \noindent The gate's \emph{table} is these eight values of $z$ written as
-one number: the value of $z$ in row $i$ is bit $i$ of the number. Rows 4,
-6 and 7 have $z = 1$, so the number is
-$2^4 + 2^6 + 2^7 = 11010000_2 = 208$.
+one number: the value of $z$ in the row $u + 2v + 4w = i$ is bit $i$ of
+the number. Rows $u + 2v + 4w = 4$, 6 and 7 have $z = 1$, so the number is
+$2^4 + 2^6 + 2^7 = 11010000_2 = 208$. The digits of the last column lie
+on their sides so that the column, read from the bottom row to the top,
+is the number in binary, 11010000.
 
 The directory of examples named at the end of this subsection has a
 formula built on this gate, called \texttt{tablegate}. It is a miter, of

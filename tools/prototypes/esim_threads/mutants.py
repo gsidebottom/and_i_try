@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Mutation tests of the threaded sweep's proof.
+"""Mutation tests of the sweep's proof: the threads, and the sweep from
+block to block.
 
     python3 mutants.py
 
 Each mutant is a copy of verus/src with one place of esim.rs changed.  After
-a change of the first list some input pattern is no longer swept, or a
-thread's record says more than the thread did: Verus must report an error
-on each, and a mutant that verifies means the theorem does not depend on
-the line.  The changes of the second list make a failed thread go
-unnoticed.  They must still verify: a chunk that no record has is swept by
-the thread that joins the records, so the answer does not rest on the flags
-the threads pass.  verus/ itself is not written to.  Needs the Verus release
-verus/build.sh names; set VERUS to its binary if it is not at the path
-below.  3 s a mutant.
+a change of the first list some input pattern is no longer swept, a
+thread's record says more than the thread did, or a block's words are kept
+where the block before had other values: Verus must report an error on
+each, and a mutant that verifies means the theorem does not depend on the
+line.  The changes of the second list make a failed thread go unnoticed, or
+make the sweep evaluate every gate at every block, or take the blocks in
+the order of their numbers.  They must still verify: a chunk that no record
+has is swept by the thread that joins the records, so the answer does not
+rest on the flags the threads pass, and the sweep from block to block and
+its order are ways to do less work, not things the theorem needs.  verus/
+itself is not written to.  Needs the Verus release verus/build.sh names;
+set VERUS to its binary if it is not at the path below, and ESIM_SRC to
+a copy of verus/src to test that copy instead.  5 s a mutant.
 """
 import os, pathlib, shutil, subprocess, sys, tempfile
 
@@ -37,11 +42,42 @@ MUTANTS = [
      "        b.push(hi);\n        lo = hi;\n",
      "        b.push(hi);\n        lo = if hi < nblocks { hi + 1 } else { hi };\n"),
     ('a range starts one block late',
-     "    let mut bi: u64 = lo;\n",
-     "    let mut bi: u64 = if lo < hi { lo + 1 } else { lo };\n"),
+     "    let mut li: u64 = 0;\n    while li < len\n",
+     "    let mut li: u64 = if len > 0 { 1 } else { 0 };\n    while li < len\n"),
     ('the sequential sweep stops one block early',
      "    if !sweep_blocks(f, cv, c, &p, &mut s, 0, p.nblocks) {",
      "    if !sweep_blocks(f, cv, c, &p, &mut s, 0, if p.nblocks > 0 { p.nblocks - 1 } else { 0 }) {"),
+    # the sweep from block to block
+    ('a gate that depends on a changed bit is skipped',
+     "        if dk != 0 {\n",
+     "        if dk != 0 && k > 0 {\n"),
+    ('an input that changed is not written again',
+     "        if dx != 0 {\n",
+     "        if dx != 0 && q > 0 {\n"),
+    ('the step starts from a block the words do not hold',
+     "        prev = bi;\n        li += 1;\n",
+     "        li += 1;\n"),
+    ("a gate's dependence leaves out an argument",
+     "        let m = bdep[g.a] | bdep[g.b] | bdep[g.c] | bdep[g.d];\n",
+     "        let m = bdep[g.a] | bdep[g.b] | bdep[g.c];\n"),
+    ('an input is said to depend on no bit of the block number',
+     "        let m: u64 = if q >= 6 + lw {\n            1u64 << ((q - 6 - lw) as u64)\n        } else {\n            0\n        };\n",
+     "        let m: u64 = 0;\n"),
+    ('a variable may be the output of two gates',
+     "        if def[o] != ng {\n            return (false, def, inpos, bdep);\n        }\n",
+     ""),
+    ('a gate may read its own output',
+     "(da == ng || da < k) && (db == ng || db < k)",
+     "(da == ng || da <= k) && (db == ng || db < k)"),
+    ("an input may be a gate's output",
+     "        if inpos[x] != n || def[x] != ng {\n",
+     "        if inpos[x] != n {\n"),
+    ('Gray code order where the blocks are no power of two in number',
+     "    let g: bool = p.inc && (1u64 << j) == len;\n",
+     "    let g: bool = p.inc;\n"),
+    ('an order that leaves blocks out',
+     "            lo + (li ^ (li >> 1))\n",
+     "            lo + (li | (li >> 1))\n"),
 ]
 # changes that leave the theorem true: Verus must still verify them
 HARMLESS = [
@@ -54,6 +90,12 @@ HARMLESS = [
     ('no thread asks the others to stop',
      "            ask_stop(sh);\n            bad = true;\n",
      "            bad = true;\n"),
+    ('the sweep never goes from block to block',
+     "    Plan { ms, kinds, dirty, wn, nblocks, valid, inc, def, inpos, bdep }\n",
+     "    Plan { ms, kinds, dirty, wn, nblocks, valid, inc: false, def, inpos, bdep }\n"),
+    ('the blocks in the order of their numbers',
+     "    let g: bool = p.inc && (1u64 << j) == len;\n",
+     "    let g: bool = false;\n"),
 ]
 
 
@@ -66,7 +108,7 @@ def verus(crate):
 
 
 def main():
-    src = pathlib.Path(__file__).resolve().parents[3] / 'verus' / 'src'
+    src = pathlib.Path(os.environ['ESIM_SRC']) if 'ESIM_SRC' in os.environ else pathlib.Path(__file__).resolve().parents[3] / 'verus' / 'src'
     base = (src / 'esim.rs').read_text()
     rc, line = verus(src.parent)
     print(f"{'the source as it is':52s} exit {rc}  {line}")

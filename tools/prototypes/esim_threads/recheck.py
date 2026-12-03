@@ -11,6 +11,9 @@ certificates.  Every ESIM certificate in it is checked in each mode:
   rust-threads  verus/target/release/esim_check_rs --threads 0, the sweep
                 on one thread for each processor
   rust          the same checker without options, the sweep on one thread
+  rust-threads-keep-order
+                as rust-threads, with --keep-order: the inputs stay in the
+                certificate's order (not in the default modes)
   lean          proof/.lake/build/bin/esim_check, which runs its 64 tasks
                 on every core
   reference     the checker given with --reference, without options: an
@@ -56,6 +59,7 @@ LEAN = R / 'proof/.lake/build/bin/esim_check'
 MODES = {
     'rust-threads': [str(RUST), '--threads', '0'],
     'rust': [str(RUST)],
+    'rust-threads-keep-order': [str(RUST), '--threads', '0', '--keep-order'],
     'lean': [str(LEAN)],
 }
 

@@ -31,9 +31,22 @@
 //! of the formula would fix an input pattern; the gates would reproduce the
 //! model's values; and the model would make that test clause false.
 //!
-//! The certificate reader [`parse_esim`] is not verified and not trusted:
-//! the theorem holds for every certificate, so a misread certificate can
-//! only fail to check.
+//! The sweep takes the patterns a block at a time, up to 4,096 patterns to
+//! a block: the first inputs take their patterns inside a block, and the
+//! others are the bits of the block's number.  Where every variable is
+//! written once, by an input or by one gate, and no gate reads the output
+//! of itself or of a later gate, the sweep goes from block to block: it
+//! evaluates a gate again only where the gate depends on a bit in which the
+//! block's number differs from the number of the block before.  It takes
+//! the blocks of a range in Gray code order, in which that is one bit.
+//! The proof shows that every word it leaves holds the new block's value
+//! already, and that the order takes every block.
+//!
+//! The certificate reader [`parse_esim`] and [`sweep_order`], which puts
+//! the inputs in an order that suits the sweep from block to block, are not
+//! verified and not trusted: the theorem holds for every certificate, so a
+//! certificate that is misread or has its inputs in another order can only
+//! fail to check.
 
 use crate::cnf::*;
 #[allow(unused_imports)] // used by the proofs, erased in a cargo build
@@ -348,12 +361,48 @@ proof fn lemma_bit01(x: u64, j: u64)
     assert(b <= 1 ==> (if b == 1u64 { 1u64 } else { 0u64 }) == b) by (bit_vector);
 }
 
-/// The gate's word: bit `j` is the gate function of bit `j` of the arguments.
-fn gate_word(kind: u8, gm: &[u64; 16], x: u64, y: u64, z: u64, u: u64, Ghost(tt): Ghost<u64>) -> (r: u64)
+/// What a gate's form says of its masks.  Form 2 is an XOR of the two
+/// arguments, possibly negated, and form 3 an XOR of the three; form 0 says
+/// nothing, and is the general evaluation.
+pub open spec fn form_ok(form: u8, kind: u8, gm: Seq<u64>) -> bool {
+    &&& form == 2 ==> kind == 2 && gm[1] == 0xffff_ffff_ffff_ffffu64 && gm[2] == 0xffff_ffff_ffff_ffffu64 && gm[3] == 0
+    &&& form == 3 ==> kind == 3 && gm[1] == 0xffff_ffff_ffff_ffffu64 && gm[2] == 0xffff_ffff_ffff_ffffu64 && gm[3] == 0
+        && gm[4] == !gm[0] && gm[5] == 0xffff_ffff_ffff_ffffu64 && gm[6] == 0xffff_ffff_ffff_ffffu64 && gm[7] == 0
+}
+
+/// The form of a gate: an XOR where its masks are those of one.
+fn form_exec(kind: u8, gm: &[u64; 16]) -> (form: u8)
+    ensures
+        form_ok(form, kind, gm@),
+{
+    let ones = 0xffff_ffff_ffff_ffffu64;
+    if kind == 2 {
+        if gm[1] == ones && gm[2] == ones && gm[3] == 0 {
+            2
+        } else {
+            0
+        }
+    } else if kind == 3 {
+        if gm[1] == ones && gm[2] == ones && gm[3] == 0 && gm[4] == !gm[0] && gm[5] == ones && gm[6] == ones && gm[7]
+            == 0 {
+            3
+        } else {
+            0
+        }
+    } else {
+        0
+    }
+}
+
+/// The gate's word: bit `j` is the gate function of bit `j` of the
+/// arguments.  An XOR is one operation on the arguments' words; any other
+/// gate is evaluated from the algebraic normal form of its table.
+fn gate_word(kind: u8, form: u8, gm: &[u64; 16], x: u64, y: u64, z: u64, u: u64, Ghost(tt): Ghost<u64>) -> (r: u64)
     requires
         tt < 65536,
         kind == kind_of(tt),
         forall|i: int| 0 <= i < 16 ==> #[trigger] gm@[i] == plan_mask(tt, i),
+        form_ok(form, kind, gm@),
     ensures
         forall|j: u64| j < 64 ==> #[trigger] wbit(r, j) == eval(tt, wbit(x, j), wbit(y, j), wbit(z, j), wbit(u, j)),
 {
@@ -393,6 +442,21 @@ fn gate_word(kind: u8, gm: &[u64; 16], x: u64, y: u64, z: u64, u: u64, Ghost(tt)
                 lemma_nib_entry(tt, (x >> j) & 1u64, (y >> j) & 1u64, (z >> j) & 1u64, (u >> j) & 1u64);
             }
         }
+        if form == 2 {
+            // an XOR of the two arguments
+            let r = x ^ y ^ gm[0];
+            proof {
+                let (m0, m1, m2, m3) = (gm@[0], gm@[1], gm@[2], gm@[3]);
+                assert(x ^ y ^ m0 == m0 ^ (m1 & x) ^ (m2 & y) ^ (m3 & (x & y))) by (bit_vector)
+                    requires
+                        m1 == 0xffff_ffff_ffff_ffffu64,
+                        m2 == 0xffff_ffff_ffff_ffffu64,
+                        m3 == 0u64,
+                ;
+                assert(r == f0);
+            }
+            return r;
+        }
         return f0;
     }
     proof {
@@ -428,6 +492,27 @@ fn gate_word(kind: u8, gm: &[u64; 16], x: u64, y: u64, z: u64, u: u64, Ghost(tt)
                 lemma_bit01(u, j);
                 lemma_nib_entry(tt, (x >> j) & 1u64, (y >> j) & 1u64, (z >> j) & 1u64, (u >> j) & 1u64);
             }
+        }
+        if form == 3 {
+            // an XOR of the three arguments
+            let r = x ^ y ^ z ^ gm[0];
+            proof {
+                let (m0, m1, m2, m3) = (gm@[0], gm@[1], gm@[2], gm@[3]);
+                let (m4, m5, m6, m7) = (gm@[4], gm@[5], gm@[6], gm@[7]);
+                assert(x ^ y ^ z ^ m0 == (m0 ^ (m1 & x) ^ (m2 & y) ^ (m3 & (x & y))) ^ (z & ((m0 ^ (m1 & x) ^ (m2 & y) ^ (
+                m3 & (x & y))) ^ (m4 ^ (m5 & x) ^ (m6 & y) ^ (m7 & (x & y)))))) by (bit_vector)
+                    requires
+                        m1 == 0xffff_ffff_ffff_ffffu64,
+                        m2 == 0xffff_ffff_ffff_ffffu64,
+                        m3 == 0u64,
+                        m4 == !m0,
+                        m5 == 0xffff_ffff_ffff_ffffu64,
+                        m6 == 0xffff_ffff_ffff_ffffu64,
+                        m7 == 0u64,
+                ;
+                assert(r == g0);
+            }
+            return r;
         }
         return g0;
     }
@@ -1868,10 +1953,405 @@ pub open spec fn gates_pre(c: Cert, nv1: nat) -> bool {
             && c.gates@[i].tt < 65536
 }
 
+/// In `s1` the words of the output of gate `g` are the gate's function of
+/// the words of its arguments in `s0`, and every other word is as in `s0`.
+pub open spec fn row_done(s0: Seq<u64>, s1: Seq<u64>, wn: nat, nv1: nat, g: Gate) -> bool {
+    &&& s1.len() == s0.len()
+    &&& forall|y: int, u: int|
+        0 <= y < nv1 && 0 <= u < wn && y != g.out ==> #[trigger] at(s1, wn, y, u) == at(s0, wn, y, u)
+    &&& forall|u: int, j: u64|
+        0 <= u < wn && j < 64 ==> #[trigger] wbit(at(s1, wn, g.out as int, u), j) == eval(
+            g.tt,
+            wbit(at(s0, wn, g.a as int, u), j),
+            wbit(at(s0, wn, g.b as int, u), j),
+            wbit(at(s0, wn, g.c as int, u), j),
+            wbit(at(s0, wn, g.d as int, u), j),
+        )
+}
+
+/// The words of gate `g`'s output: each is `fw` of the words of the gate's
+/// arguments.  The function is generic in `fw` so that every form of gate
+/// has a loop of its own, with that form's operations and no others, which
+/// the compiler turns into vector instructions.
+#[inline(always)]
+#[allow(unused_variables)]  // parameters and bindings the proofs read; erased in a cargo build
+fn gate_row<F: Fn(u64, u64, u64, u64) -> u64>(s: &mut Vec<u64>, g: &Gate, wn: usize, nv1: usize, kind: u8, fw: F)
+    requires
+        old(s)@.len() == nv1 * wn,
+        1 <= wn <= 64,
+        g.out < nv1,
+        g.a < nv1,
+        g.b < nv1,
+        g.c < nv1,
+        g.d < nv1,
+        g.tt < 65536,
+        kind == kind_of(g.tt),
+        forall|x: u64, y: u64, z: u64, u: u64| fw.requires((x, y, z, u)),
+        forall|x: u64, y: u64, z: u64, u: u64, r: u64| #[trigger]
+            fw.ensures((x, y, z, u), r) ==> forall|j: u64|
+                j < 64 ==> #[trigger] wbit(r, j) == eval(g.tt, wbit(x, j), wbit(y, j), wbit(z, j), wbit(u, j)),
+    ensures
+        row_done(old(s)@, final(s)@, wn as nat, nv1 as nat, *g),
+{
+    let (ga, gb, gc, gd, go) = (g.a, g.b, g.c, g.d, g.out);
+    let ghost tt = g.tt;
+    let ghost s0 = s@;
+    proof {
+        lemma_idx(nv1 as nat, wn as nat, ga as int, 0);
+        lemma_idx(nv1 as nat, wn as nat, gb as int, 0);
+        lemma_idx(nv1 as nat, wn as nat, gc as int, 0);
+        lemma_idx(nv1 as nat, wn as nat, gd as int, 0);
+        lemma_idx(nv1 as nat, wn as nat, go as int, 0);
+    }
+    let slen = s.len();
+    let (ia, ib, ic, id, io) = (ga * wn, gb * wn, gc * wn, gd * wn, go * wn);
+    let mut t: usize = 0;
+    while t < wn
+        invariant
+            t <= wn,
+            1 <= wn <= 64,
+            ga == g.a,
+            gb == g.b,
+            gc == g.c,
+            gd == g.d,
+            go == g.out,
+            ga < nv1,
+            gb < nv1,
+            gc < nv1,
+            gd < nv1,
+            go < nv1,
+            tt == g.tt,
+            tt < 65536,
+            kind == kind_of(tt),
+            forall|x: u64, y: u64, z: u64, u: u64| fw.requires((x, y, z, u)),
+            forall|x: u64, y: u64, z: u64, u: u64, r: u64| #[trigger]
+                fw.ensures((x, y, z, u), r) ==> forall|j: u64|
+                    j < 64 ==> #[trigger] wbit(r, j) == eval(tt, wbit(x, j), wbit(y, j), wbit(z, j), wbit(u, j)),
+            ia == ga * wn,
+            ib == gb * wn,
+            ic == gc * wn,
+            id == gd * wn,
+            io == go * wn,
+            s0.len() == nv1 * wn,
+            s@.len() == nv1 * wn,
+            forall|y: int, u: int|
+                0 <= y < nv1 && 0 <= u < wn && (y != go || u >= t) ==> #[trigger] at(s@, wn as nat, y, u) == at(
+                    s0,
+                    wn as nat,
+                    y,
+                    u,
+                ),
+            forall|u: int, j: u64|
+                0 <= u < t && j < 64 ==> #[trigger] wbit(at(s@, wn as nat, go as int, u), j) == eval(
+                    tt,
+                    wbit(at(s0, wn as nat, ga as int, u), j),
+                    wbit(at(s0, wn as nat, gb as int, u), j),
+                    wbit(at(s0, wn as nat, gc as int, u), j),
+                    wbit(at(s0, wn as nat, gd as int, u), j),
+                ),
+        decreases wn - t,
+    {
+        let slen = s.len();
+        proof {
+            lemma_idx(nv1 as nat, wn as nat, ga as int, t as int);
+            lemma_idx(nv1 as nat, wn as nat, gb as int, t as int);
+            lemma_idx(nv1 as nat, wn as nat, gc as int, t as int);
+            lemma_idx(nv1 as nat, wn as nat, gd as int, t as int);
+            lemma_idx(nv1 as nat, wn as nat, go as int, t as int);
+        }
+        let xa = s[ia + t];
+        let xb = s[ib + t];
+        let xc = if kind >= 3 {
+            s[ic + t]
+        } else {
+            0
+        };
+        let xd = if kind == 4 {
+            s[id + t]
+        } else {
+            0
+        };
+        let word = fw(xa, xb, xc, xd);
+        let ghost sp = s@;
+        s.set(io + t, word);
+        proof {
+            assert forall|y: int, u: int|
+                0 <= y < nv1 && 0 <= u < wn && (y != go || u >= t + 1) implies #[trigger] at(s@, wn as nat, y, u)
+                == at(s0, wn as nat, y, u) by {
+                lemma_at_set(sp, wn as nat, nv1 as nat, go as int, t as int, word, y, u);
+            }
+            assert forall|u: int, j: u64| 0 <= u < t + 1 && j < 64 implies #[trigger] wbit(
+                at(s@, wn as nat, go as int, u),
+                j,
+            ) == eval(
+                tt,
+                wbit(at(s0, wn as nat, ga as int, u), j),
+                wbit(at(s0, wn as nat, gb as int, u), j),
+                wbit(at(s0, wn as nat, gc as int, u), j),
+                wbit(at(s0, wn as nat, gd as int, u), j),
+            ) by {
+                lemma_at_set(sp, wn as nat, nv1 as nat, go as int, t as int, word, go as int, u);
+                if u == t as int {
+                    // the words read are those of s0: a word of the output is written after it is read
+                    assert(at(sp, wn as nat, ga as int, u) == xa);
+                    assert(at(sp, wn as nat, gb as int, u) == xb);
+                    assert(at(sp, wn as nat, ga as int, u) == at(s0, wn as nat, ga as int, u));
+                    assert(at(sp, wn as nat, gb as int, u) == at(s0, wn as nat, gb as int, u));
+                    assert(at(sp, wn as nat, gc as int, u) == at(s0, wn as nat, gc as int, u));
+                    assert(at(sp, wn as nat, gd as int, u) == at(s0, wn as nat, gd as int, u));
+                    if kind >= 3 {
+                        assert(at(sp, wn as nat, gc as int, u) == xc);
+                    }
+                    if kind == 4 {
+                        assert(at(sp, wn as nat, gd as int, u) == xd);
+                    }
+                    lemma_kind_nibbles(tt);
+                    lemma_kind_ignores(
+                        tt,
+                        wbit(at(s0, wn as nat, ga as int, u), j),
+                        wbit(at(s0, wn as nat, gb as int, u), j),
+                        wbit(at(s0, wn as nat, gc as int, u), j),
+                        wbit(at(s0, wn as nat, gd as int, u), j),
+                    );
+                    lemma_full_words(j);
+                }
+            }
+        }
+        t += 1;
+    }
+}
+
+/// Gate `i` evaluated: the words of its output from the words of its
+/// arguments, by the loop of the gate's form.
+#[inline(always)]
+#[allow(unused_variables)]  // parameters and bindings the proofs read; erased in a cargo build
+fn gate_eval(s: &mut Vec<u64>, c: &Cert, ms: &Vec<u64>, kinds: &Vec<u8>, wn: usize, nv1: usize, i: usize)
+    requires
+        old(s)@.len() == nv1 * wn,
+        1 <= wn <= 64,
+        gates_pre(*c, nv1 as nat),
+        plans_ok(ms@, kinds@, *c),
+        i < c.gates.len(),
+    ensures
+        row_done(old(s)@, final(s)@, wn as nat, nv1 as nat, c.gates@[i as int]),
+{
+    let ng = c.gates.len();
+    let g = &c.gates[i];
+    assert(c.gates@[i as int] == *g);
+    let mlen = ms.len();
+    assert(16 * i + 16 <= mlen) by (nonlinear_arith)
+        requires
+            i < ng,
+            mlen == 16 * ng,
+    ;
+    let bm = 16 * i;
+    proof {
+        assert forall|t: int| 0 <= t < 16 implies #[trigger] ms@[bm + t] == plan_mask(g.tt, t) by {
+            assert(ms@[16 * (i as int) + t] == plan_mask(c.gates@[i as int].tt, t));
+        }
+    }
+    let kind = kinds[i];
+    let ghost tt = g.tt;
+    let gm: [u64; 16] = [
+        ms[bm],
+        ms[bm + 1],
+        ms[bm + 2],
+        ms[bm + 3],
+        ms[bm + 4],
+        ms[bm + 5],
+        ms[bm + 6],
+        ms[bm + 7],
+        ms[bm + 8],
+        ms[bm + 9],
+        ms[bm + 10],
+        ms[bm + 11],
+        ms[bm + 12],
+        ms[bm + 13],
+        ms[bm + 14],
+        ms[bm + 15],
+    ];
+    proof {
+        assert forall|q: int| 0 <= q < 16 implies #[trigger] gm@[q] == plan_mask(tt, q) by {
+            assert(gm@[q] == ms@[bm + q]);
+        }
+        lemma_kind_nibbles(tt);
+    }
+    let form = form_exec(kind, &gm);
+    // one loop for each form, and for each number of arguments of the general evaluation
+    if form == 2 {
+        gate_row(
+            s,
+            g,
+            wn,
+            nv1,
+            2,
+            |x: u64, y: u64, z: u64, u: u64| -> (r: u64)
+                requires
+                    tt < 65536,
+                    kind_of(tt) == 2u8,
+                    forall|q: int| 0 <= q < 16 ==> #[trigger] gm@[q] == plan_mask(tt, q),
+                    form_ok(2, 2, gm@),
+                ensures
+                    forall|j: u64|
+                        j < 64 ==> #[trigger] wbit(r, j) == eval(tt, wbit(x, j), wbit(y, j), wbit(z, j), wbit(u, j)),
+                { gate_word(2, 2, &gm, x, y, z, u, Ghost(tt)) },
+        );
+    } else if form == 3 {
+        gate_row(
+            s,
+            g,
+            wn,
+            nv1,
+            3,
+            |x: u64, y: u64, z: u64, u: u64| -> (r: u64)
+                requires
+                    tt < 65536,
+                    kind_of(tt) == 3u8,
+                    forall|q: int| 0 <= q < 16 ==> #[trigger] gm@[q] == plan_mask(tt, q),
+                    form_ok(3, 3, gm@),
+                ensures
+                    forall|j: u64|
+                        j < 64 ==> #[trigger] wbit(r, j) == eval(tt, wbit(x, j), wbit(y, j), wbit(z, j), wbit(u, j)),
+                { gate_word(3, 3, &gm, x, y, z, u, Ghost(tt)) },
+        );
+    } else if kind == 2 {
+        gate_row(
+            s,
+            g,
+            wn,
+            nv1,
+            2,
+            |x: u64, y: u64, z: u64, u: u64| -> (r: u64)
+                requires
+                    tt < 65536,
+                    kind_of(tt) == 2u8,
+                    forall|q: int| 0 <= q < 16 ==> #[trigger] gm@[q] == plan_mask(tt, q),
+                    form_ok(0, 2, gm@),
+                ensures
+                    forall|j: u64|
+                        j < 64 ==> #[trigger] wbit(r, j) == eval(tt, wbit(x, j), wbit(y, j), wbit(z, j), wbit(u, j)),
+                { gate_word(2, 0, &gm, x, y, z, u, Ghost(tt)) },
+        );
+    } else if kind == 3 {
+        gate_row(
+            s,
+            g,
+            wn,
+            nv1,
+            3,
+            |x: u64, y: u64, z: u64, u: u64| -> (r: u64)
+                requires
+                    tt < 65536,
+                    kind_of(tt) == 3u8,
+                    forall|q: int| 0 <= q < 16 ==> #[trigger] gm@[q] == plan_mask(tt, q),
+                    form_ok(0, 3, gm@),
+                ensures
+                    forall|j: u64|
+                        j < 64 ==> #[trigger] wbit(r, j) == eval(tt, wbit(x, j), wbit(y, j), wbit(z, j), wbit(u, j)),
+                { gate_word(3, 0, &gm, x, y, z, u, Ghost(tt)) },
+        );
+    } else {
+        gate_row(
+            s,
+            g,
+            wn,
+            nv1,
+            4,
+            |x: u64, y: u64, z: u64, u: u64| -> (r: u64)
+                requires
+                    tt < 65536,
+                    kind_of(tt) == 4u8,
+                    forall|q: int| 0 <= q < 16 ==> #[trigger] gm@[q] == plan_mask(tt, q),
+                    form_ok(0, 4, gm@),
+                ensures
+                    forall|j: u64|
+                        j < 64 ==> #[trigger] wbit(r, j) == eval(tt, wbit(x, j), wbit(y, j), wbit(z, j), wbit(u, j)),
+                { gate_word(4, 0, &gm, x, y, z, u, Ghost(tt)) },
+        );
+    }
+}
+
+/// After gate `i`'s words are evaluated, the words hold the values after
+/// `i + 1` gates where they held those after `i`.
+proof fn lemma_row_holds(
+    s0: Seq<u64>,
+    s1: Seq<u64>,
+    cv: Seq<Option<bool>>,
+    c: Cert,
+    wn: nat,
+    nv1: nat,
+    bi: u64,
+    i: nat,
+)
+    requires
+        s0.len() == nv1 * wn,
+        cv.len() == nv1,
+        gates_pre(c, nv1),
+        i < c.gates.len(),
+        holds_gates(s0, cv, c, wn, nv1, bi, i),
+        row_done(s0, s1, wn, nv1, c.gates@[i as int]),
+    ensures
+        holds_gates(s1, cv, c, wn, nv1, bi, i + 1),
+{
+    let g = c.gates@[i as int];
+    let n = c.inputs.len() as nat;
+    assert forall|y: int, u: int, j: u64| 0 <= y < nv1 && 0 <= u < wn && j < 64 implies #[trigger] wbit(
+        at(s1, wn, y, u),
+        j,
+    ) == st_gates(cv, c.inputs@, c.gates@, wnum(bi, wn, u), j, i + 1)[y] by {
+        let wu = wnum(bi, wn, u);
+        let v0 = set_inputs(base_vals(cv), c.inputs@, word_pat(wu, j), n);
+        lemma_set_inputs_len(base_vals(cv), c.inputs@, word_pat(wu, j), n);
+        lemma_run_gates_len(v0, c.gates@, i);
+        let v1 = run_gates(v0, c.gates@, i);
+        assert(v1 == st_gates(cv, c.inputs@, c.gates@, wu, j, i));
+        assert(wbit(at(s0, wn, g.a as int, u), j) == v1[g.a as int]);
+        assert(wbit(at(s0, wn, g.b as int, u), j) == v1[g.b as int]);
+        assert(wbit(at(s0, wn, g.c as int, u), j) == v1[g.c as int]);
+        assert(wbit(at(s0, wn, g.d as int, u), j) == v1[g.d as int]);
+        assert(wbit(at(s0, wn, y, u), j) == v1[y]);
+        assert(run_gates(v0, c.gates@, i + 1) == v1.update(
+            g.out as int,
+            eval(g.tt, getv(v1, g.a), getv(v1, g.b), getv(v1, g.c), getv(v1, g.d)),
+        ));
+    }
+}
+
+/// Evaluating gate `i` writes words of a variable the sweep may write.
+proof fn lemma_row_dirty(
+    s0: Seq<u64>,
+    s1: Seq<u64>,
+    cv: Seq<Option<bool>>,
+    c: Cert,
+    dirty: Seq<usize>,
+    wn: nat,
+    nv1: nat,
+    i: nat,
+)
+    requires
+        i < c.gates.len(),
+        dirty_ok(dirty, c, nv1),
+        writes_dirty(s0, cv, dirty, wn, nv1),
+        row_done(s0, s1, wn, nv1, c.gates@[i as int]),
+    ensures
+        writes_dirty(s1, cv, dirty, wn, nv1),
+{
+    let n = c.inputs.len();
+    assert forall|y: int, u: int| 0 <= y < nv1 && 0 <= u < wn && #[trigger] at(s1, wn, y, u) != base_word(
+        cv[y],
+    ) implies exists|q: int| 0 <= q < dirty.len() && dirty[q] == y by {
+        if y == c.gates@[i as int].out as int {
+            assert(dirty[n + i] == c.gates@[(n + i) - n].out);
+        } else {
+            assert(at(s1, wn, y, u) == at(s0, wn, y, u));
+        }
+    }
+}
+
 /// The gate words of block `bi`.
 // Not inlined: see `restore`.
 #[inline(never)]
-#[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
+#[allow(unused_variables)]  // parameters and bindings the proofs read; erased in a cargo build
 fn block_gates(
     s: &mut Vec<u64>,
     c: &Cert,
@@ -1898,13 +2378,11 @@ fn block_gates(
         holds_gates(final(s)@, cv@, *c, wn as nat, nv1 as nat, bi, c.gates.len() as nat),
 {
     let ng = c.gates.len();
-    let n = c.inputs.len();
     let mut i: usize = 0;
     while i < ng
         invariant
             i <= ng,
             ng == c.gates.len(),
-            n == c.inputs.len(),
             1 <= wn <= 64,
             cv@.len() == nv1,
             gates_pre(*c, nv1 as nat),
@@ -1915,176 +2393,11 @@ fn block_gates(
             holds_gates(s@, cv@, *c, wn as nat, nv1 as nat, bi, i as nat),
         decreases ng - i,
     {
-        let g = &c.gates[i];
-        assert(c.gates@[i as int] == *g);
-        let mlen = ms.len();
-        assert(16 * i + 16 <= mlen) by (nonlinear_arith)
-            requires
-                i < ng,
-                mlen == 16 * ng,
-        ;
-        let bm = 16 * i;
+        let ghost s0 = s@;
+        gate_eval(s, c, ms, kinds, wn, nv1, i);
         proof {
-            assert forall|t: int| 0 <= t < 16 implies #[trigger] ms@[bm + t] == plan_mask(g.tt, t) by {
-                assert(ms@[16 * (i as int) + t] == plan_mask(c.gates@[i as int].tt, t));
-            }
-        }
-        let kind = kinds[i];
-        let (ga, gb, gc, gd, go) = (g.a, g.b, g.c, g.d, g.out);
-        let ghost tt = g.tt;
-        let gm: [u64; 16] = [
-            ms[bm],
-            ms[bm + 1],
-            ms[bm + 2],
-            ms[bm + 3],
-            ms[bm + 4],
-            ms[bm + 5],
-            ms[bm + 6],
-            ms[bm + 7],
-            ms[bm + 8],
-            ms[bm + 9],
-            ms[bm + 10],
-            ms[bm + 11],
-            ms[bm + 12],
-            ms[bm + 13],
-            ms[bm + 14],
-            ms[bm + 15],
-        ];
-        proof {
-            assert forall|q: int| 0 <= q < 16 implies #[trigger] gm@[q] == plan_mask(tt, q) by {
-                assert(gm@[q] == ms@[bm + q]);
-            }
-            lemma_idx(nv1 as nat, wn as nat, ga as int, 0);
-            lemma_idx(nv1 as nat, wn as nat, gb as int, 0);
-            lemma_idx(nv1 as nat, wn as nat, gc as int, 0);
-            lemma_idx(nv1 as nat, wn as nat, gd as int, 0);
-            lemma_idx(nv1 as nat, wn as nat, go as int, 0);
-        }
-        let slen = s.len();
-        let (ia, ib, ic, id, io) = (ga * wn, gb * wn, gc * wn, gd * wn, go * wn);
-        let mut t: usize = 0;
-        while t < wn
-            invariant
-                i < ng,
-                ng == c.gates.len(),
-                n == c.inputs.len(),
-                t <= wn,
-                1 <= wn <= 64,
-                cv@.len() == nv1,
-                *g == c.gates@[i as int],
-                tt == g.tt,
-                tt < 65536,
-                ga == g.a,
-                gb == g.b,
-                gc == g.c,
-                gd == g.d,
-                go == g.out,
-                ga < nv1,
-                gb < nv1,
-                gc < nv1,
-                gd < nv1,
-                go < nv1,
-                kind == kind_of(tt),
-                forall|q: int| 0 <= q < 16 ==> #[trigger] gm@[q] == plan_mask(tt, q),
-                ia == ga * wn,
-                ib == gb * wn,
-                ic == gc * wn,
-                id == gd * wn,
-                io == go * wn,
-                dirty_ok(dirty@, *c, nv1 as nat),
-                s@.len() == nv1 * wn,
-                writes_dirty(s@, cv@, dirty@, wn as nat, nv1 as nat),
-                forall|y: int, u: int, j: u64|
-                    0 <= y < nv1 && 0 <= u < wn && j < 64 ==> #[trigger] wbit(at(s@, wn as nat, y, u), j) == st_gates(
-                        cv@,
-                        c.inputs@,
-                        c.gates@,
-                        wnum(bi, wn as nat, u),
-                        j,
-                        if u < t {
-                            (i + 1) as nat
-                        } else {
-                            i as nat
-                        },
-                    )[y],
-            decreases wn - t,
-        {
-            let slen = s.len();
-            proof {
-                lemma_idx(nv1 as nat, wn as nat, ga as int, t as int);
-                lemma_idx(nv1 as nat, wn as nat, gb as int, t as int);
-                lemma_idx(nv1 as nat, wn as nat, gc as int, t as int);
-                lemma_idx(nv1 as nat, wn as nat, gd as int, t as int);
-                lemma_idx(nv1 as nat, wn as nat, go as int, t as int);
-            }
-            let xa = s[ia + t];
-            let xb = s[ib + t];
-            let xc = if kind >= 3 {
-                s[ic + t]
-            } else {
-                0
-            };
-            let xd = if kind == 4 {
-                s[id + t]
-            } else {
-                0
-            };
-            let word = gate_word(kind, &gm, xa, xb, xc, xd, Ghost(tt));
-            let ghost s0 = s@;
-            s.set(io + t, word);
-            proof {
-                assert forall|y: int, u: int|
-                    0 <= y < nv1 && 0 <= u < wn && #[trigger] at(s@, wn as nat, y, u) != base_word(
-                        cv@[y],
-                    ) implies exists|q: int| 0 <= q < dirty@.len() && dirty@[q] == y by {
-                    lemma_at_set(s0, wn as nat, nv1 as nat, go as int, t as int, word, y, u);
-                    if y == go as int && u == t as int {
-                        assert(dirty@[n + i] == c.gates@[(n + i) - n].out);
-                    }
-                }
-                assert forall|y: int, u: int, j: u64|
-                    0 <= y < nv1 && 0 <= u < wn && j < 64 implies #[trigger] wbit(at(s@, wn as nat, y, u), j)
-                    == st_gates(
-                    cv@,
-                    c.inputs@,
-                    c.gates@,
-                    wnum(bi, wn as nat, u),
-                    j,
-                    if u < t + 1 {
-                        (i + 1) as nat
-                    } else {
-                        i as nat
-                    },
-                )[y] by {
-                    lemma_at_set(s0, wn as nat, nv1 as nat, go as int, t as int, word, y, u);
-                    let wu = wnum(bi, wn as nat, u);
-                    lemma_set_inputs_len(base_vals(cv@), c.inputs@, word_pat(wu, j), n as nat);
-                    lemma_run_gates_len(
-                        set_inputs(base_vals(cv@), c.inputs@, word_pat(wu, j), n as nat),
-                        c.gates@,
-                        i as nat,
-                    );
-                    if u == t as int {
-                        let vals = st_gates(cv@, c.inputs@, c.gates@, wu, j, i as nat);
-                        assert(at(s0, wn as nat, ga as int, u) == xa);
-                        assert(at(s0, wn as nat, gb as int, u) == xb);
-                        assert(wbit(at(s0, wn as nat, ga as int, u), j) == vals[ga as int]);
-                        assert(wbit(at(s0, wn as nat, gb as int, u), j) == vals[gb as int]);
-                        assert(wbit(at(s0, wn as nat, gc as int, u), j) == vals[gc as int]);
-                        assert(wbit(at(s0, wn as nat, gd as int, u), j) == vals[gd as int]);
-                        assert(wbit(at(s0, wn as nat, y, u), j) == vals[y]);
-                        lemma_kind_ignores(tt, vals[ga as int], vals[gb as int], vals[gc as int], vals[gd as int]);
-                        lemma_full_words(j);
-                        if kind >= 3 {
-                            assert(at(s0, wn as nat, gc as int, u) == xc);
-                        }
-                        if kind == 4 {
-                            assert(at(s0, wn as nat, gd as int, u) == xd);
-                        }
-                    }
-                }
-            }
-            t += 1;
+            lemma_row_holds(s0, s@, cv@, *c, wn as nat, nv1 as nat, bi, i as nat);
+            lemma_row_dirty(s0, s@, cv@, *c, dirty@, wn as nat, nv1 as nat, i as nat);
         }
         i += 1;
     }
@@ -2230,6 +2543,597 @@ fn block_tests(
     true
 }
 
+/// The values of the variables at bit `j` of word `u` of block `b`, after
+/// every gate.
+pub open spec fn fin(cv: Seq<Option<bool>>, c: Cert, wn: nat, b: u64, u: int, j: u64) -> Seq<bool> {
+    st_gates(cv, c.inputs@, c.gates@, wnum(b, wn, u), j, c.gates.len() as nat)
+}
+
+/// Variable `x` is the output of no gate, or of a gate before gate `k`.
+pub open spec fn settled(def: Seq<usize>, ng: nat, x: usize, k: int) -> bool {
+    def[x as int] == ng || def[x as int] < k
+}
+
+/// The certificate states a circuit in which every variable is written
+/// once: `def[y]` is the one gate whose output `y` is, or the number of
+/// gates; `inpos[y]` is the one place of `y` among the inputs, or their
+/// number; no input is a gate's output; and no gate reads the output of
+/// itself or of a later gate.  The solver's certificates are of this kind.
+/// Then a variable's value after all the gates is the value its one writer
+/// gave it.
+pub open spec fn clean(c: Cert, def: Seq<usize>, inpos: Seq<usize>, nv1: nat) -> bool {
+    let ng = c.gates.len();
+    let n = c.inputs.len();
+    &&& def.len() == nv1
+    &&& inpos.len() == nv1
+    &&& forall|k: int| #![trigger c.gates@[k]] 0 <= k < ng ==> def[c.gates@[k].out as int] == k
+    &&& forall|y: int| 0 <= y < nv1 ==> (#[trigger] def[y]) <= ng
+    &&& forall|y: int| 0 <= y < nv1 && (#[trigger] def[y]) < ng ==> c.gates@[def[y] as int].out == y
+    &&& forall|k: int|
+        #![trigger c.gates@[k]]
+        0 <= k < ng ==> settled(def, ng as nat, c.gates@[k].a, k) && settled(def, ng as nat, c.gates@[k].b, k)
+            && settled(def, ng as nat, c.gates@[k].c, k) && settled(def, ng as nat, c.gates@[k].d, k)
+    &&& forall|q: int| #![trigger c.inputs@[q]] 0 <= q < n ==> inpos[c.inputs@[q] as int] == q
+    &&& forall|y: int| 0 <= y < nv1 ==> (#[trigger] inpos[y]) <= n
+    &&& forall|y: int| 0 <= y < nv1 && (#[trigger] inpos[y]) < n ==> c.inputs@[inpos[y] as int] == y
+    &&& forall|q: int| #![trigger c.inputs@[q]] 0 <= q < n ==> def[c.inputs@[q] as int] == ng
+}
+
+/// Two blocks that agree on the bits of `m` give variable `y` the same
+/// value at every place of the block.
+pub open spec fn same_out(cv: Seq<Option<bool>>, c: Cert, wn: nat, nblocks: u64, y: int, m: u64) -> bool {
+    forall|b0: u64, b1: u64, u: int, j: u64|
+        #![trigger fin(cv, c, wn, b0, u, j)[y], fin(cv, c, wn, b1, u, j)[y]]
+        b0 < nblocks && b1 < nblocks && 0 <= u < wn && j < 64 && (b0 ^ b1) & m == 0 ==> fin(cv, c, wn, b0, u, j)[y]
+            == fin(cv, c, wn, b1, u, j)[y]
+}
+
+/// What the sweep from block to block rests on: the certificate is clean,
+/// and `bdep[y]` has the bits of the block number that `y` depends on.
+pub open spec fn inc_ok(
+    cv: Seq<Option<bool>>,
+    c: Cert,
+    def: Seq<usize>,
+    inpos: Seq<usize>,
+    bdep: Seq<u64>,
+    wn: nat,
+    nblocks: u64,
+) -> bool {
+    &&& clean(c, def, inpos, cv.len())
+    &&& bdep.len() == cv.len()
+    &&& forall|y: int| 0 <= y < cv.len() ==> same_out(cv, c, wn, nblocks, y, #[trigger] bdep[y])
+}
+
+/// Gates that do not write `y` leave its value.
+proof fn lemma_run_frame(vals: Seq<bool>, gates: Seq<Gate>, i1: nat, i2: nat, y: int)
+    requires
+        i1 <= i2 <= gates.len(),
+        0 <= y < vals.len(),
+        forall|m: int| i1 <= m < i2 ==> (#[trigger] gates[m]).out != y,
+    ensures
+        run_gates(vals, gates, i2)[y] == run_gates(vals, gates, i1)[y],
+    decreases i2 - i1,
+{
+    if i2 > i1 {
+        lemma_run_frame(vals, gates, i1, (i2 - 1) as nat, y);
+        lemma_run_gates_len(vals, gates, (i2 - 1) as nat);
+        assert(gates[i2 - 1].out != y);
+    }
+}
+
+/// Inputs that are not `y` leave its value.
+proof fn lemma_noninput_val(vals: Seq<bool>, inputs: Seq<usize>, pat: nat, k: nat, y: int)
+    requires
+        k <= inputs.len(),
+        0 <= y < vals.len(),
+        forall|q: int| 0 <= q < k ==> (#[trigger] inputs[q]) != y,
+    ensures
+        set_inputs(vals, inputs, pat, k)[y] == vals[y],
+    decreases k,
+{
+    if k > 0 {
+        lemma_noninput_val(vals, inputs, pat, (k - 1) as nat, y);
+        lemma_set_inputs_len(vals, inputs, pat, (k - 1) as nat);
+        assert(inputs[k - 1] != y);
+    }
+}
+
+/// Where no variable is an input twice, input `q` has bit `q` of the pattern.
+proof fn lemma_input_val(vals: Seq<bool>, inputs: Seq<usize>, pat: nat, k: nat, q: int)
+    requires
+        k <= inputs.len(),
+        0 <= q < k,
+        (inputs[q] as int) < vals.len(),
+        forall|q1: int, q2: int| 0 <= q1 < q2 < inputs.len() ==> #[trigger] inputs[q1] != #[trigger] inputs[q2],
+    ensures
+        set_inputs(vals, inputs, pat, k)[inputs[q] as int] == bit(pat, q as nat),
+    decreases k,
+{
+    lemma_set_inputs_len(vals, inputs, pat, (k - 1) as nat);
+    if q < k - 1 {
+        lemma_input_val(vals, inputs, pat, (k - 1) as nat, q);
+        assert(inputs[q] != inputs[k - 1]);
+    }
+}
+
+/// In a clean certificate the inputs are distinct variables.
+proof fn lemma_clean_distinct(c: Cert, def: Seq<usize>, inpos: Seq<usize>, nv1: nat)
+    requires
+        clean(c, def, inpos, nv1),
+        forall|k: int| #![trigger c.inputs@[k]] 0 <= k < c.inputs.len() ==> (c.inputs@[k] as int) < nv1,
+    ensures
+        forall|q1: int, q2: int|
+            0 <= q1 < q2 < c.inputs.len() ==> #[trigger] c.inputs@[q1] != #[trigger] c.inputs@[q2],
+{
+    assert forall|q1: int, q2: int| 0 <= q1 < q2 < c.inputs.len() implies #[trigger] c.inputs@[q1]
+        != #[trigger] c.inputs@[q2] by {
+        assert(inpos[c.inputs@[q1] as int] == q1);
+        assert(inpos[c.inputs@[q2] as int] == q2);
+    }
+}
+
+/// The value after all the gates of a variable that is no gate's output is
+/// its value after the inputs.
+proof fn lemma_free_final(cv: Seq<Option<bool>>, c: Cert, def: Seq<usize>, inpos: Seq<usize>, pat: nat, y: int)
+    requires
+        clean(c, def, inpos, cv.len()),
+        gates_pre(c, cv.len()),
+        0 <= y < cv.len(),
+        def[y] == c.gates.len(),
+    ensures
+        sim(cv, c.inputs@, c.gates@, pat)[y] == set_inputs(base_vals(cv), c.inputs@, pat, c.inputs.len() as nat)[y],
+{
+    let ng = c.gates.len() as nat;
+    let n = c.inputs.len() as nat;
+    let v0 = set_inputs(base_vals(cv), c.inputs@, pat, n);
+    lemma_set_inputs_len(base_vals(cv), c.inputs@, pat, n);
+    assert forall|m: int| 0 <= m < ng implies (#[trigger] c.gates@[m]).out != y by {
+        assert(def[c.gates@[m].out as int] == m);
+    }
+    lemma_run_frame(v0, c.gates@, 0, ng, y);
+}
+
+/// In a clean certificate the value of a gate's output after all the gates
+/// is the gate's function of the values of its arguments after all the gates.
+proof fn lemma_gate_final(cv: Seq<Option<bool>>, c: Cert, def: Seq<usize>, inpos: Seq<usize>, pat: nat, k: int)
+    requires
+        clean(c, def, inpos, cv.len()),
+        gates_pre(c, cv.len()),
+        0 <= k < c.gates.len(),
+    ensures
+        ({
+            let g = c.gates@[k];
+            let v = sim(cv, c.inputs@, c.gates@, pat);
+            v[g.out as int] == eval(g.tt, v[g.a as int], v[g.b as int], v[g.c as int], v[g.d as int])
+        }),
+{
+    let g = c.gates@[k];
+    let ng = c.gates.len() as nat;
+    let n = c.inputs.len() as nat;
+    let v0 = set_inputs(base_vals(cv), c.inputs@, pat, n);
+    lemma_set_inputs_len(base_vals(cv), c.inputs@, pat, n);
+    lemma_run_gates_len(v0, c.gates@, k as nat);
+    let r = run_gates(v0, c.gates@, k as nat);
+    assert(def[g.out as int] == k);
+    assert(settled(def, ng, g.a, k) && settled(def, ng, g.b, k) && settled(def, ng, g.c, k) && settled(def, ng, g.d, k));
+    // the output is written by gate k alone, and no gate from k on writes an argument
+    assert forall|m: int| k + 1 <= m < ng implies (#[trigger] c.gates@[m]).out != g.out by {
+        assert(def[c.gates@[m].out as int] == m);
+    }
+    assert forall|m: int| k <= m < ng implies (#[trigger] c.gates@[m]).out != g.a && c.gates@[m].out != g.b
+        && c.gates@[m].out != g.c && c.gates@[m].out != g.d by {
+        assert(def[c.gates@[m].out as int] == m);
+    }
+    lemma_run_frame(v0, c.gates@, (k + 1) as nat, ng, g.out as int);
+    lemma_run_frame(v0, c.gates@, k as nat, ng, g.a as int);
+    lemma_run_frame(v0, c.gates@, k as nat, ng, g.b as int);
+    lemma_run_frame(v0, c.gates@, k as nat, ng, g.c as int);
+    lemma_run_frame(v0, c.gates@, k as nat, ng, g.d as int);
+    assert(run_gates(v0, c.gates@, (k + 1) as nat) == r.update(
+        g.out as int,
+        eval(g.tt, getv(r, g.a), getv(r, g.b), getv(r, g.c), getv(r, g.d)),
+    ));
+}
+
+/// Bit `q` of the pattern at bit `j` of word `u` of block `b`: the first six
+/// bits are those of `j`, the next `lw` those of `u`, and the others those
+/// of `b`.
+proof fn lemma_block_bit(b: u64, wn: nat, lw: nat, u: int, j: u64, q: nat)
+    requires
+        wn == pow2(lw),
+        0 <= u < wn,
+        j < 64,
+        (b as nat) * wn + u < 0x1_0000_0000_0000_0000,
+    ensures
+        bit(word_pat(wnum(b, wn, u), j), q) == if q < 6 {
+            bit(j as nat, q)
+        } else if q < 6 + lw {
+            bit(u as nat, (q - 6) as nat)
+        } else {
+            bit(b as nat, (q - 6 - lw) as nat)
+        },
+{
+    lemma2_to64();
+    let w = wnum(b, wn, u);
+    assert(w as nat == (b as nat) * wn + u);
+    lemma_bit_split(w as nat, j as nat, 6, q);
+    if q >= 6 {
+        lemma_bit_split(b as nat, u as nat, lw, (q - 6) as nat);
+    }
+}
+
+/// A variable that is neither an input nor a gate's output has its
+/// constant's value in every block.
+proof fn lemma_same_free(
+    cv: Seq<Option<bool>>,
+    c: Cert,
+    def: Seq<usize>,
+    inpos: Seq<usize>,
+    wn: nat,
+    nblocks: u64,
+    y: int,
+    m: u64,
+)
+    requires
+        clean(c, def, inpos, cv.len()),
+        gates_pre(c, cv.len()),
+        0 <= y < cv.len(),
+        def[y] == c.gates.len(),
+        inpos[y] == c.inputs.len(),
+    ensures
+        same_out(cv, c, wn, nblocks, y, m),
+{
+    let n = c.inputs.len() as nat;
+    assert forall|q: int| 0 <= q < n implies (#[trigger] c.inputs@[q]) != y by {
+        assert(inpos[c.inputs@[q] as int] == q);
+    }
+    assert forall|b0: u64, b1: u64, u: int, j: u64|
+        #![trigger fin(cv, c, wn, b0, u, j)[y], fin(cv, c, wn, b1, u, j)[y]]
+        b0 < nblocks && b1 < nblocks && 0 <= u < wn && j < 64 && (b0 ^ b1) & m == 0 implies fin(cv, c, wn, b0, u, j)[y]
+        == fin(cv, c, wn, b1, u, j)[y] by {
+        let p0 = word_pat(wnum(b0, wn, u), j);
+        let p1 = word_pat(wnum(b1, wn, u), j);
+        lemma_free_final(cv, c, def, inpos, p0, y);
+        lemma_free_final(cv, c, def, inpos, p1, y);
+        lemma_noninput_val(base_vals(cv), c.inputs@, p0, n, y);
+        lemma_noninput_val(base_vals(cv), c.inputs@, p1, n, y);
+    }
+}
+
+/// Input `q` depends on one bit of the block number where it is one of the
+/// block's bits, and on none where it is a bit of the place in the block.
+proof fn lemma_same_input(
+    cv: Seq<Option<bool>>,
+    c: Cert,
+    def: Seq<usize>,
+    inpos: Seq<usize>,
+    wn: nat,
+    lw: nat,
+    nblocks: u64,
+    q: int,
+    m: u64,
+)
+    requires
+        clean(c, def, inpos, cv.len()),
+        gates_pre(c, cv.len()),
+        forall|k: int| #![trigger c.inputs@[k]] 0 <= k < c.inputs.len() ==> (c.inputs@[k] as int) < cv.len(),
+        0 <= q < c.inputs.len(),
+        c.inputs.len() <= 62,
+        lw <= 6,
+        wn == pow2(lw),
+        (nblocks as nat) * wn <= 0x100_0000_0000_0000,
+        m == if q >= 6 + lw {
+            1u64 << ((q - 6 - lw) as u64)
+        } else {
+            0u64
+        },
+    ensures
+        same_out(cv, c, wn, nblocks, c.inputs@[q] as int, m),
+{
+    let n = c.inputs.len() as nat;
+    let y = c.inputs@[q] as int;
+    lemma_clean_distinct(c, def, inpos, cv.len());
+    assert(def[y] == c.gates.len());
+    assert forall|b0: u64, b1: u64, u: int, j: u64|
+        #![trigger fin(cv, c, wn, b0, u, j)[y], fin(cv, c, wn, b1, u, j)[y]]
+        b0 < nblocks && b1 < nblocks && 0 <= u < wn && j < 64 && (b0 ^ b1) & m == 0 implies fin(cv, c, wn, b0, u, j)[y]
+        == fin(cv, c, wn, b1, u, j)[y] by {
+        let p0 = word_pat(wnum(b0, wn, u), j);
+        let p1 = word_pat(wnum(b1, wn, u), j);
+        lemma_free_final(cv, c, def, inpos, p0, y);
+        lemma_free_final(cv, c, def, inpos, p1, y);
+        lemma_input_val(base_vals(cv), c.inputs@, p0, n, q);
+        lemma_input_val(base_vals(cv), c.inputs@, p1, n, q);
+        assert((b0 as nat) * wn + u < (nblocks as nat) * wn) by (nonlinear_arith)
+            requires
+                b0 < nblocks,
+                0 <= u < wn,
+        ;
+        assert((b1 as nat) * wn + u < (nblocks as nat) * wn) by (nonlinear_arith)
+            requires
+                b1 < nblocks,
+                0 <= u < wn,
+        ;
+        lemma_block_bit(b0, wn, lw, u, j, q as nat);
+        lemma_block_bit(b1, wn, lw, u, j, q as nat);
+        if q >= 6 + lw {
+            let sh = (q - 6 - lw) as u64;
+            lemma_wbit_is_bit(b0, sh);
+            lemma_wbit_is_bit(b1, sh);
+            assert(((b0 >> sh) & 1u64 == 1u64) == ((b1 >> sh) & 1u64 == 1u64)) by (bit_vector)
+                requires
+                    (b0 ^ b1) & (1u64 << sh) == 0,
+                    sh < 64,
+            ;
+        }
+    }
+}
+
+/// A gate's output depends on the bits its arguments depend on.
+proof fn lemma_same_gate(
+    cv: Seq<Option<bool>>,
+    c: Cert,
+    def: Seq<usize>,
+    inpos: Seq<usize>,
+    wn: nat,
+    nblocks: u64,
+    k: int,
+    ma: u64,
+    mb: u64,
+    mc: u64,
+    md: u64,
+)
+    requires
+        clean(c, def, inpos, cv.len()),
+        gates_pre(c, cv.len()),
+        0 <= k < c.gates.len(),
+        same_out(cv, c, wn, nblocks, c.gates@[k].a as int, ma),
+        same_out(cv, c, wn, nblocks, c.gates@[k].b as int, mb),
+        same_out(cv, c, wn, nblocks, c.gates@[k].c as int, mc),
+        same_out(cv, c, wn, nblocks, c.gates@[k].d as int, md),
+    ensures
+        same_out(cv, c, wn, nblocks, c.gates@[k].out as int, ma | mb | mc | md),
+{
+    let g = c.gates@[k];
+    let y = g.out as int;
+    let m = ma | mb | mc | md;
+    assert forall|b0: u64, b1: u64, u: int, j: u64|
+        #![trigger fin(cv, c, wn, b0, u, j)[y], fin(cv, c, wn, b1, u, j)[y]]
+        b0 < nblocks && b1 < nblocks && 0 <= u < wn && j < 64 && (b0 ^ b1) & m == 0 implies fin(cv, c, wn, b0, u, j)[y]
+        == fin(cv, c, wn, b1, u, j)[y] by {
+        let x = b0 ^ b1;
+        assert(x & ma == 0 && x & mb == 0 && x & mc == 0 && x & md == 0) by (bit_vector)
+            requires
+                x & (ma | mb | mc | md) == 0,
+        ;
+        lemma_gate_final(cv, c, def, inpos, word_pat(wnum(b0, wn, u), j), k);
+        lemma_gate_final(cv, c, def, inpos, word_pat(wnum(b1, wn, u), j), k);
+        assert(fin(cv, c, wn, b0, u, j)[g.a as int] == fin(cv, c, wn, b1, u, j)[g.a as int]);
+        assert(fin(cv, c, wn, b0, u, j)[g.b as int] == fin(cv, c, wn, b1, u, j)[g.b as int]);
+        assert(fin(cv, c, wn, b0, u, j)[g.c as int] == fin(cv, c, wn, b1, u, j)[g.c as int]);
+        assert(fin(cv, c, wn, b0, u, j)[g.d as int] == fin(cv, c, wn, b1, u, j)[g.d as int]);
+    }
+}
+
+/// What a sweep from block to block needs, where the certificate allows
+/// it: for each variable its one gate and its one place among the inputs,
+/// and the bits of the block number it depends on.  The first component is
+/// false where the certificate is not clean; the sweep then evaluates every
+/// gate at every block.
+fn inc_plan(cv: &Vec<Option<bool>>, c: &Cert, Ghost(wn): Ghost<usize>, lw: usize, Ghost(nblocks): Ghost<u64>) -> (r: (
+    bool,
+    Vec<usize>,
+    Vec<usize>,
+    Vec<u64>,
+))
+    requires
+        c.inputs.len() <= 62,
+        forall|k: int| #![trigger c.inputs@[k]] 0 <= k < c.inputs.len() ==> (c.inputs@[k] as int) < cv.len(),
+        gates_pre(*c, cv.len() as nat),
+        lw <= 6,
+        wn as nat == pow2(lw as nat),
+        (nblocks as nat) * (wn as nat) <= 0x100_0000_0000_0000,
+    ensures
+        r.0 ==> inc_ok(cv@, *c, r.1@, r.2@, r.3@, wn as nat, nblocks),
+{
+    let nv1 = cv.len();
+    let ng = c.gates.len();
+    let n = c.inputs.len();
+    let mut def: Vec<usize> = Vec::new();
+    let mut inpos: Vec<usize> = Vec::new();
+    let mut bdep: Vec<u64> = Vec::new();
+    let mut y: usize = 0;
+    while y < nv1
+        invariant
+            y <= nv1,
+            def@.len() == y,
+            inpos@.len() == y,
+            bdep@.len() == y,
+            forall|z: int| 0 <= z < y ==> (#[trigger] def@[z]) == ng,
+            forall|z: int| 0 <= z < y ==> (#[trigger] inpos@[z]) == n,
+            forall|z: int| 0 <= z < y ==> (#[trigger] bdep@[z]) == 0,
+        decreases nv1 - y,
+    {
+        def.push(ng);
+        inpos.push(n);
+        bdep.push(0);
+        y += 1;
+    }
+    // the one gate of each output: an output of two gates ends it
+    let mut k: usize = 0;
+    while k < ng
+        invariant
+            k <= ng,
+            ng == c.gates.len(),
+            def@.len() == nv1,
+            gates_pre(*c, nv1 as nat),
+            forall|m: int| #![trigger c.gates@[m]] 0 <= m < k ==> def@[c.gates@[m].out as int] == m,
+            forall|z: int| 0 <= z < nv1 ==> (#[trigger] def@[z]) == ng || def@[z] < k,
+            forall|z: int| 0 <= z < nv1 && (#[trigger] def@[z]) < ng ==> c.gates@[def@[z] as int].out == z,
+        decreases ng - k,
+    {
+        let o = c.gates[k].out;
+        assert(c.gates@[k as int].out == o);
+        if def[o] != ng {
+            return (false, def, inpos, bdep);
+        }
+        def.set(o, k);
+        k += 1;
+    }
+    // no gate reads the output of itself or of a later gate
+    k = 0;
+    while k < ng
+        invariant
+            k <= ng,
+            ng == c.gates.len(),
+            def@.len() == nv1,
+            gates_pre(*c, nv1 as nat),
+            forall|m: int|
+                #![trigger c.gates@[m]]
+                0 <= m < k ==> settled(def@, ng as nat, c.gates@[m].a, m) && settled(def@, ng as nat, c.gates@[m].b, m)
+                    && settled(def@, ng as nat, c.gates@[m].c, m) && settled(def@, ng as nat, c.gates@[m].d, m),
+        decreases ng - k,
+    {
+        let g = &c.gates[k];
+        assert(c.gates@[k as int] == *g);
+        let (da, db, dc, dd) = (def[g.a], def[g.b], def[g.c], def[g.d]);
+        if !((da == ng || da < k) && (db == ng || db < k) && (dc == ng || dc < k) && (dd == ng || dd < k)) {
+            return (false, def, inpos, bdep);
+        }
+        k += 1;
+    }
+    // the one place of each input: an input twice, or one that is a gate's output, ends it
+    let mut q: usize = 0;
+    while q < n
+        invariant
+            q <= n,
+            n == c.inputs.len(),
+            def@.len() == nv1,
+            inpos@.len() == nv1,
+            forall|kk: int| #![trigger c.inputs@[kk]] 0 <= kk < c.inputs.len() ==> (c.inputs@[kk] as int) < nv1,
+            forall|m: int|
+                #![trigger c.inputs@[m]]
+                0 <= m < q ==> inpos@[c.inputs@[m] as int] == m && def@[c.inputs@[m] as int] == ng,
+            forall|z: int| 0 <= z < nv1 ==> (#[trigger] inpos@[z]) == n || inpos@[z] < q,
+            forall|z: int| 0 <= z < nv1 && (#[trigger] inpos@[z]) < n ==> c.inputs@[inpos@[z] as int] == z,
+        decreases n - q,
+    {
+        let x = c.inputs[q];
+        assert(c.inputs@[q as int] == x);
+        if inpos[x] != n || def[x] != ng {
+            return (false, def, inpos, bdep);
+        }
+        inpos.set(x, q);
+        q += 1;
+    }
+    assert(clean(*c, def@, inpos@, nv1 as nat));
+    // the bits of the block number each variable depends on: none for a
+    // variable that is neither an input nor an output
+    proof {
+        assert forall|z: int| 0 <= z < nv1 && def@[z] == ng && inpos@[z] == n implies same_out(
+            cv@,
+            *c,
+            wn as nat,
+            nblocks,
+            z,
+            #[trigger] bdep@[z],
+        ) by {
+            lemma_same_free(cv@, *c, def@, inpos@, wn as nat, nblocks, z, bdep@[z]);
+        }
+    }
+    // an input that is a bit of the block number: that bit
+    q = 0;
+    while q < n
+        invariant
+            q <= n,
+            n == c.inputs.len(),
+            n <= 62,
+            lw <= 6,
+            wn as nat == pow2(lw as nat),
+            (nblocks as nat) * (wn as nat) <= 0x100_0000_0000_0000,
+            cv@.len() == nv1,
+            bdep@.len() == nv1,
+            gates_pre(*c, nv1 as nat),
+            clean(*c, def@, inpos@, nv1 as nat),
+            forall|kk: int| #![trigger c.inputs@[kk]] 0 <= kk < c.inputs.len() ==> (c.inputs@[kk] as int) < nv1,
+            forall|z: int|
+                0 <= z < nv1 && def@[z] == ng && (inpos@[z] == n || inpos@[z] < q) ==> same_out(
+                    cv@,
+                    *c,
+                    wn as nat,
+                    nblocks,
+                    z,
+                    #[trigger] bdep@[z],
+                ),
+        decreases n - q,
+    {
+        let x = c.inputs[q];
+        assert(c.inputs@[q as int] == x);
+        let m: u64 = if q >= 6 + lw {
+            1u64 << ((q - 6 - lw) as u64)
+        } else {
+            0
+        };
+        proof {
+            lemma_same_input(cv@, *c, def@, inpos@, wn as nat, lw as nat, nblocks, q as int, m);
+            assert(inpos@[x as int] == q);
+        }
+        bdep.set(x, m);
+        q += 1;
+    }
+    // a gate's output: the bits of its arguments
+    k = 0;
+    while k < ng
+        invariant
+            k <= ng,
+            ng == c.gates.len(),
+            n == c.inputs.len(),
+            cv@.len() == nv1,
+            bdep@.len() == nv1,
+            gates_pre(*c, nv1 as nat),
+            clean(*c, def@, inpos@, nv1 as nat),
+            forall|z: int|
+                0 <= z < nv1 && (def@[z] == ng || def@[z] < k) ==> same_out(
+                    cv@,
+                    *c,
+                    wn as nat,
+                    nblocks,
+                    z,
+                    #[trigger] bdep@[z],
+                ),
+        decreases ng - k,
+    {
+        let g = &c.gates[k];
+        assert(c.gates@[k as int] == *g);
+        let m = bdep[g.a] | bdep[g.b] | bdep[g.c] | bdep[g.d];
+        proof {
+            assert(settled(def@, ng as nat, g.a, k as int) && settled(def@, ng as nat, g.b, k as int) && settled(
+                def@,
+                ng as nat,
+                g.c,
+                k as int,
+            ) && settled(def@, ng as nat, g.d, k as int));
+            lemma_same_gate(
+                cv@,
+                *c,
+                def@,
+                inpos@,
+                wn as nat,
+                nblocks,
+                k as int,
+                bdep@[g.a as int],
+                bdep@[g.b as int],
+                bdep@[g.c as int],
+                bdep@[g.d as int],
+            );
+            assert(def@[g.out as int] == k);
+        }
+        bdep.set(g.out, m);
+        k += 1;
+    }
+    (true, def, inpos, bdep)
+}
+
 /// What the sweep prepares once: the gates' plans, the variables it writes
 /// and the shape of a block.
 pub struct Plan {
@@ -2241,6 +3145,15 @@ pub struct Plan {
     pub nblocks: u64,
     /// The bits of a word that are patterns.
     pub valid: u64,
+    /// Whether the sweep may go from block to block.  If it may, the next
+    /// three say how.
+    pub inc: bool,
+    /// For each variable the one gate whose output it is, or the number of gates.
+    pub def: Vec<usize>,
+    /// For each variable its one place among the inputs, or their number.
+    pub inpos: Vec<usize>,
+    /// For each variable the bits of the block number it depends on.
+    pub bdep: Vec<u64>,
 }
 
 /// The plan fits the certificate.
@@ -2256,6 +3169,7 @@ pub open spec fn plan_ok(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, p: Pl
     &&& gates_pre(c, cv.len())
     &&& plans_ok(p.ms@, p.kinds@, c)
     &&& dirty_ok(p.dirty@, c, cv.len())
+    &&& p.inc ==> inc_ok(cv, c, p.def@, p.inpos@, p.bdep@, p.wn as nat, p.nblocks)
 }
 
 /// Every pattern of the blocks `lo` up to `hi` makes some test clause false.
@@ -2267,6 +3181,35 @@ pub open spec fn range_covered(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert,
             c,
             pat,
         )
+}
+
+/// A block is 2^`lw` words of 64 patterns a variable, for `n` inputs and
+/// `nv1` variables: 64 words where there are inputs for them and at most
+/// 2^18 variables, 16 words up to 2^22 variables, one word above.
+pub fn block_lw(nv1: usize, n: usize) -> (lw: usize)
+    ensures
+        lw <= 6,
+        n >= 6 ==> lw <= n - 6,
+        n < 6 ==> lw == 0,
+        lw > 0 ==> nv1 <= 0x40_0000,
+        lw > 4 ==> nv1 <= 0x4_0000,
+{
+    let lmax: usize = if nv1 <= 0x4_0000 {
+        6
+    } else if nv1 <= 0x40_0000 {
+        4
+    } else {
+        0
+    };
+    if n >= 6 {
+        if n - 6 < lmax {
+            n - 6
+        } else {
+            lmax
+        }
+    } else {
+        0
+    }
 }
 
 /// The sweep's plan for a certificate.
@@ -2320,22 +3263,7 @@ fn sweep_plan(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (p: Plan)
         i += 1;
     }
     // the block: wn words of 64 patterns a variable
-    let lmax: usize = if nv1 <= 0x4_0000 {
-        6
-    } else if nv1 <= 0x40_0000 {
-        4
-    } else {
-        0
-    };
-    let lw: usize = if n >= 6 {
-        if n - 6 < lmax {
-            n - 6
-        } else {
-            lmax
-        }
-    } else {
-        0
-    };
+    let lw: usize = block_lw(nv1, n);
     let wn: usize = if lw == 0 {
         1
     } else if lw == 1 {
@@ -2431,7 +3359,8 @@ fn sweep_plan(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (p: Plan)
             assert(nblocks == 1 && wn == 1);
         }
     }
-    Plan { ms, kinds, dirty, wn, nblocks, valid }
+    let (inc, def, inpos, bdep) = inc_plan(cv, c, Ghost(wn), lw, Ghost(nblocks));
+    Plan { ms, kinds, dirty, wn, nblocks, valid, inc, def, inpos, bdep }
 }
 
 /// The signal words fit the plan, and a word that is not its variable's base
@@ -2511,7 +3440,717 @@ fn signals(cv: &Vec<Option<bool>>, p: &Plan) -> (s: Vec<u64>)
     s
 }
 
-/// The blocks `lo` up to `hi` of the sweep, on the signal words `s`.
+/// On the way from block `b0` to block `b1`, variable `y` is still to be
+/// brought to `b1`: it is the output of a gate from `k` on, or an input from
+/// place `qi` on.
+pub open spec fn stale(def: Seq<usize>, inpos: Seq<usize>, ng: nat, n: nat, y: int, qi: nat, k: nat) -> bool {
+    (def[y] < ng && k <= def[y]) || (inpos[y] < n && qi <= inpos[y])
+}
+
+/// The words hold block `b0`'s values of the variables still to be brought
+/// to block `b1`, and block `b1`'s values of the others.
+pub open spec fn holds_mix(
+    s: Seq<u64>,
+    cv: Seq<Option<bool>>,
+    c: Cert,
+    def: Seq<usize>,
+    inpos: Seq<usize>,
+    wn: nat,
+    nv1: nat,
+    b0: u64,
+    b1: u64,
+    qi: nat,
+    k: nat,
+) -> bool {
+    forall|y: int, u: int, j: u64|
+        0 <= y < nv1 && 0 <= u < wn && j < 64 ==> #[trigger] wbit(at(s, wn, y, u), j) == fin(
+            cv,
+            c,
+            wn,
+            if stale(def, inpos, c.gates.len() as nat, c.inputs.len() as nat, y, qi, k) {
+                b0
+            } else {
+                b1
+            },
+            u,
+            j,
+        )[y]
+}
+
+/// The words of input `q`, variable `x`, in block `b`.
+#[allow(unused_variables)]  // parameters and bindings the proofs read; erased in a cargo build
+fn input_row(s: &mut Vec<u64>, x: usize, q: usize, b: u64, wn: usize, nv1: usize, Ghost(nblocks): Ghost<u64>)
+    requires
+        old(s)@.len() == nv1 * wn,
+        1 <= wn <= 64,
+        x < nv1,
+        q < 62,
+        b < nblocks,
+        (nblocks as nat) * (wn as nat) <= 0x100_0000_0000_0000,
+    ensures
+        final(s)@.len() == nv1 * wn,
+        forall|y: int, u: int|
+            0 <= y < nv1 && 0 <= u < wn && y != x ==> #[trigger] at(final(s)@, wn as nat, y, u) == at(
+                old(s)@,
+                wn as nat,
+                y,
+                u,
+            ),
+        forall|u: int, j: u64|
+            0 <= u < wn && j < 64 ==> #[trigger] wbit(at(final(s)@, wn as nat, x as int, u), j) == bit(
+                word_pat(wnum(b, wn as nat, u), j),
+                q as nat,
+            ),
+{
+    let ghost s0 = s@;
+    let mut t: usize = 0;
+    while t < wn
+        invariant
+            t <= wn,
+            1 <= wn <= 64,
+            x < nv1,
+            q < 62,
+            b < nblocks,
+            (nblocks as nat) * (wn as nat) <= 0x100_0000_0000_0000,
+            s0.len() == nv1 * wn,
+            s@.len() == nv1 * wn,
+            forall|y: int, u: int|
+                0 <= y < nv1 && 0 <= u < wn && y != x ==> #[trigger] at(s@, wn as nat, y, u) == at(s0, wn as nat, y, u),
+            forall|u: int, j: u64|
+                0 <= u < t && j < 64 ==> #[trigger] wbit(at(s@, wn as nat, x as int, u), j) == bit(
+                    word_pat(wnum(b, wn as nat, u), j),
+                    q as nat,
+                ),
+        decreases wn - t,
+    {
+        let slen = s.len();
+        proof {
+            lemma_idx(nv1 as nat, wn as nat, x as int, t as int);
+            assert((b as nat) * (wn as nat) + (t as nat) < (nblocks as nat) * (wn as nat)) by (nonlinear_arith)
+                requires
+                    b < nblocks,
+                    t < wn,
+            ;
+        }
+        let w = b * (wn as u64) + (t as u64);
+        assert(w == wnum(b, wn as nat, t as int));
+        let word = input_word(q as u64, w);
+        let ghost sp = s@;
+        s.set(x * wn + t, word);
+        proof {
+            assert forall|y: int, u: int| 0 <= y < nv1 && 0 <= u < wn && y != x implies #[trigger] at(
+                s@,
+                wn as nat,
+                y,
+                u,
+            ) == at(s0, wn as nat, y, u) by {
+                lemma_at_set(sp, wn as nat, nv1 as nat, x as int, t as int, word, y, u);
+            }
+            assert forall|u: int, j: u64| 0 <= u < t + 1 && j < 64 implies #[trigger] wbit(
+                at(s@, wn as nat, x as int, u),
+                j,
+            ) == bit(word_pat(wnum(b, wn as nat, u), j), q as nat) by {
+                lemma_at_set(sp, wn as nat, nv1 as nat, x as int, t as int, word, x as int, u);
+            }
+        }
+        t += 1;
+    }
+}
+
+/// At the start of the way from block `b0` to block `b1` every input and
+/// every output is still to be brought over, and the other variables have
+/// the same value in both blocks.
+proof fn lemma_mix_start(
+    s: Seq<u64>,
+    cv: Seq<Option<bool>>,
+    c: Cert,
+    def: Seq<usize>,
+    inpos: Seq<usize>,
+    wn: nat,
+    nv1: nat,
+    nblocks: u64,
+    b0: u64,
+    b1: u64,
+)
+    requires
+        cv.len() == nv1,
+        clean(c, def, inpos, nv1),
+        gates_pre(c, nv1),
+        b0 < nblocks,
+        b1 < nblocks,
+        holds_gates(s, cv, c, wn, nv1, b0, c.gates.len() as nat),
+    ensures
+        holds_mix(s, cv, c, def, inpos, wn, nv1, b0, b1, 0, 0),
+{
+    let ng = c.gates.len() as nat;
+    let n = c.inputs.len() as nat;
+    assert forall|y: int, u: int, j: u64| 0 <= y < nv1 && 0 <= u < wn && j < 64 implies #[trigger] wbit(
+        at(s, wn, y, u),
+        j,
+    ) == fin(
+        cv,
+        c,
+        wn,
+        if stale(def, inpos, ng, n, y, 0, 0) {
+            b0
+        } else {
+            b1
+        },
+        u,
+        j,
+    )[y] by {
+        assert(wbit(at(s, wn, y, u), j) == fin(cv, c, wn, b0, u, j)[y]);
+        if !stale(def, inpos, ng, n, y, 0, 0) {
+            lemma_same_free(cv, c, def, inpos, wn, nblocks, y, 0);
+            assert((b0 ^ b1) & 0u64 == 0u64) by (bit_vector);
+            assert(fin(cv, c, wn, b0, u, j)[y] == fin(cv, c, wn, b1, u, j)[y]);
+        }
+    }
+}
+
+/// Input `q` is brought over: its words are written for block `b1`, or
+/// they are left where it does not depend on a bit that differs.
+proof fn lemma_mix_input(
+    s0: Seq<u64>,
+    s1: Seq<u64>,
+    cv: Seq<Option<bool>>,
+    c: Cert,
+    def: Seq<usize>,
+    inpos: Seq<usize>,
+    wn: nat,
+    nv1: nat,
+    nblocks: u64,
+    b0: u64,
+    b1: u64,
+    q: nat,
+    m: u64,
+    written: bool,
+)
+    requires
+        cv.len() == nv1,
+        clean(c, def, inpos, nv1),
+        gates_pre(c, nv1),
+        forall|k: int| #![trigger c.inputs@[k]] 0 <= k < c.inputs.len() ==> (c.inputs@[k] as int) < nv1,
+        q < c.inputs.len(),
+        b0 < nblocks,
+        b1 < nblocks,
+        holds_mix(s0, cv, c, def, inpos, wn, nv1, b0, b1, q, 0),
+        forall|y: int, u: int|
+            0 <= y < nv1 && 0 <= u < wn && y != c.inputs@[q as int] ==> #[trigger] at(s1, wn, y, u) == at(s0, wn, y, u),
+        written ==> forall|u: int, j: u64|
+            0 <= u < wn && j < 64 ==> #[trigger] wbit(at(s1, wn, c.inputs@[q as int] as int, u), j) == bit(
+                word_pat(wnum(b1, wn, u), j),
+                q,
+            ),
+        !written ==> s1 == s0 && same_out(cv, c, wn, nblocks, c.inputs@[q as int] as int, m) && (b0 ^ b1) & m == 0,
+    ensures
+        holds_mix(s1, cv, c, def, inpos, wn, nv1, b0, b1, q + 1, 0),
+{
+    let ng = c.gates.len() as nat;
+    let n = c.inputs.len() as nat;
+    let x = c.inputs@[q as int] as int;
+    assert(inpos[x] == q);
+    assert(def[x] == ng);
+    lemma_clean_distinct(c, def, inpos, nv1);
+    assert forall|y: int, u: int, j: u64| 0 <= y < nv1 && 0 <= u < wn && j < 64 implies #[trigger] wbit(
+        at(s1, wn, y, u),
+        j,
+    ) == fin(
+        cv,
+        c,
+        wn,
+        if stale(def, inpos, ng, n, y, q + 1, 0) {
+            b0
+        } else {
+            b1
+        },
+        u,
+        j,
+    )[y] by {
+        assert(wbit(at(s0, wn, y, u), j) == fin(
+            cv,
+            c,
+            wn,
+            if stale(def, inpos, ng, n, y, q, 0) {
+                b0
+            } else {
+                b1
+            },
+            u,
+            j,
+        )[y]);
+        if y == x {
+            if written {
+                let p1 = word_pat(wnum(b1, wn, u), j);
+                lemma_free_final(cv, c, def, inpos, p1, y);
+                lemma_input_val(base_vals(cv), c.inputs@, p1, n, q as int);
+            } else {
+                assert(fin(cv, c, wn, b0, u, j)[y] == fin(cv, c, wn, b1, u, j)[y]);
+            }
+        } else {
+            assert(at(s1, wn, y, u) == at(s0, wn, y, u));
+            if inpos[y] == q {
+                assert(c.inputs@[inpos[y] as int] == y);
+            }
+        }
+    }
+}
+
+/// Writing the words of input `q` writes a variable the sweep may write.
+proof fn lemma_input_dirty(
+    s0: Seq<u64>,
+    s1: Seq<u64>,
+    cv: Seq<Option<bool>>,
+    c: Cert,
+    dirty: Seq<usize>,
+    wn: nat,
+    nv1: nat,
+    q: nat,
+)
+    requires
+        q < c.inputs.len(),
+        dirty_ok(dirty, c, nv1),
+        writes_dirty(s0, cv, dirty, wn, nv1),
+        forall|y: int, u: int|
+            0 <= y < nv1 && 0 <= u < wn && y != c.inputs@[q as int] ==> #[trigger] at(s1, wn, y, u) == at(s0, wn, y, u),
+    ensures
+        writes_dirty(s1, cv, dirty, wn, nv1),
+{
+    assert forall|y: int, u: int| 0 <= y < nv1 && 0 <= u < wn && #[trigger] at(s1, wn, y, u) != base_word(
+        cv[y],
+    ) implies exists|r: int| 0 <= r < dirty.len() && dirty[r] == y by {
+        if y == c.inputs@[q as int] as int {
+            assert(dirty[q as int] == c.inputs@[q as int]);
+        } else {
+            assert(at(s1, wn, y, u) == at(s0, wn, y, u));
+        }
+    }
+}
+
+/// Gate `k` is brought over: it is evaluated on its arguments, which are
+/// brought over already, or its words are left where it does not depend on
+/// a bit that differs.
+proof fn lemma_mix_gate(
+    s0: Seq<u64>,
+    s1: Seq<u64>,
+    cv: Seq<Option<bool>>,
+    c: Cert,
+    def: Seq<usize>,
+    inpos: Seq<usize>,
+    wn: nat,
+    nv1: nat,
+    nblocks: u64,
+    b0: u64,
+    b1: u64,
+    k: nat,
+    m: u64,
+    evaluated: bool,
+)
+    requires
+        cv.len() == nv1,
+        clean(c, def, inpos, nv1),
+        gates_pre(c, nv1),
+        k < c.gates.len(),
+        b0 < nblocks,
+        b1 < nblocks,
+        holds_mix(s0, cv, c, def, inpos, wn, nv1, b0, b1, c.inputs.len() as nat, k),
+        evaluated ==> row_done(s0, s1, wn, nv1, c.gates@[k as int]),
+        !evaluated ==> s1 == s0 && same_out(cv, c, wn, nblocks, c.gates@[k as int].out as int, m) && (b0 ^ b1) & m
+            == 0,
+    ensures
+        holds_mix(s1, cv, c, def, inpos, wn, nv1, b0, b1, c.inputs.len() as nat, k + 1),
+{
+    let ng = c.gates.len() as nat;
+    let n = c.inputs.len() as nat;
+    let g = c.gates@[k as int];
+    let o = g.out as int;
+    assert(def[o] == k);
+    assert(settled(def, ng, g.a, k as int) && settled(def, ng, g.b, k as int) && settled(def, ng, g.c, k as int)
+        && settled(def, ng, g.d, k as int));
+    assert forall|y: int, u: int, j: u64| 0 <= y < nv1 && 0 <= u < wn && j < 64 implies #[trigger] wbit(
+        at(s1, wn, y, u),
+        j,
+    ) == fin(
+        cv,
+        c,
+        wn,
+        if stale(def, inpos, ng, n, y, n, k + 1) {
+            b0
+        } else {
+            b1
+        },
+        u,
+        j,
+    )[y] by {
+        assert(wbit(at(s0, wn, y, u), j) == fin(
+            cv,
+            c,
+            wn,
+            if stale(def, inpos, ng, n, y, n, k) {
+                b0
+            } else {
+                b1
+            },
+            u,
+            j,
+        )[y]);
+        if y == o {
+            if evaluated {
+                let p1 = word_pat(wnum(b1, wn, u), j);
+                lemma_gate_final(cv, c, def, inpos, p1, k as int);
+                assert(!stale(def, inpos, ng, n, g.a as int, n, k));
+                assert(!stale(def, inpos, ng, n, g.b as int, n, k));
+                assert(!stale(def, inpos, ng, n, g.c as int, n, k));
+                assert(!stale(def, inpos, ng, n, g.d as int, n, k));
+                assert(wbit(at(s0, wn, g.a as int, u), j) == fin(cv, c, wn, b1, u, j)[g.a as int]);
+                assert(wbit(at(s0, wn, g.b as int, u), j) == fin(cv, c, wn, b1, u, j)[g.b as int]);
+                assert(wbit(at(s0, wn, g.c as int, u), j) == fin(cv, c, wn, b1, u, j)[g.c as int]);
+                assert(wbit(at(s0, wn, g.d as int, u), j) == fin(cv, c, wn, b1, u, j)[g.d as int]);
+            } else {
+                assert(fin(cv, c, wn, b0, u, j)[y] == fin(cv, c, wn, b1, u, j)[y]);
+            }
+        } else {
+            if evaluated {
+                assert(at(s1, wn, y, u) == at(s0, wn, y, u));
+            }
+            if def[y] == k {
+                assert(c.gates@[def[y] as int].out == y);
+            }
+        }
+    }
+}
+
+/// At the end of the way every variable is brought over.
+proof fn lemma_mix_end(
+    s: Seq<u64>,
+    cv: Seq<Option<bool>>,
+    c: Cert,
+    def: Seq<usize>,
+    inpos: Seq<usize>,
+    wn: nat,
+    nv1: nat,
+    b0: u64,
+    b1: u64,
+)
+    requires
+        clean(c, def, inpos, nv1),
+        holds_mix(s, cv, c, def, inpos, wn, nv1, b0, b1, c.inputs.len() as nat, c.gates.len() as nat),
+    ensures
+        holds_gates(s, cv, c, wn, nv1, b1, c.gates.len() as nat),
+{
+    let ng = c.gates.len() as nat;
+    let n = c.inputs.len() as nat;
+    assert forall|y: int, u: int, j: u64| 0 <= y < nv1 && 0 <= u < wn && j < 64 implies #[trigger] wbit(
+        at(s, wn, y, u),
+        j,
+    ) == st_gates(cv, c.inputs@, c.gates@, wnum(b1, wn, u), j, ng)[y] by {
+        assert(!stale(def, inpos, ng, n, y, n, ng));
+        assert(wbit(at(s, wn, y, u), j) == fin(
+            cv,
+            c,
+            wn,
+            if stale(def, inpos, ng, n, y, n, ng) {
+                b0
+            } else {
+                b1
+            },
+            u,
+            j,
+        )[y]);
+    }
+}
+
+/// From block `b0`, whose values the words hold, to block `b1`.  An input
+/// is written again, and a gate evaluated again, where it depends on a bit
+/// in which the two block numbers differ; the gates in their order.  Every
+/// other word holds block `b1`'s value already.
+// Not inlined: see `restore`.
+#[inline(never)]
+#[allow(unused_variables)]  // parameters and bindings the proofs read; erased in a cargo build
+fn block_next(s: &mut Vec<u64>, c: &Cert, cv: &Vec<Option<bool>>, p: &Plan, b0: u64, b1: u64)
+    requires
+        old(s)@.len() == cv.len() * p.wn,
+        1 <= p.wn <= 64,
+        c.inputs.len() <= 62,
+        forall|k: int| #![trigger c.inputs@[k]] 0 <= k < c.inputs.len() ==> (c.inputs@[k] as int) < cv.len(),
+        gates_pre(*c, cv.len() as nat),
+        plans_ok(p.ms@, p.kinds@, *c),
+        dirty_ok(p.dirty@, *c, cv.len() as nat),
+        inc_ok(cv@, *c, p.def@, p.inpos@, p.bdep@, p.wn as nat, p.nblocks),
+        (p.nblocks as nat) * (p.wn as nat) <= 0x100_0000_0000_0000,
+        b0 < p.nblocks,
+        b1 < p.nblocks,
+        writes_dirty(old(s)@, cv@, p.dirty@, p.wn as nat, cv.len() as nat),
+        holds_gates(old(s)@, cv@, *c, p.wn as nat, cv.len() as nat, b0, c.gates.len() as nat),
+    ensures
+        final(s)@.len() == cv.len() * p.wn,
+        writes_dirty(final(s)@, cv@, p.dirty@, p.wn as nat, cv.len() as nat),
+        holds_gates(final(s)@, cv@, *c, p.wn as nat, cv.len() as nat, b1, c.gates.len() as nat),
+{
+    let nv1 = cv.len();
+    let wn = p.wn;
+    let n = c.inputs.len();
+    let ng = c.gates.len();
+    let d = b0 ^ b1;
+    proof {
+        lemma_mix_start(s@, cv@, *c, p.def@, p.inpos@, wn as nat, nv1 as nat, p.nblocks, b0, b1);
+    }
+    // the inputs
+    let mut q: usize = 0;
+    while q < n
+        invariant
+            q <= n,
+            n == c.inputs.len(),
+            nv1 == cv@.len(),
+            wn == p.wn,
+            1 <= wn <= 64,
+            n <= 62,
+            d == b0 ^ b1,
+            b0 < p.nblocks,
+            b1 < p.nblocks,
+            (p.nblocks as nat) * (wn as nat) <= 0x100_0000_0000_0000,
+            forall|k: int| #![trigger c.inputs@[k]] 0 <= k < c.inputs.len() ==> (c.inputs@[k] as int) < nv1,
+            gates_pre(*c, nv1 as nat),
+            dirty_ok(p.dirty@, *c, nv1 as nat),
+            inc_ok(cv@, *c, p.def@, p.inpos@, p.bdep@, wn as nat, p.nblocks),
+            s@.len() == nv1 * wn,
+            writes_dirty(s@, cv@, p.dirty@, wn as nat, nv1 as nat),
+            holds_mix(s@, cv@, *c, p.def@, p.inpos@, wn as nat, nv1 as nat, b0, b1, q as nat, 0),
+        decreases n - q,
+    {
+        let x = c.inputs[q];
+        assert(c.inputs@[q as int] == x);
+        let ghost sq = s@;
+        let mx = p.bdep[x];
+        let dx = d & mx;
+        if dx != 0 {
+            input_row(s, x, q, b1, wn, nv1, Ghost(p.nblocks));
+        }
+        proof {
+            assert(same_out(cv@, *c, wn as nat, p.nblocks, x as int, p.bdep@[x as int]));
+            lemma_mix_input(
+                sq,
+                s@,
+                cv@,
+                *c,
+                p.def@,
+                p.inpos@,
+                wn as nat,
+                nv1 as nat,
+                p.nblocks,
+                b0,
+                b1,
+                q as nat,
+                mx,
+                dx != 0,
+            );
+            lemma_input_dirty(sq, s@, cv@, *c, p.dirty@, wn as nat, nv1 as nat, q as nat);
+        }
+        q += 1;
+    }
+    // the gates
+    let mut k: usize = 0;
+    while k < ng
+        invariant
+            k <= ng,
+            n == c.inputs.len(),
+            ng == c.gates.len(),
+            nv1 == cv@.len(),
+            wn == p.wn,
+            1 <= wn <= 64,
+            d == b0 ^ b1,
+            b0 < p.nblocks,
+            b1 < p.nblocks,
+            gates_pre(*c, nv1 as nat),
+            plans_ok(p.ms@, p.kinds@, *c),
+            dirty_ok(p.dirty@, *c, nv1 as nat),
+            inc_ok(cv@, *c, p.def@, p.inpos@, p.bdep@, wn as nat, p.nblocks),
+            s@.len() == nv1 * wn,
+            writes_dirty(s@, cv@, p.dirty@, wn as nat, nv1 as nat),
+            holds_mix(s@, cv@, *c, p.def@, p.inpos@, wn as nat, nv1 as nat, b0, b1, n as nat, k as nat),
+        decreases ng - k,
+    {
+        let o = c.gates[k].out;
+        assert(c.gates@[k as int].out == o);
+        let ghost sk = s@;
+        let mo = p.bdep[o];
+        let dk = d & mo;
+        if dk != 0 {
+            gate_eval(s, c, &p.ms, &p.kinds, wn, nv1, k);
+            proof {
+                lemma_row_dirty(sk, s@, cv@, *c, p.dirty@, wn as nat, nv1 as nat, k as nat);
+            }
+        }
+        proof {
+            assert(same_out(cv@, *c, wn as nat, p.nblocks, o as int, p.bdep@[o as int]));
+            lemma_mix_gate(
+                sk,
+                s@,
+                cv@,
+                *c,
+                p.def@,
+                p.inpos@,
+                wn as nat,
+                nv1 as nat,
+                p.nblocks,
+                b0,
+                b1,
+                k as nat,
+                mo,
+                dk != 0,
+            );
+        }
+        k += 1;
+    }
+    proof {
+        lemma_mix_end(s@, cv@, *c, p.def@, p.inpos@, wn as nat, nv1 as nat, b0, b1);
+    }
+}
+
+/// The Gray code of `l`.  The codes of a number and the next differ in one bit.
+pub open spec fn gray(l: u64) -> u64 {
+    l ^ (l >> 1)
+}
+
+/// The number whose Gray code is `t`.
+pub open spec fn ungray(t: u64) -> u64 {
+    let a = t ^ (t >> 1);
+    let b = a ^ (a >> 2);
+    let c = b ^ (b >> 4);
+    let d = c ^ (c >> 8);
+    let e = d ^ (d >> 16);
+    e ^ (e >> 32)
+}
+
+/// The Gray code of a number below 2^j is below 2^j.
+proof fn lemma_gray_lt(l: u64, j: u64)
+    requires
+        j < 64,
+        l < (1u64 << j),
+    ensures
+        gray(l) < (1u64 << j),
+{
+    assert(j < 64 && l < (1u64 << j) ==> (l ^ (l >> 1)) < (1u64 << j)) by (bit_vector);
+}
+
+/// A number below 2^j is the Gray code of a number below 2^j.
+proof fn lemma_ungray(t: u64, j: u64)
+    requires
+        j < 64,
+        t < (1u64 << j),
+    ensures
+        ungray(t) < (1u64 << j),
+        gray(ungray(t)) == t,
+{
+    let a = t ^ (t >> 1);
+    let b = a ^ (a >> 2);
+    let c = b ^ (b >> 4);
+    let d = c ^ (c >> 8);
+    let e = d ^ (d >> 16);
+    let g = e ^ (e >> 32);
+    assert(g ^ (g >> 1) == t) by (bit_vector)
+        requires
+            a == t ^ (t >> 1),
+            b == a ^ (a >> 2),
+            c == b ^ (b >> 4),
+            d == c ^ (c >> 8),
+            e == d ^ (d >> 16),
+            g == e ^ (e >> 32),
+    ;
+    assert(g < (1u64 << j)) by (bit_vector)
+        requires
+            j < 64,
+            t < (1u64 << j),
+            a == t ^ (t >> 1),
+            b == a ^ (a >> 2),
+            c == b ^ (b >> 4),
+            d == c ^ (c >> 8),
+            e == d ^ (d >> 16),
+            g == e ^ (e >> 32),
+    ;
+}
+
+/// The `l`-th block a sweep of the blocks from `lo` takes: in the order of
+/// their numbers, or in the order of the Gray codes where `g`.
+pub open spec fn visit(lo: u64, g: bool, l: u64) -> u64 {
+    if g {
+        (lo + gray(l)) as u64
+    } else {
+        (lo + l) as u64
+    }
+}
+
+/// Every pattern of the `l`-th block makes some test clause false.
+pub open spec fn visit_covered(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, wn: nat, lo: u64, g: bool, l: u64) -> bool {
+    range_covered(f, cv, c, wn, visit(lo, g, l), (visit(lo, g, l) + 1) as u64)
+}
+
+/// The blocks a sweep takes are all the blocks of its range: in Gray code
+/// order too, where the range has 2^j blocks.
+proof fn lemma_visit_all(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, wn: nat, lo: u64, hi: u64, g: bool, j: u64)
+    requires
+        wn >= 1,
+        lo <= hi,
+        (hi as nat) * wn <= 0x100_0000_0000_0000,
+        g ==> j < 64 && (hi - lo) as u64 == (1u64 << j),
+        forall|l: u64| l < hi - lo ==> #[trigger] visit_covered(f, cv, c, wn, lo, g, l),
+    ensures
+        range_covered(f, cv, c, wn, lo, hi),
+{
+    assert forall|pat: nat|
+        (lo as nat) * wn * 64 <= pat < (hi as nat) * wn * 64 && pat < pow2(c.inputs.len() as nat) implies #[trigger] covered(
+        f,
+        cv,
+        c,
+        pat,
+    ) by {
+        // the number of the pattern's block
+        let w: int = (wn * 64) as int;
+        let bn: int = (pat as int) / w;
+        lemma_fundamental_div_mod(pat as int, w);
+        lemma_mod_bound(pat as int, w);
+        assert(bn * w <= pat < (bn + 1) * w) by (nonlinear_arith)
+            requires
+                pat == w * bn + (pat as int) % w,
+                0 <= (pat as int) % w < w,
+        ;
+        assert(lo * w == (lo as nat) * wn * 64 && hi * w == (hi as nat) * wn * 64) by (nonlinear_arith)
+            requires
+                w == wn * 64,
+        ;
+        assert(lo <= bn < hi) by (nonlinear_arith)
+            requires
+                lo * w <= pat < hi * w,
+                bn * w <= pat < (bn + 1) * w,
+                w > 0,
+        ;
+        // where the sweep takes it
+        let t: u64 = (bn - lo) as u64;
+        let l: u64 = if g {
+            ungray(t)
+        } else {
+            t
+        };
+        if g {
+            lemma_ungray(t, j);
+        }
+        assert(l < hi - lo);
+        assert(visit(lo, g, l) == bn);
+        assert(visit_covered(f, cv, c, wn, lo, g, l));
+        assert((bn as nat) * wn * 64 <= pat < ((bn + 1) as nat) * wn * 64) by (nonlinear_arith)
+            requires
+                bn * w <= pat < (bn + 1) * w,
+                w == wn * 64,
+                bn >= 0,
+        ;
+    }
+}
+
+/// The blocks `lo` up to `hi` of the sweep, on the signal words `s`.  Where
+/// the sweep goes from block to block and the blocks are 2^j in number, it
+/// takes them in the order of the Gray codes, block `lo + (l ^ (l >> 1))`
+/// as the `l`-th: a block then differs from the one before in one bit of
+/// its number.  Otherwise it takes them in the order of their numbers.
 #[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
 fn sweep_blocks(
     f: &[Vec<i32>],
@@ -2536,11 +4175,28 @@ fn sweep_blocks(
     let wn = p.wn;
     let nblocks = p.nblocks;
     let valid = p.valid;
-    let mut bi: u64 = lo;
-    while bi < hi
+    let len: u64 = hi - lo;
+    // j: where the blocks are a power of two in number, they are 2^j
+    let mut j: u64 = 0;
+    while j < 63 && (1u64 << j) < len
         invariant
-            lo <= bi <= hi,
+            j <= 63,
+        decreases 63 - j,
+    {
+        j += 1;
+    }
+    let g: bool = p.inc && (1u64 << j) == len;
+    // the block the words hold, after the first
+    let mut prev: u64 = lo;
+    let mut li: u64 = 0;
+    while li < len
+        invariant
+            li <= len,
+            len == hi - lo,
+            lo <= hi,
             hi <= nblocks,
+            g ==> j < 64 && len == (1u64 << j),
+            g ==> p.inc,
             wn == p.wn,
             n == c.inputs.len(),
             n <= 62,
@@ -2558,27 +4214,43 @@ fn sweep_blocks(
             plans_ok(p.ms@, p.kinds@, *c),
             dirty_ok(p.dirty@, *c, nv1 as nat),
             writes_dirty(s@, cv@, p.dirty@, wn as nat, nv1 as nat),
-            forall|pat: nat|
-                (lo as nat) * (wn as nat) * 64 <= pat < (bi as nat) * (wn as nat) * 64 && pat < pow2(n as nat)
-                    ==> #[trigger] covered(f@, cv@, *c, pat),
-        decreases hi - bi,
+            nblocks == p.nblocks,
+            p.inc ==> inc_ok(cv@, *c, p.def@, p.inpos@, p.bdep@, wn as nat, nblocks),
+            li > 0 ==> prev < nblocks && holds_gates(s@, cv@, *c, wn as nat, nv1 as nat, prev, ng as nat),
+            forall|l: u64| l < li ==> #[trigger] visit_covered(f@, cv@, *c, wn as nat, lo, g, l),
+        decreases len - li,
     {
-        restore(s, cv, &p.dirty, wn, nv1);
-        block_inputs(s, c, cv, &p.dirty, wn, nv1, bi, nblocks);
-        proof {
-            assert forall|y: int, u: int, j: u64|
-                0 <= y < nv1 && 0 <= u < wn && j < 64 implies #[trigger] wbit(at(s@, wn as nat, y, u), j) == st_gates(
-                cv@,
-                c.inputs@,
-                c.gates@,
-                wnum(bi, wn as nat, u),
-                j,
-                0,
-            )[y] by {
-                assert(wbit(at(s@, wn as nat, y, u), j) == st_inputs(cv@, c.inputs@, wnum(bi, wn as nat, u), j, n as nat)[y]);
+        let bi: u64 = if g {
+            proof {
+                lemma_gray_lt(li, j);
             }
+            lo + (li ^ (li >> 1))
+        } else {
+            lo + li
+        };
+        assert(bi == visit(lo, g, li));
+        assert(lo <= bi < hi);
+        if p.inc && li > 0 {
+            // from the block before: only what depends on a bit of the block number that changed
+            block_next(s, c, cv, p, prev, bi);
+        } else {
+            restore(s, cv, &p.dirty, wn, nv1);
+            block_inputs(s, c, cv, &p.dirty, wn, nv1, bi, nblocks);
+            proof {
+                assert forall|y: int, u: int, j: u64|
+                    0 <= y < nv1 && 0 <= u < wn && j < 64 implies #[trigger] wbit(at(s@, wn as nat, y, u), j)
+                    == st_gates(cv@, c.inputs@, c.gates@, wnum(bi, wn as nat, u), j, 0)[y] by {
+                    assert(wbit(at(s@, wn as nat, y, u), j) == st_inputs(
+                        cv@,
+                        c.inputs@,
+                        wnum(bi, wn as nat, u),
+                        j,
+                        n as nat,
+                    )[y]);
+                }
+            }
+            block_gates(s, c, cv, &p.dirty, &p.ms, &p.kinds, wn, nv1, bi);
         }
-        block_gates(s, c, cv, &p.dirty, &p.ms, &p.kinds, wn, nv1, bi);
         proof {
             assert forall|q: int|
                 #![trigger c.tests@[q]]
@@ -2593,9 +4265,17 @@ fn sweep_blocks(
         proof {
             assert(((bi as nat) * (wn as nat) + (wn as nat)) * 64 == ((bi + 1) as nat) * (wn as nat) * 64)
                 by (nonlinear_arith);
-            assert((bi as nat) * (wn as nat) * 64 == ((bi as nat) * (wn as nat)) * 64) by (nonlinear_arith);
+            assert(visit_covered(f@, cv@, *c, wn as nat, lo, g, li));
         }
-        bi += 1;
+        prev = bi;
+        li += 1;
+    }
+    proof {
+        assert((hi as nat) * (wn as nat) <= (nblocks as nat) * (wn as nat)) by (nonlinear_arith)
+            requires
+                hi <= nblocks,
+        ;
+        lemma_visit_all(f@, cv@, *c, wn as nat, lo, hi, g, j);
     }
     true
 }
@@ -2724,16 +4404,24 @@ pub open spec fn bounds_ok(b: Seq<u64>, nblocks: u64) -> bool {
     &&& forall|k: int| 0 <= k < b.len() ==> #[trigger] b[k] <= nblocks
 }
 
-/// The blocks cut into chunks of equal length, about 4,096 of them, the last
-/// one shorter where the length does not divide the number of blocks.
+/// The blocks cut into chunks of equal length, the last one shorter where
+/// the length does not divide the number of blocks.  A sweep from block to
+/// block evaluates every gate at a chunk's first block, so a chunk is 64
+/// blocks at least where that leaves 64 chunks: 4,096 chunks where there
+/// are 2^18 blocks or more, chunks of 64 blocks from 4,096 blocks, and 64
+/// chunks below.
 fn chunk_bounds(nblocks: u64) -> (b: Vec<u64>)
     ensures
         bounds_ok(b@, nblocks),
 {
-    let per: u64 = if nblocks / 4096 == 0 {
-        1
-    } else {
+    let per: u64 = if nblocks / 4096 >= 64 {
         nblocks / 4096
+    } else if nblocks >= 4096 {
+        64
+    } else if nblocks >= 64 {
+        nblocks / 64
+    } else {
+        1
     };
     let mut b: Vec<u64> = Vec::new();
     b.push(0);
@@ -3337,7 +5025,8 @@ pub fn check_threads(f: &Arc<Vec<Vec<i32>>>, c: &Arc<Cert>, threads: usize) -> (
 } // verus!
 
 // ---------------------------------------------------------------------------
-// The certificate reader and the command line, not verified and not trusted
+// The certificate reader and the order of the inputs, not verified and not
+// trusted
 
 fn nat(w: &str) -> Result<u64, String> {
     parse_nat(w).ok_or_else(|| format!("not a number: {w}"))
@@ -3367,6 +5056,61 @@ fn table2(f: impl Fn(bool, bool) -> bool) -> u64 {
 
 fn clause_list(ws: &[&str]) -> Result<Vec<usize>, String> {
     ws.iter().map(|w| index(w)).collect()
+}
+
+/// Order a certificate's inputs for a sweep from block to block.
+///
+/// The first `6 + lw` inputs take their patterns inside a block and the
+/// others are the bits of the block number, the lowest bit first.  Going to
+/// the next block evaluates again the gates that depend on a bit that
+/// changed, and the lower a bit, the more often it changes.  So the inputs
+/// that the most gates depend on go inside the block, in the order the
+/// certificate has them, and the others follow with the one that the fewest
+/// gates depend on first.
+///
+/// Not verified, and nothing rests on it: [`check`] answers `true` only for
+/// an unsatisfiable formula whatever certificate it is given, so in
+/// whatever order the inputs are.  A certificate with a variable above `nv`
+/// is left as it is, for the checker to reject.
+pub fn sweep_order(c: &mut Cert) {
+    let n = c.inputs.len();
+    let Some(nv1) = c.nv.checked_add(1) else {
+        return;
+    };
+    let inner = 6 + block_lw(nv1, n);
+    if n <= inner || n > 62 {
+        return;
+    }
+    // the inputs each variable depends on: input q at bit q
+    let mut sup = vec![0u64; nv1];
+    for (q, &x) in c.inputs.iter().enumerate() {
+        match sup.get_mut(x) {
+            Some(s) => *s |= 1 << q,
+            None => return,
+        }
+    }
+    let mut dependents = vec![0usize; n];
+    for g in &c.gates {
+        let (Some(&a), Some(&b), Some(&cc), Some(&d)) = (sup.get(g.a), sup.get(g.b), sup.get(g.c), sup.get(g.d)) else {
+            return;
+        };
+        let m = a | b | cc | d;
+        match sup.get_mut(g.out) {
+            Some(s) => *s = m,
+            None => return,
+        }
+        let mut left = m;
+        while left != 0 {
+            dependents[left.trailing_zeros() as usize] += 1;
+            left &= left - 1;
+        }
+    }
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by_key(|&q| (dependents[q], q));
+    let outer = n - inner;
+    let mut block: Vec<usize> = order[outer..].to_vec();
+    block.sort_unstable();
+    c.inputs = block.iter().chain(&order[..outer]).map(|&q| c.inputs[q]).collect();
 }
 
 /// Read an ESIM certificate, version 2 of the format.

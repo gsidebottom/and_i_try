@@ -22,13 +22,14 @@ The certificate names
    variables, given by its truth table and justified by clauses of the
    formula that force `out` to the function's value under each assignment of
    the arguments;
-4. *checks*: clauses of the formula over inputs, constants and gate outputs.
+4. *test clauses*: clauses of the formula over inputs, constants and gate
+   outputs.
 
 The checker verifies the constants and the gates against the formula, then
-evaluates the gates on every input pattern and requires that some check
+evaluates the gates on every input pattern and requires that some test
 clause is false under each.  A model of the formula would fix an input
 pattern; the gates would reproduce the model's values; and the model would
-make that check clause false.
+make that test clause false.
 
 Patterns are tried `2^B` at a time: a signal is a natural number below
 `2^(2^B)` whose bit `i` is the variable's value under pattern `i` of the
@@ -69,7 +70,7 @@ structure Cert where
   inputs : List Nat
   gates : List Gate
   /-- indices of the clauses tested on every pattern -/
-  checks : List Nat
+  tests : List Nat
 
 /-! ### Constants -/
 
@@ -135,11 +136,11 @@ def markInputs : Array Bool → List Nat → Option (Array Bool)
   | d, [] => some d
   | d, v :: vs => if v < d.size then markInputs (d.setIfInBounds v true) vs else none
 
-/-- The check clauses, by index; every literal is on a variable with a value. -/
-def resolveChecks (f : Cnf) (d : Array Bool) : List Nat → Option (List Clause)
+/-- The test clauses, by index; every literal is on a variable with a value. -/
+def resolveTests (f : Cnf) (d : Array Bool) : List Nat → Option (List Clause)
   | [] => some []
   | ci :: rest =>
-    match clauseAt f ci, resolveChecks f d rest with
+    match clauseAt f ci, resolveTests f d rest with
     | some c, some cs => if c.all (fun m => m != 0 && d.getD m.natAbs false) then some (c :: cs) else none
     | _, _ => none
 
@@ -219,7 +220,7 @@ def falseMask (mask : Nat) (s : Array Nat) : Clause → Nat
   | [] => mask
   | m :: ms => (if 0 < m then rd s m.natAbs ^^^ mask else rd s m.natAbs) &&& falseMask mask s ms
 
-/-- The patterns of the block under which some check clause is false. -/
+/-- The patterns of the block under which some test clause is false. -/
 def anyFalse (mask : Nat) (s : Array Nat) : List Clause → Nat
   | [] => 0
   | c :: cs => falseMask mask s c ||| anyFalse mask s cs
@@ -244,7 +245,7 @@ def parts : Nat := 64
 are fewer inputs. -/
 def maxLogBlock : Nat := 14
 
-/-- Every pattern of block `blk` makes some check clause false. -/
+/-- Every pattern of block `blk` makes some test clause false. -/
 def blockOK (c : Cert) (cls : List Clause) (B mask : Nat) (low base : Array Nat) (blk : Nat) : Bool :=
   anyFalse mask (runGates mask (setInputs B mask low blk base c.inputs 0) c.gates) cls == mask
 
@@ -259,7 +260,7 @@ def check (f : Cnf) (c : Cert) : Bool :=
       match checkGates f cv d1 c.gates with
       | none => false
       | some d2 =>
-        match resolveChecks f d2 c.checks with
+        match resolveTests f d2 c.tests with
         | none => false
         | some cls =>
           let n := c.inputs.length

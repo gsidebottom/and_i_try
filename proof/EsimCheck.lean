@@ -21,7 +21,7 @@ cannot read.
 The certificate, one item per line (`c` lines are comments; clause indices
 count from 1 in file order):
 
-    esim 1 <nv> <inputs> <constants> <gates> <checks>
+    esim 1 <nv> <inputs> <constants> <gates> <tests>
     k <literal> <clause>                     a constant and the clause that forces it
     i <variable> ...                         inputs
     g u <table> <out> <a> <b> <c> <d> <clause> ...
@@ -33,7 +33,7 @@ count from 1 in file order):
     g b <k> <out> <a> <clause> ...           out = a xor k
     g a <out> <a> <b> <clause> ...           out = a and b, as literals: a negative
                                              number is a negated variable
-    t <clause> ...                           checks
+    t <clause> ...                           test clauses
 
 The `t`, `x`, `b` and `a` lines are short forms of `u` lines: the reader
 turns each into its table, with the unused arguments repeating `a`.
@@ -74,7 +74,7 @@ def parseEsim (text : String) : Except String Cert := do
       let mut consts : Array (Lit × Nat) := #[]
       let mut inputs : Array Nat := #[]
       let mut gates : Array Gate := #[]
-      let mut checks : Array Nat := #[]
+      let mut tests : Array Nat := #[]
       for line in rest do
         match words line with
         | ["k", l, ci] => consts := consts.push (← int l, ← nat ci)
@@ -106,12 +106,12 @@ def parseEsim (text : String) : Except String Cert := do
           gates := gates.push { out := o.natAbs, a := a.natAbs, b := b.natAbs, c := a.natAbs, d := a.natAbs,
                                 tt := table2 (fun x y => ((x ^^ na) && (y ^^ nb)) ^^ no),
                                 clauses := ← cls.mapM nat }
-        | "t" :: cls => for ci in cls do checks := checks.push (← nat ci)
+        | "t" :: cls => for ci in cls do tests := tests.push (← nat ci)
         | _ => throw s!"unknown line: {line}"
-      if inputs.size != (← nat ni) || consts.size != (← nat nk) || gates.size != (← nat ng) || checks.size != (← nat nt) then
+      if inputs.size != (← nat ni) || consts.size != (← nat nk) || gates.size != (← nat ng) || tests.size != (← nat nt) then
         throw "the header's counts do not match the lines"
-      return { nv := nv, consts := consts.toList, inputs := inputs.toList, gates := gates.toList, checks := checks.toList }
-    | _ => throw "expected the header `esim 1 <nv> <inputs> <constants> <gates> <checks>`"
+      return { nv := nv, consts := consts.toList, inputs := inputs.toList, gates := gates.toList, tests := tests.toList }
+    | _ => throw "expected the header `esim 1 <nv> <inputs> <constants> <gates> <tests>`"
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -120,7 +120,7 @@ def main (args : List String) : IO UInt32 := do
     let certText ← IO.FS.readFile certPath
     match parseCnf cnfText, parseEsim certText with
     | .ok f, .ok c =>
-      IO.println s!"c esim_check: {f.size} clauses, {c.inputs.length} inputs, {c.consts.length} constants, {c.gates.length} gates, {c.checks.length} checks"
+      IO.println s!"c esim_check: {f.size} clauses, {c.inputs.length} inputs, {c.consts.length} constants, {c.gates.length} gates, {c.tests.length} test clauses"
       (← IO.getStdout).flush
       if check f c then
         IO.println "s VERIFIED UNSAT"

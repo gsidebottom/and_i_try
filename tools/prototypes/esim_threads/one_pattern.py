@@ -6,7 +6,7 @@
 Each formula says o = AND of one literal per input, with the unit clause
 (o), so its one model is the pattern that makes every literal true.  The
 ESIM certificate offered for it names the inputs, the AND gates and the
-unit clause as the check clause: the sweep must reject it at that one
+unit clause as the test clause: the sweep must reject it at that one
 pattern, whichever thread has the pattern's block.  The control ANDs in
 the negation of the first literal, so o is never true and the certificate
 must verify.  The patterns are the first, the last, those at the ends of

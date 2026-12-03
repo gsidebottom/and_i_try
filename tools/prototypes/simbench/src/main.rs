@@ -1,6 +1,6 @@
 //! simbench: the sweep of the sim tactic on the gates of an ESIM certificate,
 //! in several forms, to compare their rates.  It evaluates the gates only
-//! (no check clauses) on a fixed number of words and prints word operations
+//! (no test clauses) on a fixed number of words and prints word operations
 //! per second and a checksum that every form must reproduce.
 //!
 //!   simbench CERT.esim WORDS_LOG2 ROUNDS FORM:LW ...

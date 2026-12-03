@@ -26,7 +26,7 @@ the patterns the checker tries: pattern number `pat M inputs`, which is bit
   of the arguments, and the bitwise operation computes that function on
   bit `i`.
 
-The checker found a check clause all of whose literals are false at bit `i`
+The checker found a test clause all of whose literals are false at bit `i`
 of the block.  By the three points they are false in `M`.  So `M` falsifies
 a clause of `f`.
 -/
@@ -449,17 +449,17 @@ theorem runGates_spec {f : Cnf} {M : Assignment} {cv : Array (Option Bool)} {i m
       exact (gateOK_sound hs hc hok).symm
     · simp at hg
 
-/-! ### Checks -/
+/-! ### Test clauses -/
 
-theorem resolveChecks_spec {f : Cnf} {d : Array Bool} :
-    ∀ (cis : List Nat) (cls : List Clause), resolveChecks f d cis = some cls →
+theorem resolveTests_spec {f : Cnf} {d : Array Bool} :
+    ∀ (cis : List Nat) (cls : List Clause), resolveTests f d cis = some cls →
       ∀ c ∈ cls, c ∈ f ∧ ∀ m ∈ c, m ≠ 0 ∧ d[m.natAbs]? = some true
   | [], cls, h, c, hc => by
-    simp [resolveChecks] at h
+    simp [resolveTests] at h
     subst h
     simp at hc
   | ci :: rest, cls, h, c, hc => by
-    unfold resolveChecks at h
+    unfold resolveTests at h
     split at h
     · rename_i c0 cs hc0 hrest
       split at h
@@ -473,7 +473,7 @@ theorem resolveChecks_spec {f : Cnf} {d : Array Bool} :
           have := hall m hm
           simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at this
           exact ⟨this.1, getD_true this.2⟩
-        · exact resolveChecks_spec rest cs hrest c hc'
+        · exact resolveTests_spec rest cs hrest c hc'
       · simp at h
     · simp at h
 
@@ -653,7 +653,7 @@ theorem check_sound (f : Cnf) (c : Cert) (h : check f c = true) : Unsatisfiable 
             rw [Nat.zero_add, inputSig_testBit]
             exact pat_testBit M c.inputs j v hj)
           have hinv2 := runGates_spec hs hconst hmask c.gates _ _ d2 hinv1 hd2
-          have hspec := resolveChecks_spec c.checks cls hcls
+          have hspec := resolveTests_spec c.tests cls hcls
           have hU := hmask
           rw [← eq_of_beq hblock] at hU
           obtain ⟨c0, hc0, hfalse⟩ :=

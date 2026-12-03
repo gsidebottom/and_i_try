@@ -212,12 +212,12 @@ def main():
                     "g a -6 -4 -5 7 8 9\ng a 4 1 2 1 2 3\ng a 5 1 3 4 5 6\n"))),
         ("miter_unforced_constant", "miter", "a made a constant by clause 2, whose other literal is not false",
          edited(m, (head, "esim 1 9 3 2 6 1"), ("k 9 20\n", "k 9 20\nk 1 2\n"))),
-        ("miter_no_check", "miter", "no check clause",
+        ("miter_no_test", "miter", "no test clause",
          edited(m, (head, "esim 1 9 3 1 6 0"), ("t 20\n", ""))),
-        ("miter_true_check", "miter", "the check clause 1, which pattern 0 satisfies",
+        ("miter_true_test", "miter", "the test clause 1, which pattern 0 satisfies",
          edited(m, ("t 20", "t 1"))),
         ("miter", "miter_bug", "the certificate of miter for the formula miter_bug", None),
-        ("miter_bug_own", "miter_bug", "the solver's lines for miter_bug_closed without the two added check clauses",
+        ("miter_bug_own", "miter_bug", "the solver's lines for miter_bug_closed without the two added test clauses",
          edited((OUT / "miter_bug_closed.esim").read_text(), ("esim 1 9 3 1 6 3", head), ("t 20 21 22", "t 20"))),
     ]
     for name, formula, what, text in rejected:

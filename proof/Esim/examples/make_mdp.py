@@ -14,7 +14,7 @@ K = 1 is unsatisfiable, K = 2 satisfiable.
 
 esim=F  write to F the certificate that reads the circuit as it was built:
         the secret bits are the inputs, every gate is a `g` line,
-        and the final unit clause is the one check."""
+        and the final unit clause is the one test clause."""
 import sys
 EQS = [((3, 5, 6), 0), ((1, 4, 7), 0), ((1, 4, 6), 0), ((2, 3, 4), 0), ((1, 5, 7), 0),
        ((1, 2, 6), 1), ((3, 4, 7), 1), ((2, 5, 8), 0), ((1, 2, 3), 0), ((1, 2, 7), 0),
@@ -58,7 +58,7 @@ for xs, o in EQS:
             gates.append(f"g t 234 {o_} {p} {d} {below} " + add([-p, o_], [-d, -below, o_], [-o_, p, d], [-o_, p, below]))
             nxt[j] = o_
     s = nxt
-check = add([-s[k + 1]])
+test = add([-s[k + 1]])
 print(f"c parity with noise: 12 equations over 8 bits, at most {k} disagreements: " + ("unsatisfiable" if k < 2 else "satisfiable"))
 print(f"p cnf {nv[0]} {len(cls)}")
 for c in cls:
@@ -69,4 +69,4 @@ if esim:
         f.write(f"esim 1 {nv[0]} 8 0 {len(gates)} 1\n")
         f.write("i 1 2 3 4 5 6 7 8\n")
         f.write("".join(g + "\n" for g in gates))
-        f.write(f"t {check}\n")
+        f.write(f"t {test}\n")

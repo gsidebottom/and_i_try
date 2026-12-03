@@ -140,7 +140,7 @@ pattern can be tried.
 
 `doc/hydra_star_satsuma_solver.pdf`, section 3.2, follows the tactic on
 worked examples, with figures and the measured cost of the sweep. It also
-gives the ESIM format line by line, the checkers' five tests, and
+gives the ESIM format line by line, the checkers' five checks, and
 certificates that pass and that fail, all in
 `doc/hydra_star_satsuma_solver_examples/`.
 
@@ -794,15 +794,15 @@ and then tries every pattern itself. It names four things.
 2. Inputs: the n variables whose 2^n patterns are tried.
 3. Gates, in evaluation order. A gate says that a variable is a function of
    up to four earlier variables, given by its truth table. It cites clauses
-   of the formula. The checker tests the gate under each of the sixteen
+   of the formula. The checker checks the gate under each of the sixteen
    assignments of its arguments: one of the cited clauses must have every
    literal false, by the arguments and the constants, except the literal
    that gives the output the function's value. XOR, buffer or inverter, and
    AND with any polarities have short forms.
-4. Checks: clauses of the formula over inputs, constants and gate outputs.
+4. Test clauses: clauses of the formula over inputs, constants and gate outputs.
 
 ```
-esim 1 <nv> <inputs> <constants> <gates> <checks>
+esim 1 <nv> <inputs> <constants> <gates> <tests>
 k <literal> <clause>                  a constant and the clause that forces it
 i <variable> ...                      inputs
 g u <table> <out> <a> <b> <c> <d> <clause> ...
@@ -812,7 +812,7 @@ g t <table> <out> <a> <b> <c> <clause> ...
 g x <k> <out> <a> <b> <clause> ...    out = a xor b xor k
 g b <k> <out> <a> <clause> ...        out = a xor k
 g a <out> <a> <b> <clause> ...        out = a and b, as literals
-t <clause> ...                        checks
+t <clause> ...                        test clauses
 ```
 
 The `1` after `esim` is the format's version number. The header has been
@@ -833,7 +833,7 @@ each into its table, with the unused arguments repeating `a`.
 
 The first word of a line is a letter: `k` a constant, and not `c`, which
 starts a comment line, `i` inputs, `g` a gate, `t` the clauses tested,
-which are the checks. The second word of a `g` line is a letter for
+which are the test clauses. The second word of a `g` line is a letter for
 the way the line states the gate's function: `t` its truth table on three
 arguments, `u`, the letter after `t`, its truth table on four, `x` XOR, `b`
 buffer, a copy of the argument or its negation, and `a` AND. The solver
@@ -841,7 +841,7 @@ writes an AND/OR gate as `g a`, an XOR on three variables as `g x`, on two
 as `g b`, and on four as `g t` with the table 150 or 105; a table gate is
 `g t` with at most three arguments and `g u` with four.
 
-The checker accepts when, under every input pattern, some check clause is
+The checker accepts when, under every input pattern, some test clause is
 false.
 
 Why it is sound. A model of the formula has values on the inputs, and those
@@ -849,7 +849,7 @@ are one of the patterns tried. The constants have the model's values,
 because the clauses that force them are true in the model. Each gate's
 output has the model's value, because its clauses are true in the model and
 force the output to the gate function of the arguments. So the evaluation
-reproduces the model, and the check clause found false under that pattern is
+reproduces the model, and the test clause found false under that pattern is
 false in the model.
 
 The checker tries the patterns 2^14 at a time. A signal is a natural number
@@ -902,7 +902,7 @@ from the construction has 22 `g t` lines: twelve XORs on four variables and
 ten table gates of the counter.
 Thirteen must be rejected: a gate with the wrong function, two tables with
 one entry flipped, a gate citing another gate's clauses, a missing input, a
-constant no clause forces, no check, a check that every pattern satisfies,
+constant no clause forces, no test clause, a test clause that every pattern satisfies,
 and five certificates for satisfiable formulas: the adder miter with a bug,
 the parity formula allowing one more disagreement, and the majority miter
 with a bug. Two of these are well formed, describe the circuit truthfully,
@@ -1054,7 +1054,7 @@ runs on the calling thread through `check`, and no thread is started.
   are patterns.
 - `sweep_blocks(lo, hi)` sweeps the blocks `lo` up to `hi` on signal words
   of its own. It is verified to ensure `range_covered(lo, hi)`: every
-  pattern of those blocks makes some check clause false.
+  pattern of those blocks makes some test clause false.
 - `sweep_threads` cuts the blocks into N ranges of equal length, the last
   with the remainder. It starts a thread for each range but the last with
   vstd's `spawn`, sweeps the last range on the calling thread, and joins
@@ -1080,7 +1080,7 @@ What the division leaves open:
   4 efficiency cores (1 December). A division in which threads take
   blocks from a shared counter would even that out. It was designed and
   not built.
-- A thread that finds a pattern no check clause excludes does not stop the
+- A thread that finds a pattern no test clause excludes does not stop the
   other threads, so a rejection can take as long as a full sweep.
 - Each thread has signal words of its own, up to 64 for each variable, so
   the memory grows with the threads: `gus-md5-08`, with 69,381 gates, takes

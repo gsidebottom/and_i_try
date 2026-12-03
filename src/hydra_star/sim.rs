@@ -136,11 +136,11 @@ pub enum EsimGate {
 }
 
 /// An ESIM certificate: the formula is a circuit with few inputs and no
-/// input pattern passes every check clause.  Text form (clause indices from
+/// input pattern passes every test clause.  Text form (clause indices from
 /// 1 in file order):
 ///
 /// ```text
-/// esim 1 <nv> <inputs> <constants> <gates> <checks>
+/// esim 1 <nv> <inputs> <constants> <gates> <tests>
 /// k <literal> <clause>                  a constant and the clause that forces it
 /// i <variable> ...                      inputs
 /// g u <table> <out> <a> <b> <c> <d> <clause> ...
@@ -150,7 +150,7 @@ pub enum EsimGate {
 /// g x <k> <out> <a> <b> <clause> ...    out = a xor b xor k
 /// g b <k> <out> <a> <clause> ...        out = a xor k
 /// g a <out> <a> <b> <clause> ...        out = a and b, as literals
-/// t <clause> ...                        checks
+/// t <clause> ...                        test clauses
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EsimCert {
@@ -159,12 +159,12 @@ pub struct EsimCert {
     pub consts: Vec<(i32, u32)>,
     pub inputs: Vec<u32>,
     pub gates: Vec<EsimGate>,
-    pub checks: Vec<u32>,
+    pub tests: Vec<u32>,
 }
 
 impl EsimCert {
     pub fn write<W: Write>(&self, w: &mut W) -> std::io::Result<()> {
-        writeln!(w, "esim 1 {} {} {} {} {}", self.nv, self.inputs.len(), self.consts.len(), self.gates.len(), self.checks.len())?;
+        writeln!(w, "esim 1 {} {} {} {} {}", self.nv, self.inputs.len(), self.consts.len(), self.gates.len(), self.tests.len())?;
         for &(l, c) in &self.consts {
             writeln!(w, "k {} {}", l, c)?;
         }
@@ -203,7 +203,7 @@ impl EsimCert {
             }
             writeln!(w)?;
         }
-        for chunk in self.checks.chunks(16) {
+        for chunk in self.tests.chunks(16) {
             write!(w, "t")?;
             for c in chunk {
                 write!(w, " {}", c)?;
@@ -213,13 +213,13 @@ impl EsimCert {
         Ok(())
     }
 
-    /// The checker's tests that need no sweep, by the checker verified with
+    /// The checker's checks that need no sweep, by the checker verified with
     /// Verus: `certcheck::esim::check_static` in `verus/src/esim.rs`, the
     /// first part of its `check`, on the certificate's text as [`Self::write`]
     /// writes it and the checker's own reader reads it back.  Each constant
     /// is forced by its clause, each gate is justified by its clauses under
     /// every assignment of its arguments and reads only variables that have
-    /// a value by then, and each check clause is over such variables.  The
+    /// a value by then, and each test clause is over such variables.  The
     /// solver runs it on its own certificate before it holds it.
     pub fn check_static(&self, clauses: &[Vec<i32>]) -> Result<(), String> {
         let mut text = Vec::new();
@@ -1548,7 +1548,7 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
                 }
             }
         }).collect();
-        let cert = EsimCert { nv: nvars, consts: trail, inputs: inputs.clone(), gates, checks: check_cls };
+        let cert = EsimCert { nv: nvars, consts: trail, inputs: inputs.clone(), gates, tests: check_cls };
         return Sim::Exhausted { stats, cert };
     }
     // ---- the model: one scalar evaluation of the circuit on the pattern found

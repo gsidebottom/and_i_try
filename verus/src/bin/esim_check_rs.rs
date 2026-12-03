@@ -45,12 +45,12 @@ fn main() {
     match (parse_cnf(&cnf_text), parse_esim(&cert_text)) {
         (Ok(f), Ok(c)) => {
             println!(
-                "c esim_check_rs: {} clauses, {} inputs, {} constants, {} gates, {} checks",
+                "c esim_check_rs: {} clauses, {} inputs, {} constants, {} gates, {} test clauses",
                 f.len(),
                 c.inputs.len(),
                 c.consts.len(),
                 c.gates.len(),
-                c.checks.len()
+                c.tests.len()
             );
             let ok = if threads <= 1 { check(&f, &c) } else { check_threads(&Arc::new(f), &Arc::new(c), threads) };
             if ok {

@@ -13,7 +13,7 @@ bug     adder B drops one product from its last carry: satisfiable.
 pin=K   unit clauses fix the first operand to the number K.
 esim=F  write to F the certificate that reads the circuit as it was built:
         the operands are the inputs (the pinned ones are constants), every
-        gate is a gate, and the final unit clause is the one check.  For the
+        gate is a gate, and the final unit clause is the one test clause.  For the
         formula with the bug the certificate is well formed and false: the
         checker finds a pattern that passes.
 
@@ -62,7 +62,7 @@ if pin is not None:
     for i in range(n):
         l = A[i] if (pin >> i) & 1 else -A[i]
         consts.append(f"k {l} {add([l])[0]}")
-check = add([diff])[0]
+test = add([diff])[0]
 what = "satisfiable" if bug else "unsatisfiable"
 print(f"c miter of two {n}-bit adders" + (", one with a bug" if bug else "") + (f", first operand {pin}" if pin is not None else "") + f": {what}")
 print(f"p cnf {nv[0]} {len(cls)}")
@@ -75,4 +75,4 @@ if esim:
         f.write("".join(k + "\n" for k in consts))
         f.write("i " + " ".join(map(str, inputs)) + "\n")
         f.write("".join(g + "\n" for g in gates))
-        f.write(f"t {check}\n")
+        f.write(f"t {test}\n")

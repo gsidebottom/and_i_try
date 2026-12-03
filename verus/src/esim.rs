@@ -8,7 +8,7 @@
 //!     ensures r ==> unsatisfiable(cnf_view(f@))
 //!
 //! with the formula semantics of [`crate::cnf`].  [`check_static`] is its
-//! first part, the tests that need no sweep.  [`check_threads`] is `check`
+//! first part, the checks that need no sweep.  [`check_threads`] is `check`
 //! with the sweep divided among threads, verified to satisfy the same
 //! condition.
 //!
@@ -22,13 +22,14 @@
 //!    variables given by a 16-entry truth table, justified by clauses of the
 //!    formula that force `out` to the table's value under each assignment of
 //!    the arguments;
-//! 4. checks: clauses of the formula over inputs, constants and gate outputs.
+//! 4. test clauses: clauses of the formula over inputs, constants and gate
+//!    outputs.
 //!
 //! The checker verifies the constants and the gates against the formula,
 //! then evaluates the gates on every input pattern, 64 patterns to a machine
-//! word, and requires that some check clause is false under each.  A model
+//! word, and requires that some test clause is false under each.  A model
 //! of the formula would fix an input pattern; the gates would reproduce the
-//! model's values; and the model would make that check clause false.
+//! model's values; and the model would make that test clause false.
 //!
 //! The certificate reader [`parse_esim`] is not verified and not trusted:
 //! the theorem holds for every certificate, so a misread certificate can
@@ -70,7 +71,7 @@ pub struct Cert {
     pub inputs: Vec<usize>,
     pub gates: Vec<Gate>,
     /// 1-based indices of the clauses tested on every pattern.
-    pub checks: Vec<usize>,
+    pub tests: Vec<usize>,
 }
 
 pub open spec fn all_ones() -> u64 {
@@ -999,24 +1000,24 @@ pub open spec fn lits_marked(m: Seq<bool>, c: Seq<i32>) -> bool {
         0 <= k < c.len() ==> (#[trigger] c[k]) != 0 && abs_var(c[k] as int) < m.len() && m[abs_var(c[k] as int)]
 }
 
-pub open spec fn checks_ok(f: Seq<Vec<i32>>, m: Seq<bool>, checks: Seq<usize>) -> bool {
+pub open spec fn tests_ok(f: Seq<Vec<i32>>, m: Seq<bool>, tests: Seq<usize>) -> bool {
     forall|q: int|
-        0 <= q < checks.len() ==> 1 <= #[trigger] checks[q] <= f.len() && lits_marked(m, f[checks[q] - 1]@)
+        0 <= q < tests.len() ==> 1 <= #[trigger] tests[q] <= f.len() && lits_marked(m, f[tests[q] - 1]@)
 }
 
-fn check_checks(f: &[Vec<i32>], d: &Vec<bool>, checks: &Vec<usize>) -> (ok: bool)
+fn check_tests(f: &[Vec<i32>], d: &Vec<bool>, tests: &Vec<usize>) -> (ok: bool)
     ensures
-        ok ==> checks_ok(f@, d@, checks@),
+        ok ==> tests_ok(f@, d@, tests@),
 {
     let mut q: usize = 0;
-    while q < checks.len()
+    while q < tests.len()
         invariant
-            q <= checks.len(),
+            q <= tests.len(),
             forall|p: int|
-                0 <= p < q ==> 1 <= #[trigger] checks@[p] <= f.len() && lits_marked(d@, f@[checks@[p] - 1]@),
-        decreases checks.len() - q,
+                0 <= p < q ==> 1 <= #[trigger] tests@[p] <= f.len() && lits_marked(d@, f@[tests@[p] - 1]@),
+        decreases tests.len() - q,
     {
-        let ci = checks[q];
+        let ci = tests[q];
         if ci == 0 || ci > f.len() {
             return false;
         }
@@ -1120,12 +1121,12 @@ pub open spec fn clause_false_in(vals: Seq<bool>, c: Seq<i32>) -> bool {
     forall|k: int| 0 <= k < c.len() ==> #[trigger] lit_false_in(vals, c[k] as int)
 }
 
-/// Some check clause is false under pattern `pat`.
+/// Some test clause is false under pattern `pat`.
 pub open spec fn covered(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, pat: nat) -> bool {
     exists|q: int|
-        0 <= q < c.checks.len() && 1 <= c.checks[q] <= f.len() && #[trigger] clause_false_in(
+        0 <= q < c.tests.len() && 1 <= c.tests[q] <= f.len() && #[trigger] clause_false_in(
             sim(cv, c.inputs@, c.gates@, pat),
-            f[c.checks[q] - 1]@,
+            f[c.tests[q] - 1]@,
         )
 }
 
@@ -1439,24 +1440,24 @@ proof fn lemma_and_or_not(x: u64, y: u64, j: u64)
     ;
 }
 
-/// The patterns of word `t` of the block under which some check clause is false.
+/// The patterns of word `t` of the block under which some test clause is false.
 #[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
-fn any_false_at(f: &[Vec<i32>], checks: &Vec<usize>, s: &Vec<u64>, wn: usize, nv1: usize, t: usize) -> (af: u64)
+fn any_false_at(f: &[Vec<i32>], tests: &Vec<usize>, s: &Vec<u64>, wn: usize, nv1: usize, t: usize) -> (af: u64)
     requires
         s@.len() == nv1 * wn,
         t < wn,
         forall|q: int|
-            #![trigger checks@[q]]
-            0 <= q < checks.len() ==> 1 <= checks@[q] <= f.len() && forall|k: int|
-                0 <= k < f@[checks@[q] - 1]@.len() ==> (#[trigger] f@[checks@[q] - 1]@[k]) != 0 && abs_var(
-                    f@[checks@[q] - 1]@[k] as int,
+            #![trigger tests@[q]]
+            0 <= q < tests.len() ==> 1 <= tests@[q] <= f.len() && forall|k: int|
+                0 <= k < f@[tests@[q] - 1]@.len() ==> (#[trigger] f@[tests@[q] - 1]@[k]) != 0 && abs_var(
+                    f@[tests@[q] - 1]@[k] as int,
                 ) < nv1,
     ensures
         forall|j: u64|
             j < 64 && #[trigger] wbit(af, j) ==> exists|q: int|
-                0 <= q < checks.len() && #[trigger] clause_false_in(
+                0 <= q < tests.len() && #[trigger] clause_false_in(
                     vals_at(s@, wn as nat, nv1 as nat, t as int, j),
-                    f@[checks@[q] - 1]@,
+                    f@[tests@[q] - 1]@,
                 ),
 {
     let ghost vals = |j: u64| vals_at(s@, wn as nat, nv1 as nat, t as int, j);
@@ -1464,28 +1465,28 @@ fn any_false_at(f: &[Vec<i32>], checks: &Vec<usize>, s: &Vec<u64>, wn: usize, nv
     let mut q: usize = 0;
     proof {
         assert forall|j: u64| j < 64 && #[trigger] wbit(af, j) implies exists|p: int|
-            0 <= p < q && #[trigger] clause_false_in(vals(j), f@[checks@[p] - 1]@) by {
+            0 <= p < q && #[trigger] clause_false_in(vals(j), f@[tests@[p] - 1]@) by {
             lemma_full_words(j);
         }
     }
-    while q < checks.len()
+    while q < tests.len()
         invariant
-            q <= checks.len(),
+            q <= tests.len(),
             s@.len() == nv1 * wn,
             t < wn,
             vals == |j: u64| vals_at(s@, wn as nat, nv1 as nat, t as int, j),
             forall|qq: int|
-                #![trigger checks@[qq]]
-                0 <= qq < checks.len() ==> 1 <= checks@[qq] <= f.len() && forall|k: int|
-                    0 <= k < f@[checks@[qq] - 1]@.len() ==> (#[trigger] f@[checks@[qq] - 1]@[k]) != 0 && abs_var(
-                        f@[checks@[qq] - 1]@[k] as int,
+                #![trigger tests@[qq]]
+                0 <= qq < tests.len() ==> 1 <= tests@[qq] <= f.len() && forall|k: int|
+                    0 <= k < f@[tests@[qq] - 1]@.len() ==> (#[trigger] f@[tests@[qq] - 1]@[k]) != 0 && abs_var(
+                        f@[tests@[qq] - 1]@[k] as int,
                     ) < nv1,
             forall|j: u64|
                 j < 64 && #[trigger] wbit(af, j) ==> exists|p: int|
-                    0 <= p < q && #[trigger] clause_false_in(vals(j), f@[checks@[p] - 1]@),
-        decreases checks.len() - q,
+                    0 <= p < q && #[trigger] clause_false_in(vals(j), f@[tests@[p] - 1]@),
+        decreases tests.len() - q,
     {
-        let ci = checks[q];
+        let ci = tests[q];
         let c = &f[ci - 1];
         let mut fm: u64 = 0xffff_ffff_ffff_ffffu64;
         let mut k: usize = 0;
@@ -1531,10 +1532,10 @@ fn any_false_at(f: &[Vec<i32>], checks: &Vec<usize>, s: &Vec<u64>, wn: usize, nv
         let af2 = af | fm;
         proof {
             assert forall|j: u64| j < 64 && #[trigger] wbit(af2, j) implies exists|p: int|
-                0 <= p < q + 1 && #[trigger] clause_false_in(vals(j), f@[checks@[p] - 1]@) by {
+                0 <= p < q + 1 && #[trigger] clause_false_in(vals(j), f@[tests@[p] - 1]@) by {
                 lemma_and_or_not(af, fm, j);
                 if !wbit(af, j) {
-                    assert(clause_false_in(vals(j), f@[checks@[q as int] - 1]@));
+                    assert(clause_false_in(vals(j), f@[tests@[q as int] - 1]@));
                 }
             }
         }
@@ -1553,10 +1554,10 @@ pub open spec fn sweep_pre(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert) -> 
         c.gates@[i].b as int) < cv.len() && (c.gates@[i].c as int) < cv.len() && (c.gates@[i].d as int) < cv.len()
             && c.gates@[i].tt < 65536
     &&& forall|q: int|
-        #![trigger c.checks@[q]]
-        0 <= q < c.checks.len() ==> 1 <= c.checks@[q] <= f.len() && forall|k: int|
-            0 <= k < f[c.checks@[q] - 1]@.len() ==> (#[trigger] f[c.checks@[q] - 1]@[k]) != 0 && abs_var(
-                f[c.checks@[q] - 1]@[k] as int,
+        #![trigger c.tests@[q]]
+        0 <= q < c.tests.len() ==> 1 <= c.tests@[q] <= f.len() && forall|k: int|
+            0 <= k < f[c.tests@[q] - 1]@.len() ==> (#[trigger] f[c.tests@[q] - 1]@[k]) != 0 && abs_var(
+                f[c.tests@[q] - 1]@[k] as int,
             ) < cv.len()
 }
 
@@ -1626,7 +1627,7 @@ pub open spec fn holds_gates(s: Seq<u64>, cv: Seq<Option<bool>>, c: Cert, wn: na
 }
 
 /// Back to the base words.
-// Not inlined, and neither are `block_inputs`, `block_gates` and `block_checks`: with
+// Not inlined, and neither are `block_inputs`, `block_gates` and `block_tests`: with
 // rustc 1.94.0 the sweep takes twice as long when the four are inlined into its loop
 // (measured 1 December 2026, doc/hydra_star.md).
 #[inline(never)]
@@ -2088,11 +2089,11 @@ fn block_gates(
     }
 }
 
-/// The checks on every pattern of block `bi`.
+/// The test clauses on every pattern of block `bi`.
 // Not inlined: see `restore`.
 #[inline(never)]
 #[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
-fn block_checks(
+fn block_tests(
     f: &[Vec<i32>],
     c: &Cert,
     cv: &Vec<Option<bool>>,
@@ -2114,10 +2115,10 @@ fn block_checks(
         c.inputs.len() >= 6 ==> valid == 0xffff_ffff_ffff_ffffu64,
         c.inputs.len() < 6 ==> valid == !(0xffff_ffff_ffff_ffffu64 << (1u64 << (c.inputs.len() as u64))),
         forall|q: int|
-            #![trigger c.checks@[q]]
-            0 <= q < c.checks.len() ==> 1 <= c.checks@[q] <= f.len() && forall|k: int|
-                0 <= k < f@[c.checks@[q] - 1]@.len() ==> (#[trigger] f@[c.checks@[q] - 1]@[k]) != 0 && abs_var(
-                    f@[c.checks@[q] - 1]@[k] as int,
+            #![trigger c.tests@[q]]
+            0 <= q < c.tests.len() ==> 1 <= c.tests@[q] <= f.len() && forall|k: int|
+                0 <= k < f@[c.tests@[q] - 1]@.len() ==> (#[trigger] f@[c.tests@[q] - 1]@[k]) != 0 && abs_var(
+                    f@[c.tests@[q] - 1]@[k] as int,
                 ) < nv1,
         holds_gates(s@, cv@, *c, wn as nat, nv1 as nat, bi, c.gates.len() as nat),
     ensures
@@ -2144,10 +2145,10 @@ fn block_checks(
             n >= 6 ==> valid == 0xffff_ffff_ffff_ffffu64,
             n < 6 ==> valid == !(0xffff_ffff_ffff_ffffu64 << (1u64 << (n as u64))),
             forall|q: int|
-                #![trigger c.checks@[q]]
-                0 <= q < c.checks.len() ==> 1 <= c.checks@[q] <= f.len() && forall|k: int|
-                    0 <= k < f@[c.checks@[q] - 1]@.len() ==> (#[trigger] f@[c.checks@[q] - 1]@[k]) != 0 && abs_var(
-                        f@[c.checks@[q] - 1]@[k] as int,
+                #![trigger c.tests@[q]]
+                0 <= q < c.tests.len() ==> 1 <= c.tests@[q] <= f.len() && forall|k: int|
+                    0 <= k < f@[c.tests@[q] - 1]@.len() ==> (#[trigger] f@[c.tests@[q] - 1]@[k]) != 0 && abs_var(
+                        f@[c.tests@[q] - 1]@[k] as int,
                     ) < nv1,
             holds_gates(s@, cv@, *c, wn as nat, nv1 as nat, bi, ng as nat),
             forall|pat: nat|
@@ -2156,7 +2157,7 @@ fn block_checks(
                 ) ==> #[trigger] covered(f@, cv@, *c, pat),
         decreases wn - t,
     {
-        let af = any_false_at(f, &c.checks, s, wn, nv1, t);
+        let af = any_false_at(f, &c.tests, s, wn, nv1, t);
         if af & valid != valid {
             return false;
         }
@@ -2195,9 +2196,9 @@ fn block_checks(
                     lemma_and_or_not(af, valid, j);
                     assert(wbit(af, j));
                     let q = choose|q: int|
-                        0 <= q < c.checks.len() && #[trigger] clause_false_in(
+                        0 <= q < c.tests.len() && #[trigger] clause_false_in(
                             vals_at(s@, wn as nat, nv1 as nat, t as int, j),
-                            f@[c.checks@[q] - 1]@,
+                            f@[c.tests@[q] - 1]@,
                         );
                     let simv = sim(cv@, c.inputs@, c.gates@, pat);
                     lemma_set_inputs_len(base_vals(cv@), c.inputs@, pat, n as nat);
@@ -2219,7 +2220,7 @@ fn block_checks(
                         )[y]);
                     }
                     assert(vals_at(s@, wn as nat, nv1 as nat, t as int, j) =~= simv);
-                    assert(clause_false_in(simv, f@[c.checks@[q] - 1]@));
+                    assert(clause_false_in(simv, f@[c.tests@[q] - 1]@));
                 }
             }
         }
@@ -2256,7 +2257,7 @@ pub open spec fn plan_ok(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, p: Pl
     &&& dirty_ok(p.dirty@, c, cv.len())
 }
 
-/// Every pattern of the blocks `lo` up to `hi` makes some check clause false.
+/// Every pattern of the blocks `lo` up to `hi` makes some test clause false.
 pub open spec fn range_covered(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, wn: nat, lo: u64, hi: u64) -> bool {
     forall|pat: nat|
         (lo as nat) * wn * 64 <= pat < (hi as nat) * wn * 64 && pat < pow2(c.inputs.len() as nat) ==> #[trigger] covered(
@@ -2549,13 +2550,13 @@ fn sweep_blocks(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert, p: &Plan, lo: 
         block_gates(&mut s, c, cv, &p.dirty, &p.ms, &p.kinds, wn, nv1, bi);
         proof {
             assert forall|q: int|
-                #![trigger c.checks@[q]]
-                0 <= q < c.checks.len() implies 1 <= c.checks@[q] <= f.len() && forall|kk: int|
-                    0 <= kk < f@[c.checks@[q] - 1]@.len() ==> (#[trigger] f@[c.checks@[q] - 1]@[kk]) != 0 && abs_var(
-                        f@[c.checks@[q] - 1]@[kk] as int,
+                #![trigger c.tests@[q]]
+                0 <= q < c.tests.len() implies 1 <= c.tests@[q] <= f.len() && forall|kk: int|
+                    0 <= kk < f@[c.tests@[q] - 1]@.len() ==> (#[trigger] f@[c.tests@[q] - 1]@[kk]) != 0 && abs_var(
+                        f@[c.tests@[q] - 1]@[kk] as int,
                     ) < nv1 by {}
         }
-        if !block_checks(f, c, cv, &s, wn, nv1, bi, nblocks, valid) {
+        if !block_tests(f, c, cv, &s, wn, nv1, bi, nblocks, valid) {
             return false;
         }
         proof {
@@ -2607,7 +2608,7 @@ proof fn lemma_range_join(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, wn: 
     }
 }
 
-/// Every input pattern makes some check clause false.
+/// Every input pattern makes some test clause false.
 fn sweep(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (ok: bool)
     requires
         sweep_pre(f@, cv@, *c),
@@ -2901,7 +2902,7 @@ proof fn lemma_esim_sound(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, dm: 
                 marks_gates(marks_inputs(marks0(cv), c.inputs@, c.inputs.len() as nat), c.gates@, i as nat),
                 c.gates@[i],
             ),
-        checks_ok(f, dm, c.checks@),
+        tests_ok(f, dm, c.tests@),
         forall|pat: nat| pat < pow2(c.inputs.len() as nat) ==> #[trigger] covered(f, cv, c, pat),
     ensures
         unsatisfiable(cnf_view(f)),
@@ -2923,16 +2924,16 @@ proof fn lemma_esim_sound(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, dm: 
             lemma_gates_agree(a, f, cv, mi, si, c.gates@, c.gates.len() as nat);
             assert(covered(f, cv, c, pat));
             let q = choose|q: int|
-                0 <= q < c.checks.len() && 1 <= c.checks[q] <= f.len() && #[trigger] clause_false_in(
+                0 <= q < c.tests.len() && 1 <= c.tests[q] <= f.len() && #[trigger] clause_false_in(
                     sim(cv, c.inputs@, c.gates@, pat),
-                    f[c.checks[q] - 1]@,
+                    f[c.tests[q] - 1]@,
                 );
-            let j = c.checks[q] - 1;
+            let j = c.tests[q] - 1;
             let simv = sim(cv, c.inputs@, c.gates@, pat);
             lemma_marks_gates_len(mi, c.gates@, c.gates.len() as nat);
             assert forall|k: int| 0 <= k < f[j]@.len() implies !lit_true(a, #[trigger] f[j]@[k] as int) by {
                 let m = f[j]@[k] as int;
-                assert(lits_marked(dm, f[c.checks@[q] - 1]@));
+                assert(lits_marked(dm, f[c.tests@[q] - 1]@));
                 assert(lit_false_in(simv, m));
                 assert(dm[abs_var(m)]);
             }
@@ -2957,7 +2958,7 @@ pub open spec fn static_facts(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert) 
             marks_gates(marks_inputs(marks0(cv), c.inputs@, c.inputs.len() as nat), c.gates@, i as nat),
             c.gates@[i],
         )
-    &&& checks_ok(f, final_marks(cv, c), c.checks@)
+    &&& tests_ok(f, final_marks(cv, c), c.tests@)
     &&& sweep_pre(f, cv, c)
 }
 
@@ -3008,7 +3009,7 @@ fn prepare(f: &[Vec<i32>], c: &Cert) -> (res: Option<Vec<Option<bool>>>)
     if !check_gates(f, &cv, &mut d, &c.gates) {
         return None;
     }
-    if !check_checks(f, &d, &c.checks) {
+    if !check_tests(f, &d, &c.tests) {
         return None;
     }
     proof {
@@ -3020,12 +3021,12 @@ fn prepare(f: &[Vec<i32>], c: &Cert) -> (res: Option<Vec<Option<bool>>>)
             assert(gate_step_ok(f@, cv@, marks_gates(d1, c.gates@, i as nat), c.gates@[i]));
             lemma_marks_gates_len(d1, c.gates@, i as nat);
         }
-        assert forall|q: int| 0 <= q < c.checks.len() implies 1 <= #[trigger] c.checks@[q] <= f@.len() && forall|k: int|
-            0 <= k < f@[c.checks@[q] - 1]@.len() ==> (#[trigger] f@[c.checks@[q] - 1]@[k]) != 0 && abs_var(
-                f@[c.checks@[q] - 1]@[k] as int,
+        assert forall|q: int| 0 <= q < c.tests.len() implies 1 <= #[trigger] c.tests@[q] <= f@.len() && forall|k: int|
+            0 <= k < f@[c.tests@[q] - 1]@.len() ==> (#[trigger] f@[c.tests@[q] - 1]@[k]) != 0 && abs_var(
+                f@[c.tests@[q] - 1]@[k] as int,
             ) < cv@.len() by {
             lemma_marks_gates_len(d1, c.gates@, c.gates.len() as nat);
-            assert(lits_marked(d@, f@[c.checks@[q] - 1]@));
+            assert(lits_marked(d@, f@[c.tests@[q] - 1]@));
         }
         assert(sweep_pre(f@, cv@, *c));
         assert(d@ == final_marks(cv@, *c));
@@ -3033,10 +3034,10 @@ fn prepare(f: &[Vec<i32>], c: &Cert) -> (res: Option<Vec<Option<bool>>>)
     Some(cv)
 }
 
-/// The checker's tests that need no sweep, the first part of [`check`]:
+/// The checker's checks that need no sweep, the first part of [`check`]:
 /// each constant is forced by its clause, each gate is justified by its
 /// clauses and reads only variables that have a value by then, and each
-/// check clause is over such variables.  It does not show the formula
+/// test clause is over such variables.  It does not show the formula
 /// unsatisfiable; the solver runs it on a certificate before it holds it.
 #[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
 pub fn check_static(f: &[Vec<i32>], c: &Cert) -> (r: bool)
@@ -3142,13 +3143,13 @@ pub fn parse_esim(text: &str) -> Result<Cert, String> {
     };
     let hw: Vec<&str> = words(head).collect();
     if hw.len() != 7 || hw[0] != "esim" || hw[1] != "1" {
-        return Err("expected the header `esim 1 <nv> <inputs> <constants> <gates> <checks>`".to_string());
+        return Err("expected the header `esim 1 <nv> <inputs> <constants> <gates> <tests>`".to_string());
     }
     let nv = index(hw[2])?;
     let mut consts = Vec::new();
     let mut inputs = Vec::new();
     let mut gates = Vec::new();
-    let mut checks = Vec::new();
+    let mut tests = Vec::new();
     for line in rest {
         let ws: Vec<&str> = words(line).collect();
         match ws.as_slice() {
@@ -3223,14 +3224,14 @@ pub fn parse_esim(text: &str) -> Result<Cert, String> {
             }
             ["t", cls @ ..] => {
                 for ci in cls {
-                    checks.push(index(ci)?);
+                    tests.push(index(ci)?);
                 }
             }
             _ => return Err(format!("unknown line: {line}")),
         }
     }
-    if inputs.len() != index(hw[3])? || consts.len() != index(hw[4])? || gates.len() != index(hw[5])? || checks.len() != index(hw[6])? {
+    if inputs.len() != index(hw[3])? || consts.len() != index(hw[4])? || gates.len() != index(hw[5])? || tests.len() != index(hw[6])? {
         return Err("the header's counts do not match the lines".to_string());
     }
-    Ok(Cert { nv, consts, inputs, gates, checks })
+    Ok(Cert { nv, consts, inputs, gates, tests })
 }

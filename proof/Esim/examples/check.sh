@@ -34,8 +34,8 @@ expect "s NOT VERIFIED" maj_miter.cnf maj_miter_bad_table.esim
 expect "s NOT VERIFIED" mdp12.cnf mdp12_bad_table.esim
 expect "s NOT VERIFIED" adder4.cnf adder4_bad_gate.esim
 expect "s NOT VERIFIED" adder4.cnf adder4_dropped_input.esim
-expect "s NOT VERIFIED" adder4.cnf adder4_no_check.esim
-expect "s NOT VERIFIED" adder4.cnf adder4_wrong_check.esim
+expect "s NOT VERIFIED" adder4.cnf adder4_no_test.esim
+expect "s NOT VERIFIED" adder4.cnf adder4_wrong_test.esim
 expect "s NOT VERIFIED" adder4.cnf adder4_unforced_constant.esim
 expect "s NOT VERIFIED" adder4.cnf adder4_borrowed_clauses.esim
 # a satisfiable formula, the same miter with a bug in one adder: the

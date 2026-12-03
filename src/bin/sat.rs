@@ -4444,8 +4444,8 @@ fn run(star_exe: bool) {
                 eprintln!("c {}: prover=sim", bk);
                 eprintln!("c {}: proof-format={}", bk, if written { "esim" } else { "none" });
                 if let (true, Some(out)) = (written, args.proof.as_ref()) {
-                    eprintln!("c {}: wrote ESIM certificate {} ({} inputs, {} gates, {} checks)",
-                              bk, out.display(), cert.inputs.len(), cert.gates.len(), cert.checks.len());
+                    eprintln!("c {}: wrote ESIM certificate {} ({} inputs, {} gates, {} test clauses)",
+                              bk, out.display(), cert.inputs.len(), cert.gates.len(), cert.tests.len());
                 }
                 verdict_done.store(true, std::sync::atomic::Ordering::Relaxed);
                 eprintln!("c UNSAT in {:.1}ms", t0.elapsed().as_secs_f64() * 1000.0);

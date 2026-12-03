@@ -1,23 +1,26 @@
 #!/usr/bin/env python3
-"""Mutation tests of the sweep's proof: the threads, and the sweep from
-block to block.
+"""Mutation tests of the sweep's proof: the threads, the sweep from block
+to block, and the loops for AND and XOR gates.
 
     python3 mutants.py
 
 Each mutant is a copy of verus/src with one place of esim.rs changed.  After
 a change of the first list some input pattern is no longer swept, a
-thread's record says more than the thread did, or a block's words are kept
-where the block before had other values: Verus must report an error on
-each, and a mutant that verifies means the theorem does not depend on the
-line.  The changes of the second list make a failed thread go unnoticed, or
-make the sweep evaluate every gate at every block, or take the blocks in
-the order of their numbers.  They must still verify: a chunk that no record
-has is swept by the thread that joins the records, so the answer does not
-rest on the flags the threads pass, and the sweep from block to block and
-its order are ways to do less work, not things the theorem needs.  verus/
-itself is not written to.  Needs the Verus release verus/build.sh names;
-set VERUS to its binary if it is not at the path below, and ESIM_SRC to
-a copy of verus/src to test that copy instead.  5 s a mutant.
+thread's record says more than the thread did, a block's words are kept
+where the block before had other values, or the loop for a kind of gate
+computes another function than the gate's table: Verus must report an error
+on each, and a mutant that verifies means the theorem does not depend on
+the line.  The changes of the second list make a failed thread go
+unnoticed, or make the sweep evaluate every gate at every block, or take
+the blocks in the order of their numbers, or evaluate every gate from its
+algebraic normal form.  They must still verify: a chunk that no record has
+is swept by the thread that joins the records, so the answer does not rest
+on the flags the threads pass, and the sweep from block to block, its order
+and the loops for AND and XOR gates are ways to do less work, not things
+the theorem needs.  verus/ itself is not written to.  Needs the Verus
+release verus/build.sh names; set VERUS to its binary if it is not at the
+path below, and ESIM_SRC to a copy of verus/src to test that copy instead.
+7 s a mutant.
 """
 import os, pathlib, shutil, subprocess, sys, tempfile
 
@@ -78,6 +81,22 @@ MUTANTS = [
     ('an order that leaves blocks out',
      "            lo + (li ^ (li >> 1))\n",
      "            lo + (li | (li >> 1))\n"),
+    # the loops for AND and XOR gates
+    ('the AND loop leaves out the product of the two negations',
+     "            let r = ((x ^ gm[2]) & (y ^ gm[1])) ^ (gm[0] ^ (gm[1] & gm[2]));\n",
+     "            let r = ((x ^ gm[2]) & (y ^ gm[1])) ^ gm[0];\n"),
+    ('a gate with no product of its arguments taken for an AND',
+     "        if gm[3] == ones {\n",
+     "        if gm[3] == 0 {\n"),
+    ('the loop for an XOR of two leaves out the constant',
+     "            let r = x ^ y ^ gm[0];\n",
+     "            let r = x ^ y;\n"),
+    ('a gate with a product of its arguments taken for an XOR',
+     "        } else if gm[1] == ones && gm[2] == ones && gm[3] == 0 {\n",
+     "        } else if gm[1] == ones && gm[2] == ones {\n"),
+    ('the loop for an XOR of three leaves out the third argument',
+     "            let r = x ^ y ^ z ^ gm[0];\n",
+     "            let r = x ^ y ^ gm[0];\n"),
 ]
 # changes that leave the theorem true: Verus must still verify them
 HARMLESS = [
@@ -96,6 +115,9 @@ HARMLESS = [
     ('the blocks in the order of their numbers',
      "    let g: bool = p.inc && (1u64 << j) == len;\n",
      "    let g: bool = false;\n"),
+    ('every gate from its algebraic normal form',
+     "    let form = form_exec(kind, &gm);\n",
+     "    let form: u8 = 0;\n"),
 ]
 
 

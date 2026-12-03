@@ -361,23 +361,27 @@ proof fn lemma_bit01(x: u64, j: u64)
     assert(b <= 1 ==> (if b == 1u64 { 1u64 } else { 0u64 }) == b) by (bit_vector);
 }
 
-/// What a gate's form says of its masks.  Form 2 is an XOR of the two
-/// arguments, possibly negated, and form 3 an XOR of the three; form 0 says
-/// nothing, and is the general evaluation.
+/// What a gate's form says of its masks.  Form 1 is an AND of the two
+/// arguments, each of them and the result as it is or negated; form 2 is
+/// an XOR of the two arguments, possibly negated, and form 3 an XOR of the
+/// three; form 0 says nothing, and is the general evaluation.
 pub open spec fn form_ok(form: u8, kind: u8, gm: Seq<u64>) -> bool {
+    &&& form == 1 ==> kind == 2 && gm[3] == 0xffff_ffff_ffff_ffffu64
     &&& form == 2 ==> kind == 2 && gm[1] == 0xffff_ffff_ffff_ffffu64 && gm[2] == 0xffff_ffff_ffff_ffffu64 && gm[3] == 0
     &&& form == 3 ==> kind == 3 && gm[1] == 0xffff_ffff_ffff_ffffu64 && gm[2] == 0xffff_ffff_ffff_ffffu64 && gm[3] == 0
         && gm[4] == !gm[0] && gm[5] == 0xffff_ffff_ffff_ffffu64 && gm[6] == 0xffff_ffff_ffff_ffffu64 && gm[7] == 0
 }
 
-/// The form of a gate: an XOR where its masks are those of one.
+/// The form of a gate: an AND or an XOR where its masks are those of one.
 fn form_exec(kind: u8, gm: &[u64; 16]) -> (form: u8)
     ensures
         form_ok(form, kind, gm@),
 {
     let ones = 0xffff_ffff_ffff_ffffu64;
     if kind == 2 {
-        if gm[1] == ones && gm[2] == ones && gm[3] == 0 {
+        if gm[3] == ones {
+            1
+        } else if gm[1] == ones && gm[2] == ones && gm[3] == 0 {
             2
         } else {
             0
@@ -395,8 +399,9 @@ fn form_exec(kind: u8, gm: &[u64; 16]) -> (form: u8)
 }
 
 /// The gate's word: bit `j` is the gate function of bit `j` of the
-/// arguments.  An XOR is one operation on the arguments' words; any other
-/// gate is evaluated from the algebraic normal form of its table.
+/// arguments.  An XOR is one operation on the arguments' words and an AND
+/// four; any other gate is evaluated from the algebraic normal form of its
+/// table.
 fn gate_word(kind: u8, form: u8, gm: &[u64; 16], x: u64, y: u64, z: u64, u: u64, Ghost(tt): Ghost<u64>) -> (r: u64)
     requires
         tt < 65536,
@@ -441,6 +446,20 @@ fn gate_word(kind: u8, form: u8, gm: &[u64; 16], x: u64, y: u64, z: u64, u: u64,
                 lemma_bit01(u, j);
                 lemma_nib_entry(tt, (x >> j) & 1u64, (y >> j) & 1u64, (z >> j) & 1u64, (u >> j) & 1u64);
             }
+        }
+        if form == 1 {
+            // an AND of the two arguments, each of them and the result as it is or negated
+            let r = ((x ^ gm[2]) & (y ^ gm[1])) ^ (gm[0] ^ (gm[1] & gm[2]));
+            proof {
+                let (m0, m1, m2, m3) = (gm@[0], gm@[1], gm@[2], gm@[3]);
+                assert(((x ^ m2) & (y ^ m1)) ^ (m0 ^ (m1 & m2)) == m0 ^ (m1 & x) ^ (m2 & y) ^ (m3 & (x & y)))
+                    by (bit_vector)
+                    requires
+                        m3 == 0xffff_ffff_ffff_ffffu64,
+                ;
+                assert(r == f0);
+            }
+            return r;
         }
         if form == 2 {
             // an XOR of the two arguments
@@ -2178,7 +2197,25 @@ fn gate_eval(s: &mut Vec<u64>, c: &Cert, ms: &Vec<u64>, kinds: &Vec<u8>, wn: usi
     }
     let form = form_exec(kind, &gm);
     // one loop for each form, and for each number of arguments of the general evaluation
-    if form == 2 {
+    if form == 1 {
+        gate_row(
+            s,
+            g,
+            wn,
+            nv1,
+            2,
+            |x: u64, y: u64, z: u64, u: u64| -> (r: u64)
+                requires
+                    tt < 65536,
+                    kind_of(tt) == 2u8,
+                    forall|q: int| 0 <= q < 16 ==> #[trigger] gm@[q] == plan_mask(tt, q),
+                    form_ok(1, 2, gm@),
+                ensures
+                    forall|j: u64|
+                        j < 64 ==> #[trigger] wbit(r, j) == eval(tt, wbit(x, j), wbit(y, j), wbit(z, j), wbit(u, j)),
+                { gate_word(2, 1, &gm, x, y, z, u, Ghost(tt)) },
+        );
+    } else if form == 2 {
         gate_row(
             s,
             g,

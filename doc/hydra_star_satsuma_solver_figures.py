@@ -15,9 +15,12 @@ checker of commit 1beaf2f and the Lean checker of commit 706ced9;
 esim_recheck_blocks_2026-12-02.jsonl that night, by the Rust checker of
 commit 81976a9, which goes from block to block; and
 esim_recheck_blocks_and_2026-12-02.jsonl after it, by the Rust checker of
-commit 93bb7ef, which also has a loop for AND gates; the file with neither
-v2 nor blocks in its name is the same re-check that morning, by the checkers
-of commits f7a7d41 and f9c61a9 on the certificates as kept); and, for what the sweep's
+commit 93bb7ef, which also has a loop for AND gates; and
+esim_recheck_lists_2026-12-03.jsonl the day after, by the Rust checker of
+commit c31ecb8, which also has a list of gates for each bit of the block
+number; the file with neither v2, blocks nor lists in its name is the same
+re-check on the morning of 2 December, by the checkers of commits f7a7d41
+and f9c61a9 on the certificates as kept); and, for what the sweep's
 changes of 30 November did, the same run of the day before
 (doc/competition/main_2026_scored_star_full/).
 
@@ -489,18 +492,20 @@ if cfile.exists():
               f"solve {r['time_s']:7.2f}  lean {ck.get('esim_check', {}).get('s', 0):7.1f}  "
               f"verus {ck.get('esim_check_rs', {}).get('s', 0):7.1f}")
 
-    # The ESIM certificates checked again on 2 December, each check alone on the machine, in three
-    # files of passes: the evening's, with the Rust checker that evaluates every gate at every
+    # The ESIM certificates checked again on 2 and 3 December, each check alone on the machine, in
+    # four files of passes: the evening's, with the Rust checker that evaluates every gate at every
     # block (commit 1beaf2f) and the Lean checker (commit 706ced9); the night's, with the Rust
-    # checker that goes from block to block (commit 81976a9); and the one after it, with that
-    # checker and a loop for AND gates (commit 93bb7ef), which is the checker the report's
-    # numbers are of.  The modes: rust-threads is
+    # checker that goes from block to block (commit 81976a9); the one after it, with that
+    # checker and a loop for AND gates (commit 93bb7ef); and the next day's, with the lists of
+    # gates as well (commit c31ecb8), which is the checker the report's numbers are of.
+    # The modes: rust-threads is
     # the Rust checker with a thread for each processor, rust the Rust checker on one thread,
     # rust-threads-keep-order the first with the inputs in the certificate's order, lean the
     # Lean checker.  Wall-clock s, with processor s for the totals.
     passes = [("every gate at every block", STAR / "esim_recheck_v2_2026-12-02.jsonl"),
               ("from block to block, no loop for AND gates", STAR / "esim_recheck_blocks_2026-12-02.jsonl"),
-              ("from block to block", STAR / "esim_recheck_blocks_and_2026-12-02.jsonl")]
+              ("from block to block, no lists of gates", STAR / "esim_recheck_blocks_and_2026-12-02.jsonl"),
+              ("from block to block", STAR / "esim_recheck_lists_2026-12-03.jsonl")]
     sets = {}
     for label, rfile in passes:
         if not rfile.exists():
@@ -553,14 +558,17 @@ if cfile.exists():
         if "rust" in cols:
             run_s = [r["checks"]["esim_check_rs"]["s"] / cols["rust"][r["hash"]]["wall"] for r in long]
             print(f"  on those {len(long)}, the Rust check as timed in the run over rust here: {span(run_s, 1)}")
-        # what the loop for AND gates changed, between two files of passes made half an hour apart
+        # what the loop for AND gates and the lists of gates changed, each between two files of passes:
+        # half an hour apart for the loop, a day apart for the lists
         mid = sets.get("from block to block, no loop for AND gates", {})
-        for m in ("rust", "rust-threads"):
-            if m in mid and m in new and len(mid[m]) == len(es) and len(new[m]) == len(es):
-                rs = [mid[m][r["hash"]]["wall"] / new[m][r["hash"]]["wall"] for r in long]
-                print(f"  on those {len(long)}, {m} without the loop for AND gates over {m}: {span(rs)}; all {len(es)} "
-                      f"certificates: {sum(x['wall'] for x in mid[m].values()):.0f} s over "
-                      f"{sum(x['wall'] for x in new[m].values()):.0f} s")
+        prev = sets.get("from block to block, no lists of gates", {})
+        for what, a, b in (("the loop for AND gates", mid, prev), ("the lists of gates", prev, new)):
+            for m in ("rust", "rust-threads"):
+                if m in a and m in b and len(a[m]) == len(es) and len(b[m]) == len(es):
+                    rs = [a[m][r["hash"]]["wall"] / b[m][r["hash"]]["wall"] for r in long]
+                    print(f"  on those {len(long)}, {m} without {what} over {m} with: {span(rs)}; all {len(es)} "
+                          f"certificates: {sum(x['wall'] for x in a[m].values()):.0f} s over "
+                          f"{sum(x['wall'] for x in b[m].values()):.0f} s")
 
 if "--cactus" in sys.argv:
     import matplotlib

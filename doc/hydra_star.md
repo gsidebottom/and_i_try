@@ -1552,9 +1552,32 @@ made:
 - A list of gates for each bit of the block's number. At every step
   `block_next` goes through all the gates and tests each gate's `bdep`
   against the changed bits. The solver keeps, for each outer input, the
-  gates that depend on it as a list of their own and reads one list. What
-  the pass over all the gates costs was not measured: it is 2,915 tests a
-  step on `bwoawm_28_5`, for 2^20 steps.
+  gates that depend on it as a list of their own and reads one list.
+  This was measured on 3 December with a prototype that is not verified:
+  `gate_lists_trial.patch` in `tools/prototypes/esim_threads/`, with the
+  runs in `gate_lists_2026-12-03.jsonl`. The prototype's verdicts are
+  those of the checker of commit 93bb7ef in the 876 runs of
+  `diff_test.py` and the 654 runs of `one_pattern.py`. The table has the
+  gates of a certificate, the gates a step evaluates on average
+  (`step_gates.py`), and the time of the checker of 93bb7ef over the time
+  of the prototype, between runs of one pass:
+
+  | certificate | gates | evaluated a step | one thread | 14 threads |
+  |---|---|---|---|---|
+  | `dobdm_14_1` | 1,004 | 44 | 1.70 to 1.73 | 1.43 to 1.46 |
+  | `sbdp4_65` | 950 | 44 | 1.68 to 1.69 | 1.38 to 1.43 |
+  | `sbdp4_136_2` | 1,722 | 232 | 1.14 to 1.16 | 1.17 to 1.18 |
+  | `bwoawm_28_5` | 2,915 | 825 | 1.00 | 1.04 to 1.13 |
+  | `bwobdm_28_56` | 2,467 | 754 | 1.01 | 1.02 to 1.05 |
+  | `mdp-32-12-unsat` | 953 | 636 | 0.98 to 0.99 | 1.00 to 1.03 |
+  | `mdp-32-14-unsat` | 946 | 534 | 1.02 to 1.03 | 0.98 to 1.04 |
+
+  The gain follows the share of the gates that a step evaluates. The
+  pass over all the gates costs a multiplier miter 1% at most on one
+  thread, and the datapath certificate 14% to 16%. With 14 threads the
+  two miters take 3% to 6% less processor time. The lists are not in the
+  checker: they need a proof that the list of a bit holds every gate
+  that depends on the bit.
 - Rows of 128 words. The checker's rows are 64 words at most. In the
   solver's sweep, rows of 128 words did 1.04 to 1.10 times the word
   operations a cycle that rows of 64 did, on the four circuits measured to

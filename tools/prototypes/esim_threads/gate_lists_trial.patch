@@ -1,0 +1,62 @@
+--- a/verus/src/esim.rs
++++ b/verus/src/esim.rs
+@@ -3191,6 +3191,8 @@
+     pub inpos: Vec<usize>,
+     /// For each variable the bits of the block number it depends on.
+     pub bdep: Vec<u64>,
++    /// PROTOTYPE: for each bit of the block number the gates that depend on it, in their order.
++    pub lists: Vec<Vec<u32>>,
+ }
+ 
+ /// The plan fits the certificate.
+@@ -3397,9 +3399,31 @@
+         }
+     }
+     let (inc, def, inpos, bdep) = inc_plan(cv, c, Ghost(wn), lw, Ghost(nblocks));
+-    Plan { ms, kinds, dirty, wn, nblocks, valid, inc, def, inpos, bdep }
++    let lists = gate_lists(c, &bdep, inc);
++    Plan { ms, kinds, dirty, wn, nblocks, valid, inc, def, inpos, bdep, lists }
+ }
+ 
++#[verifier::external_body]
++fn gate_lists(c: &Cert, bdep: &Vec<u64>, inc: bool) -> (l: Vec<Vec<u32>>) {
++    let mut l: Vec<Vec<u32>> = Vec::new();
++    if inc {
++        let mut bit: u64 = 0;
++        while bit < 64 {
++            let mut v: Vec<u32> = Vec::new();
++            let mut k: usize = 0;
++            while k < c.gates.len() {
++                if (bdep[c.gates[k].out] >> bit) & 1 == 1 {
++                    v.push(k as u32);
++                }
++                k += 1;
++            }
++            l.push(v);
++            bit += 1;
++        }
++    }
++    l
++}
++
+ /// The signal words fit the plan, and a word that is not its variable's base
+ /// word belongs to a variable that a block writes.  This holds between two
+ /// blocks of a sweep.
+@@ -3984,6 +4008,17 @@
+             lemma_input_dirty(sq, s@, cv@, *c, p.dirty@, wn as nat, nv1 as nat, q as nat);
+         }
+         q += 1;
++    }
++    // PROTOTYPE: one bit changed, so the gates to evaluate are that bit's list
++    if d != 0 && (d & (d - 1)) == 0 && p.lists.len() == 64 {
++        let li = &p.lists[d.trailing_zeros() as usize];
++        let nl = li.len();
++        let mut t: usize = 0;
++        while t < nl {
++            gate_eval(s, c, &p.ms, &p.kinds, wn, nv1, li[t] as usize);
++            t += 1;
++        }
++        return;
+     }
+     // the gates
+     let mut k: usize = 0;

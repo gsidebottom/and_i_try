@@ -3191,6 +3191,44 @@ pub struct Plan {
     pub inpos: Vec<usize>,
     /// For each variable the bits of the block number it depends on.
     pub bdep: Vec<u64>,
+    /// For each bit of the block number, the gates whose output depends
+    /// on it, in their order.
+    pub lists: Vec<Vec<usize>>,
+}
+
+/// No gate from `lo` up to `hi` depends on a bit of `d`.
+pub open spec fn gap_free(c: Cert, bdep: Seq<u64>, d: u64, lo: int, hi: int) -> bool {
+    forall|k: int| #![trigger c.gates@[k]] lo <= k < hi ==> d & bdep[c.gates@[k].out as int] == 0
+}
+
+/// The gate after the one that entry `t - 1` of the list `l` names: where
+/// the gates between that entry and entry `t` start.
+pub open spec fn list_from(l: Seq<usize>, t: int) -> int {
+    if t == 0 {
+        0
+    } else {
+        l[t - 1] + 1
+    }
+}
+
+/// The list `l` names gates in their order, and every gate it does not
+/// name depends on no bit of `d`.
+pub open spec fn list_ok(l: Seq<usize>, c: Cert, bdep: Seq<u64>, d: u64) -> bool {
+    &&& forall|t: int|
+        0 <= t < l.len() ==> list_from(l, t) <= (#[trigger] l[t]) < c.gates.len() && gap_free(
+            c,
+            bdep,
+            d,
+            list_from(l, t),
+            l[t] as int,
+        )
+    &&& gap_free(c, bdep, d, list_from(l, l.len() as int), c.gates.len() as int)
+}
+
+/// List `b` is the list of bit `b` of the block number.
+pub open spec fn lists_ok(ls: Seq<Vec<usize>>, c: Cert, bdep: Seq<u64>) -> bool {
+    &&& ls.len() <= 64
+    &&& forall|b: int| 0 <= b < ls.len() ==> list_ok(#[trigger] ls[b]@, c, bdep, 1u64 << (b as u64))
 }
 
 /// The plan fits the certificate.
@@ -3207,6 +3245,7 @@ pub open spec fn plan_ok(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, p: Pl
     &&& plans_ok(p.ms@, p.kinds@, c)
     &&& dirty_ok(p.dirty@, c, cv.len())
     &&& p.inc ==> inc_ok(cv, c, p.def@, p.inpos@, p.bdep@, p.wn as nat, p.nblocks)
+    &&& lists_ok(p.lists@, c, p.bdep@)
 }
 
 /// Every pattern of the blocks `lo` up to `hi` makes some test clause false.
@@ -3247,6 +3286,86 @@ pub fn block_lw(nv1: usize, n: usize) -> (lw: usize)
     } else {
         0
     }
+}
+
+/// For each of the `nb` low bits of the block number, the gates whose
+/// output depends on it, in their order.
+#[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
+fn gate_lists(c: &Cert, bdep: &Vec<u64>, nb: usize, Ghost(nv1): Ghost<nat>) -> (ls: Vec<Vec<usize>>)
+    requires
+        nb <= 64,
+        gates_pre(*c, nv1),
+        bdep@.len() == nv1,
+    ensures
+        ls@.len() == nb,
+        lists_ok(ls@, *c, bdep@),
+{
+    let ng = c.gates.len();
+    let mut ls: Vec<Vec<usize>> = Vec::new();
+    let mut b: usize = 0;
+    while b < nb
+        invariant
+            b <= nb,
+            nb <= 64,
+            ls@.len() == b,
+            ng == c.gates.len(),
+            gates_pre(*c, nv1),
+            bdep@.len() == nv1,
+            forall|i: int| 0 <= i < b ==> list_ok(#[trigger] ls@[i]@, *c, bdep@, 1u64 << (i as u64)),
+        decreases nb - b,
+    {
+        let m: u64 = 1u64 << (b as u64);
+        let mut l: Vec<usize> = Vec::new();
+        let mut k: usize = 0;
+        while k < ng
+            invariant
+                k <= ng,
+                ng == c.gates.len(),
+                gates_pre(*c, nv1),
+                bdep@.len() == nv1,
+                forall|t: int|
+                    0 <= t < l@.len() ==> list_from(l@, t) <= (#[trigger] l@[t]) < k && gap_free(
+                        *c,
+                        bdep@,
+                        m,
+                        list_from(l@, t),
+                        l@[t] as int,
+                    ),
+                list_from(l@, l@.len() as int) <= k,
+                gap_free(*c, bdep@, m, list_from(l@, l@.len() as int), k as int),
+            decreases ng - k,
+        {
+            let o = c.gates[k].out;
+            assert(c.gates@[k as int].out == o);
+            if m & bdep[o] != 0 {
+                let ghost l0 = l@;
+                l.push(k);
+                proof {
+                    assert forall|t: int| 0 <= t < l@.len() implies list_from(l@, t) <= (#[trigger] l@[t]) < k + 1
+                        && gap_free(*c, bdep@, m, list_from(l@, t), l@[t] as int) by {
+                        if t < l0.len() {
+                            assert(l@[t] == l0[t]);
+                            assert(list_from(l@, t) == list_from(l0, t));
+                        } else {
+                            assert(list_from(l@, t) == list_from(l0, l0.len() as int));
+                        }
+                    }
+                    assert(list_from(l@, l@.len() as int) == k + 1);
+                }
+            }
+            k += 1;
+        }
+        ls.push(l);
+        proof {
+            assert forall|i: int| 0 <= i < b + 1 implies list_ok(#[trigger] ls@[i]@, *c, bdep@, 1u64 << (i as u64)) by {
+                if i == b {
+                    assert(ls@[i]@ == l@);
+                }
+            }
+        }
+        b += 1;
+    }
+    ls
 }
 
 /// The sweep's plan for a certificate.
@@ -3397,7 +3516,13 @@ fn sweep_plan(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (p: Plan)
         }
     }
     let (inc, def, inpos, bdep) = inc_plan(cv, c, Ghost(wn), lw, Ghost(nblocks));
-    Plan { ms, kinds, dirty, wn, nblocks, valid, inc, def, inpos, bdep }
+    // a list of gates for each bit of the block number
+    let lists: Vec<Vec<usize>> = if inc && n >= 6 {
+        gate_lists(c, &bdep, n - 6 - lw, Ghost(nv1 as nat))
+    } else {
+        Vec::new()
+    };
+    Plan { ms, kinds, dirty, wn, nblocks, valid, inc, def, inpos, bdep, lists }
 }
 
 /// The signal words fit the plan, and a word that is not its variable's base
@@ -3764,6 +3889,45 @@ proof fn lemma_input_dirty(
     }
 }
 
+/// The gates from `lo` up to `hi` are brought over by leaving their words:
+/// none of them depends on a bit that differs.
+proof fn lemma_mix_skip(
+    s: Seq<u64>,
+    cv: Seq<Option<bool>>,
+    c: Cert,
+    def: Seq<usize>,
+    inpos: Seq<usize>,
+    bdep: Seq<u64>,
+    wn: nat,
+    nv1: nat,
+    nblocks: u64,
+    b0: u64,
+    b1: u64,
+    lo: nat,
+    hi: nat,
+)
+    requires
+        cv.len() == nv1,
+        inc_ok(cv, c, def, inpos, bdep, wn, nblocks),
+        gates_pre(c, nv1),
+        lo <= hi <= c.gates.len(),
+        b0 < nblocks,
+        b1 < nblocks,
+        gap_free(c, bdep, b0 ^ b1, lo as int, hi as int),
+        holds_mix(s, cv, c, def, inpos, wn, nv1, b0, b1, c.inputs.len() as nat, lo),
+    ensures
+        holds_mix(s, cv, c, def, inpos, wn, nv1, b0, b1, c.inputs.len() as nat, hi),
+    decreases hi - lo,
+{
+    if lo < hi {
+        let o = c.gates@[lo as int].out as int;
+        assert(0 <= o < cv.len());
+        assert(same_out(cv, c, wn, nblocks, o, bdep[o]));
+        lemma_mix_gate(s, s, cv, c, def, inpos, wn, nv1, nblocks, b0, b1, lo, bdep[o], false);
+        lemma_mix_skip(s, cv, c, def, inpos, bdep, wn, nv1, nblocks, b0, b1, lo + 1, hi);
+    }
+}
+
 /// Gate `k` is brought over: it is evaluated on its arguments, which are
 /// brought over already, or its words are left where it does not depend on
 /// a bit that differs.
@@ -3897,6 +4061,111 @@ proof fn lemma_mix_end(
     }
 }
 
+/// The gates of the step from block `b0` to block `b1`, each of them
+/// tested: the step between two blocks that differ in more than one bit.
+#[inline(never)]
+#[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
+fn block_next_gates(s: &mut Vec<u64>, c: &Cert, cv: &Vec<Option<bool>>, p: &Plan, b0: u64, b1: u64)
+    requires
+        old(s)@.len() == cv.len() * p.wn,
+        1 <= p.wn <= 64,
+        gates_pre(*c, cv.len() as nat),
+        plans_ok(p.ms@, p.kinds@, *c),
+        dirty_ok(p.dirty@, *c, cv.len() as nat),
+        inc_ok(cv@, *c, p.def@, p.inpos@, p.bdep@, p.wn as nat, p.nblocks),
+        b0 < p.nblocks,
+        b1 < p.nblocks,
+        writes_dirty(old(s)@, cv@, p.dirty@, p.wn as nat, cv.len() as nat),
+        holds_mix(
+            old(s)@,
+            cv@,
+            *c,
+            p.def@,
+            p.inpos@,
+            p.wn as nat,
+            cv.len() as nat,
+            b0,
+            b1,
+            c.inputs.len() as nat,
+            0,
+        ),
+    ensures
+        final(s)@.len() == cv.len() * p.wn,
+        writes_dirty(final(s)@, cv@, p.dirty@, p.wn as nat, cv.len() as nat),
+        holds_mix(
+            final(s)@,
+            cv@,
+            *c,
+            p.def@,
+            p.inpos@,
+            p.wn as nat,
+            cv.len() as nat,
+            b0,
+            b1,
+            c.inputs.len() as nat,
+            c.gates.len() as nat,
+        ),
+{
+    let nv1 = cv.len();
+    let wn = p.wn;
+    let n = c.inputs.len();
+    let ng = c.gates.len();
+    let d = b0 ^ b1;
+    let mut k: usize = 0;
+    while k < ng
+        invariant
+            k <= ng,
+            n == c.inputs.len(),
+            ng == c.gates.len(),
+            nv1 == cv@.len(),
+            wn == p.wn,
+            1 <= wn <= 64,
+            d == b0 ^ b1,
+            b0 < p.nblocks,
+            b1 < p.nblocks,
+            gates_pre(*c, nv1 as nat),
+            plans_ok(p.ms@, p.kinds@, *c),
+            dirty_ok(p.dirty@, *c, nv1 as nat),
+            inc_ok(cv@, *c, p.def@, p.inpos@, p.bdep@, wn as nat, p.nblocks),
+            s@.len() == nv1 * wn,
+            writes_dirty(s@, cv@, p.dirty@, wn as nat, nv1 as nat),
+            holds_mix(s@, cv@, *c, p.def@, p.inpos@, wn as nat, nv1 as nat, b0, b1, n as nat, k as nat),
+        decreases ng - k,
+    {
+        let o = c.gates[k].out;
+        assert(c.gates@[k as int].out == o);
+        let ghost sk = s@;
+        let mo = p.bdep[o];
+        let dk = d & mo;
+        if dk != 0 {
+            gate_eval(s, c, &p.ms, &p.kinds, wn, nv1, k);
+            proof {
+                lemma_row_dirty(sk, s@, cv@, *c, p.dirty@, wn as nat, nv1 as nat, k as nat);
+            }
+        }
+        proof {
+            assert(same_out(cv@, *c, wn as nat, p.nblocks, o as int, p.bdep@[o as int]));
+            lemma_mix_gate(
+                sk,
+                s@,
+                cv@,
+                *c,
+                p.def@,
+                p.inpos@,
+                wn as nat,
+                nv1 as nat,
+                p.nblocks,
+                b0,
+                b1,
+                k as nat,
+                mo,
+                dk != 0,
+            );
+        }
+        k += 1;
+    }
+}
+
 /// From block `b0`, whose values the words hold, to block `b1`.  An input
 /// is written again, and a gate evaluated again, where it depends on a bit
 /// in which the two block numbers differ; the gates in their order.  Every
@@ -3914,6 +4183,7 @@ fn block_next(s: &mut Vec<u64>, c: &Cert, cv: &Vec<Option<bool>>, p: &Plan, b0: 
         plans_ok(p.ms@, p.kinds@, *c),
         dirty_ok(p.dirty@, *c, cv.len() as nat),
         inc_ok(cv@, *c, p.def@, p.inpos@, p.bdep@, p.wn as nat, p.nblocks),
+        lists_ok(p.lists@, *c, p.bdep@),
         (p.nblocks as nat) * (p.wn as nat) <= 0x100_0000_0000_0000,
         b0 < p.nblocks,
         b1 < p.nblocks,
@@ -3985,59 +4255,125 @@ fn block_next(s: &mut Vec<u64>, c: &Cert, cv: &Vec<Option<bool>>, p: &Plan, b0: 
         }
         q += 1;
     }
-    // the gates
-    let mut k: usize = 0;
-    while k < ng
+    // the gates.  Where one bit of the block number changed, they are the
+    // gates of that bit's list; every other gate keeps its words.
+    let mut bit: u64 = 0;
+    while bit < 64 && ((d >> bit) & 1) == 0
         invariant
-            k <= ng,
-            n == c.inputs.len(),
-            ng == c.gates.len(),
-            nv1 == cv@.len(),
-            wn == p.wn,
-            1 <= wn <= 64,
-            d == b0 ^ b1,
-            b0 < p.nblocks,
-            b1 < p.nblocks,
-            gates_pre(*c, nv1 as nat),
-            plans_ok(p.ms@, p.kinds@, *c),
-            dirty_ok(p.dirty@, *c, nv1 as nat),
-            inc_ok(cv@, *c, p.def@, p.inpos@, p.bdep@, wn as nat, p.nblocks),
-            s@.len() == nv1 * wn,
-            writes_dirty(s@, cv@, p.dirty@, wn as nat, nv1 as nat),
-            holds_mix(s@, cv@, *c, p.def@, p.inpos@, wn as nat, nv1 as nat, b0, b1, n as nat, k as nat),
-        decreases ng - k,
+            bit <= 64,
+        decreases 64 - bit,
     {
-        let o = c.gates[k].out;
-        assert(c.gates@[k as int].out == o);
-        let ghost sk = s@;
-        let mo = p.bdep[o];
-        let dk = d & mo;
-        if dk != 0 {
+        bit += 1;
+    }
+    let nl = p.lists.len();
+    if bit < 64 && (bit as usize) < nl && d == (1u64 << bit) {
+        let li = &p.lists[bit as usize];
+        let ll = li.len();
+        assert(list_ok(li@, *c, p.bdep@, d)) by {
+            assert(li@ == p.lists@[bit as int]@);
+            assert(((bit as int) as u64) == bit);
+        }
+        let mut t: usize = 0;
+        while t < ll
+            invariant
+                t <= ll,
+                ll == li@.len(),
+                n == c.inputs.len(),
+                ng == c.gates.len(),
+                nv1 == cv@.len(),
+                wn == p.wn,
+                1 <= wn <= 64,
+                d == b0 ^ b1,
+                b0 < p.nblocks,
+                b1 < p.nblocks,
+                gates_pre(*c, nv1 as nat),
+                plans_ok(p.ms@, p.kinds@, *c),
+                dirty_ok(p.dirty@, *c, nv1 as nat),
+                inc_ok(cv@, *c, p.def@, p.inpos@, p.bdep@, wn as nat, p.nblocks),
+                list_ok(li@, *c, p.bdep@, d),
+                s@.len() == nv1 * wn,
+                writes_dirty(s@, cv@, p.dirty@, wn as nat, nv1 as nat),
+                0 <= list_from(li@, t as int) <= ng,
+                holds_mix(
+                    s@,
+                    cv@,
+                    *c,
+                    p.def@,
+                    p.inpos@,
+                    wn as nat,
+                    nv1 as nat,
+                    b0,
+                    b1,
+                    n as nat,
+                    list_from(li@, t as int) as nat,
+                ),
+            decreases ll - t,
+        {
+            let k = li[t];
+            assert(list_from(li@, t as int) <= li@[t as int] < c.gates.len());
+            proof {
+                // the gates between the entry before and this one keep their words
+                lemma_mix_skip(
+                    s@,
+                    cv@,
+                    *c,
+                    p.def@,
+                    p.inpos@,
+                    p.bdep@,
+                    wn as nat,
+                    nv1 as nat,
+                    p.nblocks,
+                    b0,
+                    b1,
+                    list_from(li@, t as int) as nat,
+                    k as nat,
+                );
+            }
+            let ghost sk = s@;
             gate_eval(s, c, &p.ms, &p.kinds, wn, nv1, k);
             proof {
                 lemma_row_dirty(sk, s@, cv@, *c, p.dirty@, wn as nat, nv1 as nat, k as nat);
+                lemma_mix_gate(
+                    sk,
+                    s@,
+                    cv@,
+                    *c,
+                    p.def@,
+                    p.inpos@,
+                    wn as nat,
+                    nv1 as nat,
+                    p.nblocks,
+                    b0,
+                    b1,
+                    k as nat,
+                    0,
+                    true,
+                );
+                assert(list_from(li@, t + 1) == k + 1);
             }
+            t += 1;
         }
         proof {
-            assert(same_out(cv@, *c, wn as nat, p.nblocks, o as int, p.bdep@[o as int]));
-            lemma_mix_gate(
-                sk,
+            // the gates after the last entry keep their words
+            lemma_mix_skip(
                 s@,
                 cv@,
                 *c,
                 p.def@,
                 p.inpos@,
+                p.bdep@,
                 wn as nat,
                 nv1 as nat,
                 p.nblocks,
                 b0,
                 b1,
-                k as nat,
-                mo,
-                dk != 0,
+                list_from(li@, ll as int) as nat,
+                ng as nat,
             );
         }
-        k += 1;
+    } else {
+        // more than one bit changed: every gate is tested
+        block_next_gates(s, c, cv, p, b0, b1);
     }
     proof {
         lemma_mix_end(s@, cv@, *c, p.def@, p.inpos@, wn as nat, nv1 as nat, b0, b1);
@@ -4253,6 +4589,7 @@ fn sweep_blocks(
             writes_dirty(s@, cv@, p.dirty@, wn as nat, nv1 as nat),
             nblocks == p.nblocks,
             p.inc ==> inc_ok(cv@, *c, p.def@, p.inpos@, p.bdep@, wn as nat, nblocks),
+            lists_ok(p.lists@, *c, p.bdep@),
             li > 0 ==> prev < nblocks && holds_gates(s@, cv@, *c, wn as nat, nv1 as nat, prev, ng as nat),
             forall|l: u64| l < li ==> #[trigger] visit_covered(f@, cv@, *c, wn as nat, lo, g, l),
         decreases len - li,

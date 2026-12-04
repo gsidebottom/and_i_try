@@ -1,23 +1,26 @@
 #!/usr/bin/env python3
 """Mutation tests of the sweep's proof: the threads, the sweep from block
-to block, and the loops for AND and XOR gates.
+to block, the lists of gates for its steps, and the loops for AND and XOR
+gates.
 
     python3 mutants.py
 
 Each mutant is a copy of verus/src with one place of esim.rs changed.  After
 a change of the first list some input pattern is no longer swept, a
 thread's record says more than the thread did, a block's words are kept
-where the block before had other values, or the loop for a kind of gate
+where the block before had other values, a step's list leaves out a gate
+that depends on the bit that changed, or the loop for a kind of gate
 computes another function than the gate's table: Verus must report an error
 on each, and a mutant that verifies means the theorem does not depend on
 the line.  The changes of the second list make a failed thread go
 unnoticed, or make the sweep evaluate every gate at every block, or take
-the blocks in the order of their numbers, or evaluate every gate from its
-algebraic normal form.  They must still verify: a chunk that no record has
-is swept by the thread that joins the records, so the answer does not rest
-on the flags the threads pass, and the sweep from block to block, its order
-and the loops for AND and XOR gates are ways to do less work, not things
-the theorem needs.  verus/ itself is not written to.  Needs the Verus
+the blocks in the order of their numbers, or test every gate at every
+step, or put a gate in a list that need not be there, or evaluate every
+gate from its algebraic normal form.  They must still verify: a chunk that
+no record has is swept by the thread that joins the records, so the answer
+does not rest on the flags the threads pass, and the sweep from block to
+block, its order, its lists and the loops for AND and XOR gates are ways to
+do less work, not things the theorem needs.  verus/ itself is not written to.  Needs the Verus
 release verus/build.sh names; set VERUS to its binary if it is not at the
 path below, and ESIM_SRC to a copy of verus/src to test that copy instead.
 7 s a mutant.
@@ -81,6 +84,28 @@ MUTANTS = [
     ('an order that leaves blocks out',
      "            lo + (li ^ (li >> 1))\n",
      "            lo + (li | (li >> 1))\n"),
+    # the lists of gates for the steps
+    ('a list leaves out a gate that depends on its bit',
+     "            if m & bdep[o] != 0 {\n",
+     "            if m & bdep[o] != 0 && k > 0 {\n"),
+    ('the lists are built without the last gate',
+     "        while k < ng\n            invariant\n                k <= ng,\n                ng == c.gates.len(),\n                gates_pre(*c, nv1),\n",
+     "        while k + 1 < ng\n            invariant\n                k <= ng,\n                ng == c.gates.len(),\n                gates_pre(*c, nv1),\n"),
+    ('a list is built for another bit than its own',
+     "        let m: u64 = 1u64 << (b as u64);\n",
+     "        let m: u64 = 1u64 << ((b as u64) / 2);\n"),
+    ('the list of one bit is read where several bits changed',
+     "    if bit < 64 && (bit as usize) < nl && d == (1u64 << bit) {\n",
+     "    if bit < 64 && (bit as usize) < nl {\n"),
+    ('the step reads the list of another bit',
+     "        let li = &p.lists[bit as usize];\n",
+     "        let li = &p.lists[0];\n"),
+    ('no gate is evaluated where several bits changed',
+     "        block_next_gates(s, c, cv, p, b0, b1);\n",
+     ""),
+    ('the step leaves out the first gate of its list',
+     "        let mut t: usize = 0;\n        while t < ll\n",
+     "        let mut t: usize = if ll > 0 { 1 } else { 0 };\n        while t < ll\n"),
     # the loops for AND and XOR gates
     ('the AND loop leaves out the product of the two negations',
      "            let r = ((x ^ gm[2]) & (y ^ gm[1])) ^ (gm[0] ^ (gm[1] & gm[2]));\n",
@@ -110,11 +135,17 @@ HARMLESS = [
      "            ask_stop(sh);\n            bad = true;\n",
      "            bad = true;\n"),
     ('the sweep never goes from block to block',
-     "    Plan { ms, kinds, dirty, wn, nblocks, valid, inc, def, inpos, bdep }\n",
-     "    Plan { ms, kinds, dirty, wn, nblocks, valid, inc: false, def, inpos, bdep }\n"),
+     "    Plan { ms, kinds, dirty, wn, nblocks, valid, inc, def, inpos, bdep, lists }\n",
+     "    Plan { ms, kinds, dirty, wn, nblocks, valid, inc: false, def, inpos, bdep, lists }\n"),
     ('the blocks in the order of their numbers',
      "    let g: bool = p.inc && (1u64 << j) == len;\n",
      "    let g: bool = false;\n"),
+    ('no lists: every step tests every gate',
+     "    let lists: Vec<Vec<usize>> = if inc && n >= 6 {\n        gate_lists(c, &bdep, n - 6 - lw, Ghost(nv1 as nat))\n    } else {\n        Vec::new()\n    };\n",
+     "    let lists: Vec<Vec<usize>> = Vec::new();\n"),
+    ('a list names a gate that does not depend on its bit',
+     "            if m & bdep[o] != 0 {\n",
+     "            if m & bdep[o] != 0 || k == 0 {\n"),
     ('every gate from its algebraic normal form',
      "    let form = form_exec(kind, &gm);\n",
      "    let form: u8 = 0;\n"),

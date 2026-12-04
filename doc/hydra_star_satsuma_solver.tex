@@ -15,6 +15,15 @@
 % The run of the day before is what sec:sim compares the sweep with.
 % 2026-12-02: the Rust ESIM checker got its threads and its sweep from
 % block to block; sec:certs' check times are of that day's re-checks.
+% 2026-12-03: the prose rewritten to the writing rules of Simplified
+% Technical English (ASD-STE100): sentences of 25 words at most, six
+% sentences at most in a paragraph, the active voice, simple tenses,
+% lists for complex text, one name for one thing.  doc/ste_check.py counts
+% the sentences and compares the numbers with the text before.  Tables,
+% figures and numbers are as they were, with three exceptions: the figure
+% of the tactic says "the later tactics"; one row label of the table of
+% hand-offs; and sim's time on par32-4, which was a number of an earlier
+% run and is now the 8.6 s of the run of sec:results.
 \documentclass[10pt]{article}
 \usepackage[margin=2.4cm]{geometry}
 \usepackage{amsmath,amssymb}
@@ -91,132 +100,227 @@
 \maketitle
 \vspace{-3em}
 \begin{center}
-\itshape Research note, and\_i\_try repo
-(\url{https://github.com/gsidebottom/and_i_try}), written 2026-11-29 and
-revised 2026-11-30 with the run of that day.
-Companion to \path{doc/hydra_satsuma_solver.pdf}, which describes the
-stages this solver inherits and the satsuma-iter+kissat fall-through.
+\itshape This is a research note from the and\_i\_try repository
+(\url{https://github.com/gsidebottom/and_i_try}). Its first date is
+2026-11-29. The revision of 2026-11-30 added the run of that day, and the
+revision of 2026-12-02 added the check times of that day.
+The companion note \path{doc/hydra_satsuma_solver.pdf} describes the
+older tactics of this solver and its engine, satsuma-iter+kissat.
 \end{center}
 
 \section*{Abstract}
 
-\hs{} is \hcs{} with two more tactics in front of the engine and a switch
-per tactic. \emph{linmod} reads linear equations modulo a prime from the
-clauses and solves them by Gaussian elimination. \emph{sim} reads a
-circuit with at most 40 inputs from the clauses and simulates every input
-pattern, 64 to a machine word. Both answer SAT with a model checked against
-every clause. Their refutations come with certificates: VeriPB proofs for
-linmod, and two new formats, LINP and ESIM, each with a checker proved
-sound in Lean and a second checker in Rust verified with Verus.
+\hs{} is a SAT solver. It is \hcs{} with two new tactics. A \emph{tactic}
+is a method that solves one type of formula. The tactics run before the
+\emph{engine}, which is the general solver satsuma-iter+kissat. Each
+tactic has a switch. The two new tactics are:
 
-On the 400 instances of the list the SAT Competition 2026 main track was
-scored on, with a 5000\,s limit, the tactics answer 77 instances, 32 of
-which satsuma-iter+kissat, the 2026 winner, leaves unsolved in our run.
-\hs{} answers 321 against \sats's 289, PAR-2 2292 against 3230. This
-counts the 27 ESIM refutations, so it assumes a competition in which a
-solver names the checker for each answer. Under the 2026 rules as written,
-where those refutations go to the engine after the sweep, the count is
-317 and PAR-2 2510. The stages cost 483\,s on the 323 instances they hand
-on, 0.8 PAR-2 points, and lose no instance. Four of the answers, three
-parity-with-noise refutations and an equivalence check, have no verified
-answer from any 2026 entrant. Every stage answer is checked outside the
-solver by every checker for its format: the competition's tools for
-models, VeriPB and DRAT, and the Lean and Rust checkers for LINP and
-ESIM. All 77 check out, and no checker rejected any; the 27 ESIM
-refutations are the costly checks, a full sweep each in both checkers
+\begin{itemize}
+\item \emph{linmod} finds linear equations modulo a prime in the clauses.
+  It solves the equations by Gaussian elimination.
+\item \emph{sim} finds a circuit with a maximum of 40 inputs in the
+  clauses. It simulates the circuit on every input pattern, 64 patterns
+  for each machine word. This simulation of all the patterns is a
+  \emph{sweep}.
+\end{itemize}
+
+When a tactic finds a model, the solver makes sure that the model
+satisfies every clause. Then the solver gives the answer SAT. An UNSAT
+answer is a \emph{refutation}, and each refutation has a certificate.
+
+linmod writes VeriPB proofs. There are also two new certificate formats:
+LINP for linmod and ESIM for sim. Each new format has two checkers. One
+checker is a Lean program with a soundness proof in Lean. The other
+checker is a Rust program verified with Verus.
+
+The test was a run on the 400 instances that the SAT Competition 2026
+main track used for its scores. The time limit was 5000\,s. The results
+were:
+
+\begin{itemize}
+\item The tactics gave the answer for 77 instances. In our run,
+  satsuma-iter+kissat, the 2026 winner, did not solve 32 of these
+  instances.
+\item \hs{} solved 321 instances, and \sats{} solved 289. The PAR-2
+  scores were 2292 and 3230. A lower PAR-2 score is better.
+\item These numbers include the 27 ESIM refutations. Thus they assume a
+  competition in which a solver names the checker for each answer.
+\item The 2026 rules do not accept ESIM. Under these rules, the 27
+  formulas go to the engine after the sweep. The solver then solves 317
+  instances, and the PAR-2 score is 2510.
+\item On 323 instances no tactic gave an answer, and the formula went to
+  the engine. On these instances the solver used 483\,s before the
+  engine started. This time adds 0.8 PAR-2 points. No instance became
+  unsolved because of this time.
+\item Four of the answers have no verified answer from a 2026 entrant.
+  Three of them are refutations of parity-with-noise formulas. One is
+  the refutation of an equivalence check.
+\end{itemize}
+
+After the run, every checker for the format of an answer did a check of
+that answer, outside the solver. The checkers were the tools of the
+competition for models, VeriPB and DRAT, and the Lean and Rust checkers
+for LINP and ESIM. All 77 answers passed every check. The 27 ESIM checks
+took the most time, because each checker does a full sweep
 (\S\ref{sec:certs}).
 
 \section{Scope}
 
-\path{doc/hydra_satsuma_solver.pdf} describes \hcs: four structural
-stages, the Cook prover, the factoring stage, the XOR stage and the
-circuit stage, in front of satsuma-iter+kissat, and its results on the
-scored 2026 list, 292 answered against \sats's 289. This note describes
-what \hs{} adds: the two tactics (\S\ref{sec:tactics}), their
-certificates and checkers (\S\ref{sec:certificates}), and a run on the
-same list scored the same way (\S\ref{sec:method},
-\S\ref{sec:results}). The details of the tactics and certificates are in
-\path{doc/hydra_star.md}.
+The companion note \path{doc/hydra_satsuma_solver.pdf} describes \hcs.
+That solver has four tactics that use the structure of a formula: the
+Cook prover, the factoring stage, the XOR stage and the circuit stage.
+These tactics run before satsuma-iter+kissat.
+
+The companion note also gives the results of \hcs{} on the \emph{scored
+2026 list}. This list is the 400 instances that the 2026 main track used
+for its scores. On this list, \hcs{} solved 292 instances and \sats{}
+solved 289.
+
+This note describes the parts that \hs{} adds:
+
+\begin{itemize}
+\item the two new tactics (\S\ref{sec:tactics});
+\item the certificates and the checkers of the two tactics
+  (\S\ref{sec:certificates});
+\item a run on the same list, with the same method for the scores
+  (\S\ref{sec:method}, \S\ref{sec:results}).
+\end{itemize}
+
+\noindent The file \path{doc/hydra_star.md} has more data about the
+tactics and the certificates.
 
 \section{Pipeline}
 \label{sec:pipeline}
 
-\hs{} reads a DIMACS CNF and builds a profile in one pass over the
-clauses: counts by length, polarity and parity of negations, and the unit
-clauses. Each tactic has a predicate on the profile. Only a tactic whose
-predicate holds reads the clauses again.
+\hs{} reads a formula in the DIMACS CNF format. It reads the clauses one
+time and makes a \emph{profile}. The profile has the counts of the
+clauses by length, by polarity and by the parity of the negations. The
+profile also has the unit clauses. Each tactic has a condition on the
+profile. A tactic reads the clauses again only if its condition is true.
 
-The tactics run in this order: linmod, sim, then the four stages of
-\hcs{} as they are there. A model from any of them ends the run. A
-refutation from linmod, the Cook prover, the XOR stage or the circuit
-stage ends it with that tactic's certificate. sim's refutation is
-\emph{held}: the later stages still try, and only where they decline does
-the solver answer UNSAT with the ESIM certificate, instead of handing the
-formula to the engine. Where nothing decides, the formula goes to
-satsuma-iter+kissat unchanged.
+The tactics run in this order: linmod, sim, then the four tactics of
+\hcs{} in the order that they have there. These rules give the answer:
+
+\begin{itemize}
+\item If a tactic finds a model, the run stops with the answer SAT.
+\item If linmod, the Cook prover, the XOR stage or the circuit stage
+  finds a refutation, the run stops with the certificate of that tactic.
+\item If sim finds a refutation, the solver \emph{holds} the refutation,
+  and the later tactics run. If none of them gives an answer, the solver
+  gives the answer UNSAT with the ESIM certificate. It does not send the
+  formula to the engine.
+\item If no tactic gives an answer, the solver sends the formula to
+  satsuma-iter+kissat without a change. This report calls such an
+  instance a \emph{hand-off}.
+\end{itemize}
 
 \begin{Code}
 hydra_star_satsuma [--cook] [--factoring] [--xor] [--circuit] [--linmod] [--sim]
                    [--no-<tactic>] [--sim-threads N] [--no-sim-unsat] [--proof FILE] [-t SECONDS]
 \end{Code}
 
-With no tactic named, all six are on. sim uses one thread by default,
-since the sequential track runs one. \texttt{--no-sim-unsat} turns the
-held ESIM answer off, for a competition that does not accept the format.
+If the command names no tactic, all six tactics are on. By default sim
+uses one thread, because a solver in the sequential track has one thread.
+The option \texttt{--no-sim-unsat} switches off the held ESIM answer. Use
+this option for a competition that does not accept the ESIM format.
 
 \section{The new tactics}
 \label{sec:tactics}
 
 \subsection{linmod}
 
-linmod recognises the encoding of the 2026 \texttt{linear-equations}
-family: a variable with $p$ values is $p$ Boolean variables under an
-at-least-one clause, and an equation is one all-negative clause for each
-tuple of values that violates it. The tactic reads the variables off the
-positive clauses, groups the negative clauses by the variables they
-mention, and decides whether the tuples a group leaves are exactly the
-solutions of linear equations modulo $p$, by spanning their differences
-and counting. It then eliminates over GF($p$). A consistent system gives
-a model. An inconsistent one gives multipliers that sum the equations to
-$0 = c$ with $c \ne 0$, written as a VeriPB proof when the at-most-one
-clauses are present, and as a LINP certificate otherwise. The profile
-admits it only when no clause has mixed polarity, no clause is a unit,
-and the positive clauses share one prime length.
+linmod finds the encoding of the 2026 \texttt{linear-equations} family.
+The encoding has two parts:
+
+\begin{itemize}
+\item A variable with $p$ values is $p$ Boolean variables. An
+  at-least-one clause says that one of them is true.
+\item An equation is a set of all-negative clauses, one clause for each
+  tuple of values that does not satisfy the equation.
+\end{itemize}
+
+\noindent The tactic does these steps:
+
+\begin{enumerate}[itemsep=2pt,topsep=3pt]
+\item It reads the variables from the positive clauses.
+\item It puts the negative clauses into groups. The clauses of a group
+  have the same variables.
+\item For each group, it finds the tuples that the clauses of the group
+  permit. These tuples must be exactly the solutions of linear equations
+  modulo $p$. To make sure of this, the tactic calculates the span of
+  the differences between the tuples and counts the tuples.
+\item It does an elimination over GF($p$).
+\end{enumerate}
+
+\noindent A consistent system of equations gives a model. A system that
+is not consistent gives multipliers. With these multipliers, the sum of
+the equations is $0 = c$ with $c \ne 0$. The tactic writes this
+refutation as a VeriPB proof if the formula has the at-most-one clauses.
+If not, the tactic writes a LINP certificate.
+
+The condition of linmod on the profile has three parts: no clause has
+mixed polarity, no clause is a unit clause, and all the positive clauses
+have the same prime length.
 
 \subsection{sim}
 \label{sec:sim}
 
-A CNF that encodes a circuit has a variable for each wire, and the clauses
-of each gate make the gate's output a function of its arguments. A value
-for each input of the circuit then leaves one value for every other
-variable. So with $n$ inputs there are $2^n$ assignments to try, one for
-each input \emph{pattern}, and trying them all decides the formula.
-Computing every gate's output from a pattern's values of the inputs is
-called \emph{simulating} the circuit on the pattern, and the tactic's
-name, sim, is short for simulation. sim recovers the gates from the
-clauses, finds the inputs, and simulates the circuit on every pattern, 64
-to a machine word. Simulating a circuit on every pattern is
-\emph{exhaustive simulation}, and the certificate format ESIM is named
-after it. This subsection follows the tactic on a formula of 20 clauses
-and then gives each step in full.
+A CNF formula that encodes a circuit has a variable for each wire. The
+clauses of each gate make the output of the gate a function of its
+arguments. Thus one value for each input of the circuit gives one value
+for every other variable. A circuit with $n$ inputs has $2^n$ assignments
+of the inputs, and each assignment is an input \emph{pattern}. A test of
+all the patterns gives the answer for the formula.
+
+To \emph{simulate} the circuit on a pattern is to calculate the output of
+every gate from the input values of the pattern. The name of the tactic,
+sim, is short for simulation. The tactic does three steps:
+
+\begin{enumerate}[itemsep=2pt,topsep=3pt]
+\item It finds the gates in the clauses.
+\item It finds the inputs.
+\item It simulates the circuit on every pattern, 64 patterns for each
+  machine word.
+\end{enumerate}
+
+\noindent The simulation of a circuit on every pattern is
+\emph{exhaustive simulation}. The certificate format ESIM has its name
+from these two words. This subsection first shows the tactic on a formula
+of 20 clauses. Then it describes each step in full.
 
 \paragraph{A worked example.}
-Figure~\ref{fig:miter} compares two circuits on the inputs $a$, $b$ and
-$c$: $x = (a \land b) \lor (a \land c)$ and $y = a \land (b \lor c)$. The
-gate $d = x \oplus y$ is 1 on the patterns where the two differ, and a
-unit clause asks for $d = 1$. A formula of this kind is a \emph{miter}:
-two circuits on the same inputs, a gate that compares their outputs, and
-a clause that asks for the outputs to differ. Its models are the input
-patterns on which the two circuits disagree. The two circuits here
-compute the same function, so this miter has no model: it is
-unsatisfiable. A formula that asks whether two circuits compute the same
-function is an \emph{equivalence check}; a miter is one. sim refutes 27
-instances in the run of \S\ref{sec:results}, and 21 of them are
-equivalence checks, from four benchmark families: 12 from
-\texttt{multiplier-circuit-miters}, 6 from
-\texttt{datapath-equivalence-checking}, 2 from
-\texttt{multiplier-equivalence-checking} and 1 from \texttt{hard-cep}.
-sim counts 28 to 33 inputs in them, where this example has 3.
+Figure~\ref{fig:miter} shows two circuits with the inputs $a$, $b$ and
+$c$. Their outputs are $x = (a \land b) \lor (a \land c)$ and
+$y = a \land (b \lor c)$. The gate $d = x \oplus y$ is 1 on the patterns
+where the two outputs are different. A unit clause says that $d = 1$.
+
+A formula of this type is a \emph{miter}. A miter has three parts:
+
+\begin{itemize}
+\item two circuits with the same inputs;
+\item a gate that compares the outputs of the two circuits;
+\item a clause that says that the outputs are different.
+\end{itemize}
+
+\noindent The models of a miter are the input patterns on which the two
+circuits give different outputs. The two circuits of the example
+calculate the same function. Thus this miter has no model: it is
+unsatisfiable.
+
+An \emph{equivalence check} is a formula that asks if two circuits
+calculate the same function. A miter is an equivalence check. In the run
+of \S\ref{sec:results}, sim refuted 27 instances, and 21 of them are
+equivalence checks. They come from four benchmark families:
+
+\begin{itemize}
+\item 12 from \texttt{multiplier-circuit-miters};
+\item 6 from \texttt{datapath-equivalence-checking};
+\item 2 from \texttt{multiplier-equivalence-checking};
+\item 1 from \texttt{hard-cep}.
+\end{itemize}
+
+\noindent sim found 28 to 33 inputs in these instances. The example has 3
+inputs.
 
 \begin{figure}[ht]
 \centering
@@ -272,42 +376,50 @@ $d = x \oplus y$ & $(\lnot d \lor x \lor y)$, $(d \lor \lnot x \lor y)$,
 $d$ is true & $(d)$ & 20 \\
 \bottomrule
 \end{tabular}}
-\caption{The example \texttt{miter}. Top: two circuits for one function and an XOR
-of their outputs. The circled numbers give the order in which peeling
-removes the gates; evaluation runs in the reverse order. Bottom: the 20
-clauses of its CNF, where $a$, $b$, $c$, $p$, $q$, $x$, $r$, $y$, $d$ are the
-variables 1 to 9.}
+\caption{The example \texttt{miter}. The top part shows two circuits for
+one function and an XOR of their outputs. The numbers in circles give the
+order in which peeling removes the gates. The evaluation of the gates
+uses the opposite order. The bottom part gives the 20 clauses of the CNF
+formula. The variables $a$, $b$, $c$, $p$, $q$, $x$, $r$, $y$, $d$ are
+the variables 1 to 9.}
 \label{fig:miter}
 \end{figure}
 
-The CNF writes each gate as three or four clauses, 20 in all, listed under
-the circuit in Figure~\ref{fig:miter}. The solver is given the 20 clauses and
-nothing else: not the gates, and not which variables are inputs. sim works
-as follows.
+The CNF formula has three or four clauses for each gate, 20 clauses in
+total. Figure~\ref{fig:miter} lists the clauses below the circuit. The
+solver gets only the 20 clauses. It does not get the gates, and it does
+not know which variables are inputs. sim does the steps below.
 
 \emph{Gates.} Clauses 16 to 19 are four clauses on the same three
-variables, each with an odd number of negations. They are false on exactly
-the four assignments with $x \oplus y \oplus d = 1$, so together they say
-$x \oplus y \oplus d = 0$: an XOR gate, with no variable marked as its
-output. Clause 1 has three literals, and clauses 2 and 3 pair the negation
-of its first literal with the negation of each of the other two: together
-they say $p = a \land b$. Clauses 7 to 9 have the same shape with every
-sign flipped, $\lnot x = \lnot p \land \lnot q$, which is $x = p \lor q$.
-The tactic reads one XOR gate and five AND/OR gates from clauses 1 to 19.
+variables. Each of them has an odd number of negations. These clauses are
+false on exactly the four assignments with $x \oplus y \oplus d = 1$.
+Thus together they say that $x \oplus y \oplus d = 0$. This is an XOR
+gate, and no variable has a mark as its output.
 
-\emph{Orientation.} The variable $d$ occurs in one gate only, the XOR, so
-the XOR defines it: $d = x \oplus y$. With that gate removed, $y$ occurs
-in one gate only, which defines it, and so on. The gates go in the order
-$d$, $y$, $r$, $x$, $q$, $p$, the circled numbers of
-Figure~\ref{fig:miter}, and are evaluated in the reverse order. No gate
-defines $a$, $b$ or $c$: these are the inputs. Clause 20 belongs to no
-gate: it is the one constraint.
+Clause 1 has three literals. Clauses 2 and 3 each have the negation of
+the first literal of clause 1 and the negation of one of its other two
+literals. Together the three clauses say that $p = a \land b$. Clauses 7
+to 9 have the same shape with every sign changed:
+$\lnot x = \lnot p \land \lnot q$, which is $x = p \lor q$. The tactic
+reads one XOR gate and five AND/OR gates from clauses 1 to 19.
 
-\emph{Sweep.} Three inputs give 8 patterns, numbered so that $a$ is bit 0
-of the pattern's number, $b$ bit 1 and $c$ bit 2. The tactic holds one
-machine word for each variable, and bit $i$ of the word is the variable's
-value under pattern $i$. A gate is then one operation on words, and it
-computes the gate's output under all 8 patterns at once:
+\emph{Orientation.} The variable $d$ occurs in only one gate, the XOR.
+Thus the XOR defines $d$: $d = x \oplus y$. The tactic removes that gate.
+Then $y$ occurs in only one gate, and that gate defines $y$. The tactic
+continues in this way.
+
+The tactic removes the gates in the order $d$, $y$, $r$, $x$, $q$, $p$.
+The numbers in circles of Figure~\ref{fig:miter} show this order. The
+tactic evaluates the gates in the opposite order. No gate defines $a$,
+$b$ or $c$, thus these variables are the inputs. Clause 20 is not a
+clause of a gate: it is the one constraint.
+
+\emph{Sweep.} Three inputs give 8 patterns. Each pattern has a number:
+$a$ is bit 0 of the number, $b$ is bit 1 and $c$ is bit 2. The tactic
+keeps one machine word for each variable. Bit $i$ of the word is the
+value of the variable under pattern $i$. A gate is then one operation on
+words, which calculates the output of the gate under all 8 patterns at
+the same time:
 
 \begin{center}
 \small
@@ -333,17 +445,18 @@ $d$ & $x$ xor $y$ & \texttt{0 0 0 1 0 1 0 0} & \texttt{28} \\
 \end{tabular}
 \end{center}
 
-\emph{Answer.} The constraint asks for a pattern whose bit of $d$ is 1.
-The word of $d$ is 0, so no pattern passes and the formula has no model.
-The solver logs
+\emph{Answer.} The constraint needs a pattern in which the bit of $d$ is
+1. The word of $d$ is 0. Thus no pattern passes, and the formula has no
+model. The solver writes this line in its log:
 \begin{Code}
 c hydra_star_satsuma: sim: 1 XOR, 5 AND/OR and 0 table gates, 3 inputs: no input pattern
   satisfies the 1 constraints (0.0s, 1 thread(s)): unsatisfiable; the ESIM certificate is held
   while the other tactics try
 \end{Code}
-and, as no later stage decides the formula, answers UNSAT with an ESIM
-certificate, which both checkers accept. The listing gives the certificate
-in its left column and explains each line in its right column.
+No later tactic gives an answer for the formula. Thus the solver gives
+the answer UNSAT with an ESIM certificate, and the two checkers accept
+the certificate. The table below gives the certificate in its left
+column. The right column explains each line.
 
 \begin{center}
 \small
@@ -363,25 +476,29 @@ in its left column and explains each line in its right column.
 \end{tabular}
 \end{center}
 
-\emph{A satisfiable variant.} The example \texttt{miter\_bug} gives the
-second circuit a bug: $r = b \land c$ in place of $b \lor c$. The last
-three rows of the table above give the words that change. The word of $d$
-is now \texttt{28}, with bits 3 and 5 set: the circuits differ on those
-two patterns. The sweep takes the lowest, pattern 3, which is $a = 1$,
-$b = 1$, $c = 0$, and evaluates the six gates on it once more. The result
-is the model
+\emph{A satisfiable variant.} The example \texttt{miter\_bug} has a bug
+in the second circuit. The gate of $r$ is $r = b \land c$, where the
+correct gate is $b \lor c$. The last three rows of the table of words
+above give the words that change. The word of $d$ is now \texttt{28}, in
+which bits 3 and 5 are 1. Thus the circuits are different on those two
+patterns.
+
+The sweep uses the lower pattern, pattern 3, which is $a = 1$, $b = 1$,
+$c = 0$. The tactic evaluates the six gates on this pattern one more
+time. The result is this model:
 \begin{Code}
 v 1 2 -3 4 -5 6 -7 -8 9 0
 \end{Code}
-which the solver tests against all 20 clauses before it answers SAT.
+The solver makes sure that the model satisfies all 20 clauses. Then it
+gives the answer SAT.
 
 \paragraph{The steps in full.}
-Figure~\ref{fig:simflow} shows the tactic as a whole. On the example
-every step succeeds. On other formulas the tactic can decline, and the
-formula then goes on to the later stages unchanged. In the run of
-\S\ref{sec:results} it declined at two places: where it read no gates,
-and where the circuit had too many inputs or too many patterns to sweep.
-The paragraphs below take the steps in order.
+Figure~\ref{fig:simflow} shows the full tactic. On the example, every
+step is successful. On other formulas, the tactic can stop without an
+answer. The formula then goes to the later tactics without a change. In
+the run of \S\ref{sec:results}, the tactic stopped at two steps: when it
+found no gates, and when the circuit had too many inputs or too many
+patterns for a sweep. The paragraphs below describe the steps in order.
 
 \begin{figure}[ht]
 \centering
@@ -397,7 +514,7 @@ The paragraphs below take the steps in order.
   \node[simbox, right=9mm of fit] (sweep) {sweep the\\$2^n$ patterns};
   \node[simnote, anchor=west] (sat) at ($(sweep.east)+(0.8,0.6)$) {a pattern passes:\\model, SAT};
   \node[simnote, anchor=west] (unsat) at ($(sweep.east)+(0.8,-0.6)$) {none passes:\\ESIM, UNSAT};
-  \node[simnote] (on) at ($(orient.south)+(0,-0.95)$) {the later stages, then the engine};
+  \node[simnote] (on) at ($(orient.south)+(0,-0.95)$) {the later tactics, then the engine};
   \draw[arr] (cnf) -- (read);
   \draw[arr] (read) -- (orient);
   \draw[arr] (orient) -- (fit);
@@ -407,65 +524,85 @@ The paragraphs below take the steps in order.
   \draw[arr] (read.south) |- node[pos=0.25, left, font=\scriptsize] {no gates} (on.west);
   \draw[arr] (fit.south) |- node[pos=0.25, right, font=\scriptsize] {no} (on.east);
 \end{tikzpicture}
-\caption{The sim tactic: its steps, its two answers, and where it
-declines.}
+\caption{The sim tactic: its steps, its two answers, and the two steps at
+which it can stop without an answer.}
 \label{fig:simflow}
 \end{figure}
 
-\paragraph{Reading gates.}
-The profile admits sim on a formula with at most a million clauses, one of
-them of three literals, and enough short clauses for gates to define all
-but 40 of its variables; a gate takes a clause of three to five literals
-or two of two literals. The count is skipped where the formula has unit
-clauses, because unit propagation can fix any number of variables. The
-tactic then indexes the clauses of two to four literals by their variable
-sets and reads three kinds of gate.
+\paragraph{How sim reads the gates.}
+The condition of sim on the profile has three parts:
+
+\begin{itemize}
+\item The formula has a maximum of one million clauses.
+\item One clause or more has three literals.
+\item The formula has sufficient short clauses for gates that define all
+  its variables except 40. A gate uses one clause of three to five
+  literals, or two clauses of two literals.
+\end{itemize}
+
+\noindent If the formula has unit clauses, the tactic does not do the
+count of the third part. The reason is that unit propagation can give a
+value to any number of variables. The tactic then makes an index of the
+clauses of two to four literals by their sets of variables. It reads
+three kinds of gate.
 
 \begin{itemize}
 \item \emph{XOR.} A complete XOR on $k$ variables is $2^{k-1}$ clauses on
-  those variables, one for each sign pattern of one parity. With an odd
-  number of negations in each clause the variables sum to 0 modulo 2, and
-  with an even number to 1. The tactic reads complete XORs on three and
-  four variables. It also reads an XOR on three variables where one of the
-  four clauses is missing and the formula has a clause on two of the
-  missing clause's literals, which implies it; \texttt{two-trees-1023v}
-  has 165 of these. The shorter clause says more than the XOR, so it stays
-  a constraint as well. On two variables, $(a \lor \lnot b)$ and
-  $(\lnot a \lor b)$ say $a = b$, and $(a \lor b)$ and
-  $(\lnot a \lor \lnot b)$ say $a \ne b$.
+  those variables: one clause for each pattern of signs of one parity. If
+  each clause has an odd number of negations, the sum of the variables is
+  0 modulo 2. If each clause has an even number of negations, the sum is
+  1. The tactic reads complete XORs on three variables and on four
+  variables.
+
+  The tactic also reads an XOR on three variables when one of the four
+  clauses is missing. For this, the formula must have a clause on two of
+  the literals of the missing clause, because that shorter clause implies
+  the missing clause. \texttt{two-trees-1023v} has 165 of these XORs. The
+  shorter clause says more than the XOR says. Thus the shorter clause is
+  also a constraint.
+
+  On two variables, the clauses $(a \lor \lnot b)$ and
+  $(\lnot a \lor b)$ say that $a = b$. The clauses $(a \lor b)$ and
+  $(\lnot a \lor \lnot b)$ say that $a \ne b$.
 \item \emph{AND/OR.} A clause $(o \lor \lnot l_1 \lor \lnot l_2)$ with the
-  two clauses $(\lnot o \lor l_1)$ and $(\lnot o \lor l_2)$ says
-  $o = l_1 \land l_2$, where $o$, $l_1$ and $l_2$ are literals. With
-  negative literals this is an OR, a NAND, a NOR, or a gate with a negated
-  argument.
-\item \emph{Table gates}, read from the clauses that the first two kinds
-  leave. The next paragraph defines them.
+  two clauses $(\lnot o \lor l_1)$ and $(\lnot o \lor l_2)$ says that
+  $o = l_1 \land l_2$. Here $o$, $l_1$ and $l_2$ are literals. If some of
+  the literals are negative, the gate is an OR, a NAND, a NOR, or a gate
+  with a negated argument.
+\item \emph{Table gates.} The tactic reads them from the clauses that the
+  first two kinds of gate do not use. The next paragraph defines a table
+  gate.
 \end{itemize}
 
-\noindent A formula with no XOR on three or four variables, no AND/OR gate
-and no table gate has no gates, and the tactic declines.
+\noindent If a formula has no XOR on three or four variables, no AND/OR
+gate and no table gate, it has no gates. The tactic then stops without an
+answer.
 
 \paragraph{Table gates.}
-Encodings also contain functions that are neither XOR nor AND/OR, each
-written as a few clauses on its own variables. The counter of
-disagreements in \texttt{mdp-32-12-unsat} is 392 copies of the function
-$z = w \land (\lnot u \lor v)$, each written as the four clauses
+Encodings also have functions that are not an XOR and not an AND/OR.
+Such a function is a small number of clauses on its own variables. For
+example, the counter of disagreements in \texttt{mdp-32-12-unsat} is 392
+copies of the function $z = w \land (\lnot u \lor v)$. Each copy is these
+four clauses:
 \begin{equation}
   (\lnot u \lor v \lor \lnot z), \quad (w \lor \lnot z), \quad
   (u \lor \lnot w \lor z), \quad (\lnot v \lor \lnot w \lor z).
   \label{eq:tablegate}
 \end{equation}
-A set of variables, with the clauses that lie inside it, is a \emph{table
-gate} when one of the variables is a function of the others: under every
-assignment of the others, some clause contains the variable and every
-literal it has on the others is false, so that it forces the variable's
-value. That variable is the gate's output and the others are its
-arguments. The tactic keeps the function as a truth table, which gives
-this kind of gate its name. The four variables of~(\ref{eq:tablegate})
-are a table gate in which $z$ is a function of $u$, $v$ and $w$. The
-table below has a row for each assignment of $u$, $v$ and $w$, in the
-order of $u + 2v + 4w$, with a clause of~(\ref{eq:tablegate}) that forces
-$z$ there and the value it forces $z$ to:
+Take a set of variables and the clauses that are fully in the set. The
+set is a \emph{table gate} when one of its variables is a function of the
+others. The condition is as follows. Under every assignment of the other
+variables, some clause contains the variable, and every other literal of
+that clause is false. That clause then forces the value of the variable.
+The variable is the output of the gate, and the other variables are its
+arguments.
+
+The tactic keeps the function as a truth table, which gives this kind of
+gate its name. The four variables of~(\ref{eq:tablegate}) are a table
+gate in which $z$ is a function of $u$, $v$ and $w$. The table below has
+a row for each assignment of $u$, $v$ and $w$, in the order of
+$u + 2v + 4w$. Each row gives a clause of~(\ref{eq:tablegate}) that
+forces $z$ there, and the value that the clause forces:
 
 \begin{center}
 \small
@@ -485,22 +622,28 @@ $u + 2v + 4w$ & $u$ & $v$ & $w$ & a clause whose literals on $u$, $v$, $w$ are a
 \end{tabular}
 \end{center}
 
-\noindent The gate's \emph{table} is these eight values of $z$ written as
-one number: the value of $z$ in the row $u + 2v + 4w = i$ is bit $i$ of
-the number. Rows $u + 2v + 4w = 4$, 6 and 7 have $z = 1$, so the number is
-$2^4 + 2^6 + 2^7 = 11010000_2 = 208$. The digits of the last column lie
-on their sides so that the column, read from the bottom row to the top,
-is the number in binary, 11010000.
+\noindent The \emph{table} of the gate is these eight values of $z$ as
+one number. The value of $z$ in the row $u + 2v + 4w = i$ is bit $i$ of
+the number. Rows $u + 2v + 4w = 4$, 6 and 7 have $z = 1$, thus the number
+is $2^4 + 2^6 + 2^7 = 11010000_2 = 208$. The digits of the last column
+are on their sides. Read the column from the bottom row to the top row:
+it is the number in binary, 11010000.
 
-The directory of examples named at the end of this subsection has a
-formula built on this gate, called \texttt{tablegate}. It is a miter, of
-15 clauses on 7 variables. Its first circuit is the table gate: the four
-clauses of~(\ref{eq:tablegate}). Its second circuit computes the same
-function of $u$, $v$ and $w$ with two AND/OR gates on two more variables,
-$t$ and $y$. The seventh variable, $e$, is 1 where the outputs $z$ and $y$
-are equal, and a unit clause asks for $e$ to be 0. These are the
-variables with their numbers in the formula's file, and the clauses with
-theirs:
+The directory of examples has a formula with this gate,
+\texttt{tablegate}. The end of this subsection gives the name of the
+directory. The formula is a miter of 15 clauses on 7 variables:
+
+\begin{itemize}
+\item The first circuit is the table gate: the four clauses
+  of~(\ref{eq:tablegate}).
+\item The second circuit calculates the same function of $u$, $v$ and $w$
+  with two AND/OR gates on two more variables, $t$ and $y$.
+\item The seventh variable, $e$, is 1 where the outputs $z$ and $y$ are
+  equal. A unit clause says that $e$ is 0.
+\end{itemize}
+
+\noindent The two tables below give the variables and the clauses, with
+their numbers in the file of the formula:
 
 \begin{center}
 \small
@@ -545,12 +688,19 @@ number & clause & what the clauses say \\
 \end{tabular}
 \end{center}
 
-\noindent sim reads clauses 1 to 4 as the table gate, 5 to 7 as an OR
-gate, 8 to 10 as an AND gate, and 11 to 14 as an XOR gate with its output
-negated. Clause 15 belongs to no gate: it is the one constraint. No
-pattern of $u$, $v$ and $w$ passes it, and the solver answers UNSAT with
-this certificate, the file \texttt{tablegate.esim}, here with what each
-line says:
+\noindent sim reads the clauses as follows:
+
+\begin{itemize}
+\item clauses 1 to 4 as the table gate;
+\item clauses 5 to 7 as an OR gate;
+\item clauses 8 to 10 as an AND gate;
+\item clauses 11 to 14 as an XOR gate with a negated output.
+\end{itemize}
+
+\noindent Clause 15 is not a clause of a gate: it is the one constraint.
+No pattern of $u$, $v$ and $w$ passes the constraint. Thus the solver
+gives the answer UNSAT with the certificate below, which is the file
+\texttt{tablegate.esim}. The right column explains each line:
 
 \begin{center}
 \small
@@ -568,67 +718,98 @@ line says:
 \end{tabular}
 \end{center}
 
-\noindent The second line says what $e$ is in a model, if there is one,
-and the seventh says what the gates make of $e$ under each pattern. That
-is 1 under all eight patterns, since the two circuits agree, so the test
-clause $(\lnot e)$ is false under each and the formula has no model. The
-fourth line is the table gate: variable 4 is the table 208 of the
+\noindent The second line gives the value of $e$ in a model, if the
+formula has a model. The seventh line gives the value that the gates
+calculate for $e$ under each pattern. That value is 1 under all eight
+patterns, because the two circuits agree. Thus the test clause
+$(\lnot e)$ is false under each pattern, and the formula has no model.
+
+The fourth line is the table gate: variable 4 is the table 208 of the
 variables 1, 2 and 3. The certificate of \texttt{mdp-32-12-unsat} has 392
-such lines. No variable other than $z$ is a function of the others
-in~(\ref{eq:tablegate}). With $z = 0$, $u = 1$ and $v = 0$, for instance, no
+lines of this type. In~(\ref{eq:tablegate}), only $z$ is a function of
+the other variables. For example, with $z = 0$, $u = 1$ and $v = 0$, no
 clause forces $w$.
 
-The tactic looks for table gates among the clauses of two to five literals
-that no XOR or AND/OR gate took. The candidate sets are the variable set of
-each such clause, and the unions of two or three of those sets that share
-a variable and have at most five variables together. Smaller sets go
-first, and a clause goes to one table gate at most. A table gate on five
-variables has four arguments, as $x = a \land \mathrm{majority}(b, c, d)$
-has; four of the datapath instances have 59 to 170 of these. A clause of a
-table gate that the gate's function does not imply stays a constraint.
+The tactic looks for table gates in the clauses of two to five literals
+that no XOR or AND/OR gate uses. The candidate sets of variables are:
+
+\begin{itemize}
+\item the set of variables of each such clause;
+\item each union of two or three of those sets that have a common
+  variable and a maximum of five variables together.
+\end{itemize}
+
+\noindent The tactic tries the smaller sets first. A clause can be part
+of only one table gate. A table gate on five variables has four
+arguments, for example $x = a \land \mathrm{majority}(b, c, d)$. Four of
+the datapath instances have 59 to 170 gates of this type. If the function
+of a table gate does not imply one of its clauses, that clause is also a
+constraint.
 
 \paragraph{Orientation.}
-A gate read from clauses is a relation among its variables. To evaluate
-the gates the tactic needs to know which variable each gate computes, and
-an order in which every argument is computed before it is read. The
-variable numbers give neither: an instance may number its variables in any
-order. An XOR can
-define any one of its variables from the others, an AND/OR gate only its
-output, and a table gate any variable that is a function of the others.
+A gate that the tactic reads from clauses is a relation between its
+variables. Before the tactic can evaluate the gates, it must know two
+things:
 
-The tactic \emph{peels}. It takes a variable that occurs in one remaining
-gate only, where that gate can define it. The gate then defines the
-variable and is removed. No remaining gate reads that variable, so the
-removed gate is evaluated after all of them: the evaluation order is the
-reverse of the removal order. A circuit always has such a variable, the
-output of the last gate in a topological order, so a formula that is a
-circuit is peeled to the end, whatever its variables are called. The
-variables that no gate defines are the inputs.
+\begin{itemize}
+\item the variable that each gate calculates;
+\item an order of the gates in which each argument has a value before a
+  gate reads it.
+\end{itemize}
 
-Where no variable qualifies and gates remain, every remaining variable
-occurs in two or more gates or cannot be defined by its gate; XORs that
-form a cycle are an example. The tactic then makes one gate a constraint,
-the one whose removal leaves the most variables with a single gate that
-can define them, and goes on peeling. In \texttt{two-trees-1023v} the
-1{,}022 XORs form cycles and peeling leaves 88 inputs, over the limit; the
-XOR stage solves that instance by elimination.
+\noindent The variable numbers do not give these things, because an
+instance can number its variables in any order. An XOR can define any one
+of its variables from the others. An AND/OR gate can define only its
+output. A table gate can define any variable that is a function of the
+others.
+
+The tactic finds the order by \emph{peeling}. It finds a variable that
+occurs in only one remaining gate, and that this gate can define. The
+gate then defines the variable, and the tactic removes the gate. No
+remaining gate reads that variable. Thus the evaluation of the removed
+gate comes after the evaluation of all the remaining gates. The
+evaluation order is the opposite of the removal order.
+
+A circuit always has such a variable: the output of the last gate in a
+topological order. Thus the tactic can remove all the gates of a formula
+that is a circuit, with any numbers for its variables. The variables that
+no gate defines are the inputs.
+
+Sometimes gates remain and no variable qualifies. Each remaining variable
+then occurs in two or more gates, or its gate cannot define it. XORs that
+make a cycle are an example. In this case, the tactic makes one gate a
+constraint. It selects the gate whose removal gives the most variables
+with only one gate that can define them. Then it continues to peel.
+
+In \texttt{two-trees-1023v}, the 1{,}022 XORs make cycles, and the
+peeling gives 88 inputs. This is more than the limit. The XOR stage
+solves that instance by elimination.
 
 \paragraph{Constants and pinned gates.}
-Unit propagation runs on the whole formula. If it finds a conflict, the
-tactic declines and leaves the refutation to the engine. A variable that
-unit propagation fixes and no gate defines is a \emph{constant}: it has
-one value through the sweep and is not an input.
+The tactic does unit propagation on the full formula. If unit propagation
+finds a conflict, the tactic stops without an answer, and the engine
+finds the refutation. A \emph{constant} is a variable that gets its value
+from unit propagation and that no gate defines. A constant has one value
+during the full sweep, and it is not an input.
 
-A unit clause on the output of a gate \emph{pins} the gate. As written,
-the gate computes its output, and the unit clause is a constraint that
-some patterns fail. With the constant substituted, the gate relates its
-arguments instead: an XOR with a known output makes one argument a
-function of the other, and an AND with an argument known true makes its
-output equal to its other argument. A gate read this way can define a
-variable that would otherwise be an input, and each input less halves the
-sweep. The tactic orients the gates twice, as written and with the
-constants substituted, and keeps the reading with fewer inputs, or on a
-tie the one that leaves fewer gates and clauses as constraints.
+A unit clause on the output of a gate \emph{pins} the gate. The tactic
+can read a pinned gate in two ways:
+
+\begin{itemize}
+\item \emph{As written.} The gate calculates its output. The unit clause
+  is a constraint, and some patterns do not pass it.
+\item \emph{With the constant substituted.} The gate is a relation
+  between its arguments. An XOR with a known output makes one argument a
+  function of the other argument. An AND with an argument that has the
+  constant value true makes its output equal to its other argument.
+\end{itemize}
+
+\noindent In the second way, a gate can define a variable that is an
+input in the first way. Each input that goes away divides the sweep by
+two. The tactic orients the gates two times: as written, and with the
+constants substituted. It keeps the orientation with fewer inputs. If the
+two orientations have the same number of inputs, it keeps the one with
+fewer gates and clauses as constraints.
 
 \begin{figure}[ht]
 \centering
@@ -669,52 +850,74 @@ tie the one that leaves fewer gates and clauses as constraints.
     \node[above, inner sep=2pt] at ($(B-o)+(0.8,0)$) {$u$};
   \end{scope}
 \end{tikzpicture}
-\caption{The example \texttt{pinned}. Left: the gates as written, with the
-outputs $t$ and $m$ pinned true by unit clauses. Right: the reading sim
-keeps. The first XOR defines $b = \lnot a$, the AND defines $u = c$, and
-the second XOR, in grey, is the constraint $u \oplus c = 1$.}
+\caption{The example \texttt{pinned}. The left part shows the gates as
+written. Unit clauses pin the outputs $t$ and $m$ to true. The right part
+shows the orientation that sim keeps. The first XOR defines
+$b = \lnot a$, and the AND defines $u = c$. The second XOR, in grey, is
+the constraint $u \oplus c = 1$.}
 \label{fig:pinned}
 \end{figure}
 
-Figure~\ref{fig:pinned} is the example \texttt{pinned}:
-$t = a \oplus b$, $u = t \land c$ and $m = u \oplus c$, with unit clauses
-on $t$ and $m$. Where $a \oplus b = 1$, $u$ equals $c$, so
-$m = u \oplus c$ is 0 and the unit clause on $m$ fails. Unit propagation
-does not find that. As written the formula has three inputs, $a$, $b$
-and $c$; \texttt{pinned\_no\_units}, the same clauses without the two
-unit clauses, reads with these three. With $t = 1$ and $m = 1$ substituted, the first XOR reads
-$b = \lnot a$, the AND reads $u = c$, and the second XOR is the
-constraint $u \ne c$: two inputs, four patterns, and none passes. In the
-certificate, \texttt{g b 1 2 1 1 2 3 4} says that variable 2 is the
-negation of variable 1, by clauses 1 to 4, \texttt{g b 0 5 3 5 6 7} says
-that variable 5 equals variable 3, by clauses 5 to 7, and
-\texttt{t 8 9 10 11} lists the four clauses of the second XOR as test clauses.
+Figure~\ref{fig:pinned} shows the example \texttt{pinned}. Its gates are
+$t = a \oplus b$, $u = t \land c$ and $m = u \oplus c$, and it has unit
+clauses on $t$ and $m$. Where $a \oplus b = 1$, $u$ equals $c$. Then
+$m = u \oplus c$ is 0, and the unit clause on $m$ is false. Unit
+propagation does not find this conflict.
 
-\texttt{par32-4} has 791 constants. As written it has 89 inputs, and with
-the constants substituted 32, within the limits below: sim finds its model
-in 47\,s.
+As written, the formula has three inputs, $a$, $b$ and $c$. The example
+\texttt{pinned\_no\_units} has the same clauses without the two unit
+clauses, and sim reads it with these three inputs. With $t = 1$ and
+$m = 1$ substituted, the first XOR says that $b = \lnot a$, and the AND
+says that $u = c$. The second XOR is the constraint $u \ne c$. This
+orientation has two inputs and four patterns, and no pattern passes.
+
+The certificate has these lines:
+
+\begin{itemize}
+\item \texttt{g b 1 2 1 1 2 3 4} says that variable 2 is the negation of
+  variable 1, by clauses 1 to 4.
+\item \texttt{g b 0 5 3 5 6 7} says that variable 5 equals variable 3,
+  by clauses 5 to 7.
+\item \texttt{t 8 9 10 11} lists the four clauses of the second XOR as
+  test clauses.
+\end{itemize}
+
+\texttt{par32-4} has 791 constants. As written, it has 89 inputs. With
+the constants substituted, it has 32 inputs, which is in the limits
+below. In the run of \S\ref{sec:results}, sim found its model in
+8.6\,s.
 
 \paragraph{Constraints.}
-The constraints are what the formula says beyond the oriented gates: the
-unit clauses on variables that are not constants, the clauses that belong
-to no gate, the gates that peeling made constraints, the clauses of a
-table gate that say more than its function, and the clauses that
-substitution leaves over. Every model of the formula passes all of them under its own input
-pattern.
+The constraints are the parts of the formula that the oriented gates do
+not include:
+
+\begin{itemize}
+\item the unit clauses on variables that are not constants;
+\item the clauses that are not part of a gate;
+\item the gates that the peeling made constraints;
+\item the clauses of a table gate that say more than the function of the
+  gate;
+\item the clauses that remain after the substitution.
+\end{itemize}
+
+\noindent Each model of the formula passes all the constraints under its
+own input pattern.
 
 \paragraph{The sweep.}
-The sweep holds words of 64 bits for each variable: bit $i$ of a word is
-the variable's value under the $i$-th of 64 patterns. Six inputs
+The sweep keeps words of 64 bits for each variable. Bit $i$ of a word is
+the value of the variable under pattern $i$ of 64 patterns. Six inputs
 have the constant words \texttt{AAAA\ldots}, \texttt{CCCC\ldots},
 \texttt{F0F0\ldots}, \texttt{FF00\ldots}, \texttt{FFFF0000\ldots} and
-\texttt{FFFFFFFF00000000}, whose bits run through the 64 combinations of
-six values as the words \texttt{AA}, \texttt{CC}, \texttt{F0} of the
-example run through 8. Every other input is all zeros or all ones in a
-word. An XOR or AND/OR gate is at most four machine operations on whole
-words, and a table gate is a tree of two-way selections between words, 7
-for three arguments and 15 for four. The constraints are combined into one
-mask word, whose bit $i$ stays 1 while pattern $i$ passes. A mask that is
-not 0 ends the sweep.
+\texttt{FFFFFFFF00000000}. The bits of these words go through the 64
+combinations of six values. In the example, the words \texttt{AA},
+\texttt{CC}, \texttt{F0} go through 8 combinations in the same way. Each
+other input is all zeros or all ones in a word.
+
+An XOR gate or an AND/OR gate is a maximum of four machine operations on
+full words. A table gate is a tree of selections between two words: 7
+selections for three arguments and 15 for four. The tactic combines the
+constraints into one mask word. Bit $i$ of the mask stays 1 while pattern
+$i$ passes. If the mask is not 0, the sweep stops.
 
 \begin{figure}[ht]
 \centering
@@ -734,50 +937,58 @@ not 0 ends the sweep.
   \draw[decorate, decoration={brace, amplitude=4pt, mirror}] (9.65,-0.1) --
     node[below=5pt, align=center] {6 inputs, the six\\constant words} (12.55,-0.1);
 \end{tikzpicture}
-\caption{The number of an input pattern, $n$ bits, one for each input. A
-block is $2^\ell$ words for each variable, $64 \times 2^\ell$ patterns.}
+\caption{The number of an input pattern. It has $n$ bits, one bit for
+each input. A block is $2^\ell$ words for each variable, which is
+$64 \times 2^\ell$ patterns.}
 \label{fig:blocks}
 \end{figure}
 
-Figure~\ref{fig:blocks} shows how the $2^n$ patterns are laid out. The low
-six bits of a pattern's number are its bit position in a word. The next
-$\ell$ bits choose a word in a \emph{block} of $2^\ell$ words, and the
-remaining bits number the blocks. The tactic evaluates one block at a
-time, a gate as a loop over its $2^\ell$ words on the block, its
-\emph{row}. A row is 128 words, $\ell = 7$, where the circuit has 13
-inputs or more; the paragraph on the length of a row below gives the
-measurements behind that number. \texttt{bwmdm\_28\_2} has 32 inputs and
-3{,}082 variables: a block is 128 words for each variable, 8{,}192
-patterns and 3\,MiB in all, and there are $2^{19}$ blocks.
+Figure~\ref{fig:blocks} shows the layout of the $2^n$ patterns. The low
+six bits of the number of a pattern are its bit position in a word. The
+next $\ell$ bits select a word in a \emph{block} of $2^\ell$ words. The
+remaining bits are the number of the block. The tactic evaluates one
+block at a time. It evaluates a gate as a loop over the $2^\ell$ words of
+the gate in the block, which are the \emph{row} of the gate.
+
+A row is 128 words, $\ell = 7$, when the circuit has 13 inputs or more.
+The paragraph on the length of a row below gives the measurements for
+that number. For example, \texttt{bwmdm\_28\_2} has 32 inputs and
+3{,}082 variables. A block is 128 words for each variable, which is
+8{,}192 patterns and 3\,MiB in total. There are $2^{19}$ blocks.
 
 \paragraph{From block to block.}
-A block's patterns differ in $6 + \ell$ inputs, the \emph{block inputs}.
-The other $n - 6 - \ell$ inputs, the \emph{outer inputs}, are constant
-through a block and tell the blocks apart. Say that a gate \emph{depends
-on} an input when the input is one of its arguments, or one of its
-arguments is the output of a gate that depends on it. The block inputs
-have the same words in every block. So from one block to another the
-words of a gate can change only if the gate depends on an outer input
-that changed.
+The patterns of a block are different in $6 + \ell$ inputs, the
+\emph{block inputs}. The other $n - 6 - \ell$ inputs are the \emph{outer
+inputs}. Each outer input has one value in a block, and the values of the
+outer inputs identify the block. A gate \emph{depends on} an input in two
+cases: the input is an argument of the gate, or an argument is the output
+of a gate that depends on the input.
 
-The tactic uses this. It takes the blocks in an order in which one outer
-input changes at a time, and at each block it evaluates only the gates
-that depend on that input. Number the outer inputs from 0 and the blocks
-from 0. Block $b$ has outer input $c$ at bit $c$ of
+The block inputs have the same words in every block. Thus, between two
+blocks, the words of a gate can change only if the gate depends on an
+outer input that changed. The tactic uses this fact. It does the blocks
+in an order in which only one outer input changes at each step. At each
+block, it evaluates only the gates that depend on that input.
+
+The outer inputs have numbers from 0, and the blocks have numbers from 0.
+In block $b$, the value of outer input $c$ is bit $c$ of
 $b \oplus \lfloor b/2 \rfloor$, the Gray code of $b$. Blocks $b - 1$ and
-$b$ then differ in one outer input, and its number is the number of zero
-bits at the low end of $b$ (Figure~\ref{fig:gray}, left). Outer input 0
-changes at every second block, input 1 at every fourth, and input $c$ at
-one block in $2^{c+1}$.
+$b$ are then different in one outer input. The number of that input is
+the number of zero bits at the low end of $b$ (Figure~\ref{fig:gray},
+left). Outer input 0 changes at every second block, and outer input 1
+changes at every fourth block. Outer input $c$ changes at one block in
+$2^{c+1}$.
 
-Which input gets which number therefore decides the cost. For each input
-the tactic counts the gates and constraints that depend on it. The
-$6 + \ell$ inputs with the most are the block inputs: their patterns are
-in every block whatever the order. Of the others, the one with the
-fewest is outer input 0, the next is outer input 1, and so on. A circuit
-with at most $6 + \ell$ inputs has no outer inputs and one block, and its
-inputs take their words in the order of their variables, as $a$, $b$ and
-$c$ do in the example.
+Thus the numbers of the inputs control the cost. For each input, the
+tactic counts the gates and the constraints that depend on it. The
+$6 + \ell$ inputs with the highest counts are the block inputs, because
+their patterns are in every block in any order. Of the other inputs, the
+input with the lowest count is outer input 0. The input with the next
+count is outer input 1, and so on.
+
+A circuit with a maximum of $6 + \ell$ inputs has no outer inputs and one
+block. Its inputs get their words in the order of their variables, as
+$a$, $b$ and $c$ do in the example.
 
 \begin{figure}[ht]
 \centering
@@ -829,56 +1040,66 @@ $b$ & binary & outer inputs & changes \\
 \end{tikzpicture}
 \end{minipage}
 \caption{Left: the first eight blocks of a sweep with three outer inputs.
-Block $b$ has them at the Gray code of $b$, and one of them changes from
-each block to the next. Right: the 32 inputs of \texttt{bwmdm\_28\_2} by
-the number of gates that depend on them. The 13 with the most are the
-block inputs; of the others, the one that changes most often is the one
-with the fewest.}
+In block $b$, their values are the Gray code of $b$. One outer input
+changes from each block to the next block. Right: the 32 inputs of
+\texttt{bwmdm\_28\_2}, in the order of the number of gates that depend on
+each input. The 13 inputs with the highest numbers are the block inputs.
+Of the other inputs, the input with the lowest number changes most
+frequently.}
 \label{fig:gray}
 \end{figure}
 
-Gates and constraints that depend on no outer input are evaluated once,
-before the first block. The blocks are taken in \emph{chunks} of 1{,}024
-consecutive blocks. At the first block of a chunk the tactic sets every
-outer input and evaluates every gate and constraint that depends on one;
-after that it goes from block to block. For each outer input that
-changes inside a chunk, ten of them in a chunk of 1{,}024 blocks, it
-keeps the gates that depend on that input as a list of their own, in
-evaluation order, and a block reads one such list from end to end. Where
-the lists would take more than 256\,MiB the chunks are shorter. With
-\texttt{--sim-threads} $N$, $N$ threads take chunks from a shared
-counter, and where there are few blocks the chunks are shorter, so that
-there are 16 or more for each thread. The run of \S\ref{sec:results}
-used one thread.
+The tactic evaluates the gates and constraints that depend on no outer
+input one time, before the first block. It does the blocks in
+\emph{chunks} of 1{,}024 consecutive blocks. At the first block of a
+chunk, the tactic sets every outer input. It then evaluates every gate
+and constraint that depends on an outer input. After that, it goes from
+block to block.
 
-A constraint depends on inputs as a gate does. Its \emph{level} is the
-lowest number among the outer inputs it depends on. The tactic keeps one
-mask for each level that some constraint has: the patterns of the block
-that pass the constraints of that level and of the levels above it. When
-outer input $c$ changes, the masks above level $c$ stay, and the
-constraints at level $c$ and below are tested again. The mask of the
-lowest level is the one that ends the sweep when it is not 0.
+Ten outer inputs change in a chunk of 1{,}024 blocks. For each of them,
+the tactic keeps a list of the gates that depend on that input, in
+evaluation order. At a block, the tactic reads one such list from its
+start to its end. If the lists need more than 256\,MiB, the tactic makes
+the chunks shorter.
 
-On \texttt{bwmdm\_28\_2} each input has between 815 and 1{,}772 of the
-3{,}049 gates depending on it (Figure~\ref{fig:gray}, right). The 19
-outer inputs have 815, 836, 851 and so on up to 1{,}218, and the sum
-$815/2 + 836/4 + 851/8 + \cdots$ is 842. With the two constraints, which
-are tested at every block, and the first block of each chunk, a block
-evaluates 846 gates and constraints on average in place of 3{,}051.
+With \texttt{--sim-threads} $N$, $N$ threads get chunks from a shared
+counter. If there are few blocks, the chunks are shorter, so that each
+thread has 16 chunks or more. The run of \S\ref{sec:results} used one
+thread.
 
-None of this is in the certificate. An ESIM certificate lists the inputs
-in the order of their variables and the gates in the order of the
-orientation. The Lean checker evaluates every gate under every pattern,
-and the Rust checker makes a plan of its own to go from block to block
+A constraint depends on inputs in the same way as a gate. The
+\emph{level} of a constraint is the lowest number of the outer inputs
+that it depends on. The tactic keeps one mask for each level that some
+constraint has. The mask of a level gives the patterns of the block that
+pass the constraints of that level and of the higher levels. When outer
+input $c$ changes, the masks above level $c$ stay the same, and the
+tactic evaluates the constraints at level $c$ and below again. The sweep
+stops when the mask of the lowest level is not 0.
+
+On \texttt{bwmdm\_28\_2}, between 815 and 1{,}772 of the 3{,}049 gates
+depend on each input (Figure~\ref{fig:gray}, right). The counts of the 19
+outer inputs are 815, 836, 851 and so on, up to 1{,}218. The sum
+$815/2 + 836/4 + 851/8 + \cdots$ is 842.
+
+The tactic also evaluates the two constraints at every block. At the first block of each chunk, it
+evaluates every gate that depends on an outer input. In total, the tactic
+evaluates a mean of 846 gates and constraints at a block. With every gate
+at every block, the number is 3{,}051.
+
+The certificate does not contain this plan. An ESIM certificate lists the
+inputs in the order of their variables and the gates in the order of the
+orientation. The Lean checker evaluates every gate under every pattern.
+The Rust checker makes its own plan to go from block to block
 (\S\ref{sec:certificates}).
 
 \paragraph{The length of a row.}
-A gate's loop over a row costs something to start and something for each
-word, so longer rows cost less per word, as long as the rows stay in the
-processor's caches. Table~\ref{tab:rows} gives the word operations per
-processor cycle of a sweep at five row lengths, on the performance cores
-of the machine of \S\ref{sec:method}: for one sweep at a time, and for
-ten at a time as in the run of \S\ref{sec:results}.
+The loop of a gate over a row has a cost to start and a cost for each
+word. Thus longer rows have a lower cost for each word, if the rows stay
+in the caches of the processor. Table~\ref{tab:rows} gives the word
+operations for each processor cycle of a sweep, for five row lengths. The
+measurements are from the performance cores of the machine of
+\S\ref{sec:method}. They are for one sweep at a time, and for ten sweeps
+at a time as in the run of \S\ref{sec:results}.
 
 \begin{table}[ht]
 \centering
@@ -898,53 +1119,75 @@ circuit & variables & 32 & 64 & 128 & 256 & 512 & 32 & 64 & 128 & 256 & 512 \\
 \texttt{simon-r22-1} & 3{,}648 & 0.99 & 1.11 & 1.22 & 1.19 & 1.01 & 0.96 & 1.09 & 1.10 & 0.58 & 0.34 \\
 \bottomrule
 \end{tabular}
-\caption{Word operations per processor cycle of a sweep, by the words of
-a row. The cycles are those of the sweep alone: the process's less those
-of a run stopped at its first block. The first four circuits are swept to
-the end; the sweeps of the last two end at a model and are cut off after
-4\,s. Each figure is the better of two rounds, and with ten at a time the
-mean of the ten (\texttt{tools/prototypes/simab/sweeps.py}).}
+\caption{Word operations for each processor cycle of a sweep, for each
+number of words in a row. The cycles are those of the sweep only: the
+cycles of the process minus the cycles of a run that stops at its first
+block. For the first four circuits, the sweep is complete. For the last
+two circuits, the sweep stops at a model, and the measurement stops after
+4\,s. Each value is the better of two rounds. With ten sweeps at a time,
+each value is the mean of the ten
+(\texttt{tools/prototypes/simab/sweeps.py}).}
 \label{tab:rows}
 \end{table}
 
-Rows of 128 words do the most or within 4\% of it in all twelve cases,
-and 1.15 to 1.45 times what rows of 32 words do. Longer rows lose where
-ten sweeps run at a time: a block of 256-word rows for 3{,}000 variables
-is 6\,MB, and ten such blocks do not fit the second-level cache, which is
-16\,MB for each five cores.
+In all twelve cases, rows of 128 words do the most word operations for
+each cycle, or less than 4\% below the most. They do 1.15 to 1.45 times
+the word operations of rows of 32 words. Longer rows are slower when ten
+sweeps run at the same time. A block with rows of 256 words for 3{,}000
+variables is 6\,MB. Ten such blocks are too large for the second-level
+cache, which is 16\,MB for each five cores.
 
-The tactic therefore takes rows of 128 words. Where a block would then be
-over 4\,MiB, in a circuit of more than 4{,}096 variables, it halves the
-rows to 64 words, and to 32 for more than 8{,}192 variables, and no
-further: under 32 words the start of each loop is most of the cost. On
-\texttt{mp1-klieber2017s-0490-024-t12}, with 30{,}503 variables, rows of
-32 words do 0.94 word operations per cycle alone and 0.50 with ten at a
-time. Rows of 16 do 0.56 and 0.50, and rows of 64, in a block of 16\,MB,
-1.17 and 0.29. A circuit with fewer than 13 inputs has one block, of
-$2^{n-6}$ words a row.
+Thus the tactic uses rows of 128 words. A block with such rows is more
+than 4\,MiB in a circuit of more than 4{,}096 variables. For such a
+circuit, the tactic uses rows of 64 words. For more than 8{,}192
+variables, it uses rows of 32 words. It does not use shorter rows,
+because below 32 words the start of each loop is most of the cost.
+
+An example is \texttt{mp1-klieber2017s-0490-024-t12}, with 30{,}503
+variables. Its word operations for each cycle are:
+
+\begin{itemize}
+\item rows of 32 words: 0.94 with one sweep, and 0.50 with ten sweeps at
+  a time;
+\item rows of 16 words: 0.56 and 0.50;
+\item rows of 64 words, in a block of 16\,MB: 1.17 and 0.29.
+\end{itemize}
+
+\noindent A circuit with fewer than 13 inputs has one block, and a row
+has $2^{n-6}$ words.
 
 \paragraph{Cost and limits.}
-Count a gate or a constraint on one word as one word operation. With
-every gate and constraint evaluated at every block, a sweep of
-$n \ge 6$ inputs would be $2^{n-6}$ word operations for each of them:
-$2^{26} \times 3{,}051 = 2.0 \times 10^{11}$ for \texttt{bwmdm\_28\_2},
-with its 32 inputs, 3{,}049 gates and 2 constraints. From block to block
-its sweep is $5.7 \times 10^{10}$, and it took 13.1\,s in the run of
-\S\ref{sec:results}. The 20 exhausted sweeps of that run that took
-5\,s or more did 2.5 to $5.0 \times 10^9$ word operations per
-second, on a performance core with ten jobs at a time. Each further input
-doubles the number of blocks. An unsatisfiable formula costs the whole
-sweep. A satisfiable one stops at the first block with a model: the 22
-satisfiable sweeps of the run stopped between the first block and 98.5\%
-of the patterns.
+One \emph{word operation} is the evaluation of one gate or one constraint
+on one word. If the tactic evaluates every gate and constraint at every
+block, a sweep of $n \ge 6$ inputs is $2^{n-6}$ word operations for each
+of them. For \texttt{bwmdm\_28\_2}, with its 32 inputs, 3{,}049 gates and
+2 constraints, that is $2^{26} \times 3{,}051 = 2.0 \times 10^{11}$ word
+operations. From block to block, its sweep is $5.7 \times 10^{10}$ word
+operations. This sweep took 13.1\,s in the run of \S\ref{sec:results}.
 
-Two limits apply before a sweep starts. The circuit may have at most 40
-inputs, and the sweep may cost at most $10^{12}$ word operations: on one
-thread and for a time limit of $T$ seconds the limit is
-$\min(2 \times 10^8\,T,\; 10^{12})$. At the rate measured in the run
-$10^{12}$ word operations take 3 to 7 minutes. The count is
-the sweep's own, the gates and constraints it evaluates at each block, so
-the limit allows this many of them at a block on average:
+A \emph{complete sweep} is a sweep that tries every pattern. In that run,
+20 complete sweeps took 5\,s or more. They did 2.5 to $5.0 \times 10^9$
+word operations for each second, on a performance core with ten jobs at a
+time. Each added input makes the number of blocks two times larger.
+
+For an unsatisfiable formula, the cost is the full sweep. For a
+satisfiable formula, the sweep stops at the first block with a model. The
+22 satisfiable sweeps of the run stopped between the first block and
+98.5\% of the patterns.
+
+The tactic applies two limits before a sweep starts:
+
+\begin{itemize}
+\item The circuit can have a maximum of 40 inputs.
+\item The sweep can have a maximum of $10^{12}$ word operations. On one
+  thread and for a time limit of $T$ seconds, the limit is
+  $\min(2 \times 10^8\,T,\; 10^{12})$.
+\end{itemize}
+
+\noindent At the rate of the run, $10^{12}$ word operations take 3 to 7
+minutes. The count is the count of the sweep itself: the gates and
+constraints that the sweep evaluates at each block. Thus the limit
+permits this mean number of gates and constraints at a block:
 
 \begin{center}
 \small
@@ -957,45 +1200,68 @@ evaluated at a block, at most & 238{,}418 & 59{,}604 & 14{,}901 & 3{,}725 & 931 
 \end{tabular}
 \end{center}
 
-\noindent A circuit over either limit goes on without a sweep.
-\texttt{mdp-36-10-unsat} has 36 inputs and about 1{,}200 gates. Its sweep
-is $7.9 \times 10^{11}$ word operations, where every gate at every block
-would be $1.3 \times 10^{12}$, so one thread sweeps it: 258\,s in
-the run. The two \texttt{quad\_res} circuits of the list, with 36 and 37
-inputs, would cost $2.5 \times 10^{12}$ and $5.8 \times 10^{12}$ and go
-on without a sweep. The limit of 40 inputs is not tuned: it is where the
-work limit leaves room for 58 gates at a block, and on this list the
-circuits sim reads have at most 37 inputs or at least 50. A sweep also
-stops 5\,s before the time limit.
+\noindent If a circuit is above one of the two limits, sim does not sweep
+it, and the formula goes to the later tactics. For example,
+\texttt{mdp-36-10-unsat} has 36 inputs and approximately 1{,}200 gates.
+Its sweep is $7.9 \times 10^{11}$ word operations. With every gate at
+every block, the count is $1.3 \times 10^{12}$. Thus one thread can sweep
+this circuit, and the sweep took 258\,s in the run.
+
+The two \texttt{quad\_res} circuits of the list have 36 and 37 inputs.
+Their sweeps are $2.5 \times 10^{12}$ and $5.8 \times 10^{12}$ word
+operations, and sim does not sweep them. The limit of 40 inputs is not a
+tuned value. At 40 inputs, the work limit permits 58 gates at a block. On
+this list, the circuits that sim reads have a maximum of 37 inputs or a
+minimum of 50 inputs. A sweep also stops 5\,s before the time limit.
 
 \paragraph{Answers.}
-A pattern that passes is a candidate model. The tactic evaluates the gates
-once more on that pattern alone, and the solver tests the result against
-every clause before it answers SAT. An error in the reading could
-therefore cost time and could not give a wrong SAT answer.
+A pattern that passes is a candidate model. The tactic evaluates the
+gates one more time on that pattern only. The solver then makes sure that
+the result satisfies every clause, and gives the answer SAT. Thus an
+error in the gates that sim reads can cost time, but it cannot give a
+wrong SAT answer.
 
-When no pattern passes, the formula is unsatisfiable: its clauses imply
-every constant, gate and constraint, so a model would pass under its own
-input pattern. The constants, inputs, gates and constraints, each with
-the clauses that justify it, are an ESIM certificate
-(\S\ref{sec:certificates}), which lists the clauses of the constraints
-as its test clauses; the next paragraphs give its format. Before the solver holds the certificate it
-runs the checker's checks that need no sweep on it. The answer is then
-held (\S\ref{sec:pipeline}): the later stages still try, and the solver
-answers UNSAT with the ESIM certificate where they decline.
+When no pattern passes, the formula is unsatisfiable. The reason is that
+the clauses of the formula imply every constant, gate and constraint.
+Thus a model, if there is one, passes under its own input pattern. The
+constants, the inputs, the gates and the constraints, each with the
+clauses that justify it, make an ESIM certificate
+(\S\ref{sec:certificates}). The certificate lists the clauses of the
+constraints as its test clauses. The next paragraphs give the format.
+
+Before the solver holds the certificate, it does the checks of the
+checker that need no sweep. The solver then holds the answer
+(\S\ref{sec:pipeline}). The later tactics run. If none of them gives an
+answer, the solver gives the answer UNSAT with the ESIM certificate.
 
 \paragraph{The ESIM format.}
-An ESIM certificate is a text file. Its first line is a header, and every
-other line is of one of four kinds, named by its first word, a letter:
-\texttt{k} states a constant, \texttt{i} names inputs, \texttt{g} states a
-gate, and \texttt{t} names the clauses to be tested, which are called the
-\emph{test clauses}. A constant's letter is \texttt{k} and not
-\texttt{c}, which starts a comment line. A gate line has five forms,
-named by its second word, which says how the line states the gate's
-function: \texttt{3} for its truth table on three arguments, \texttt{4}
-for its truth table on four arguments, \texttt{x} for XOR, \texttt{b}
-for buffer, a gate that copies its one argument or negates it, and
-\texttt{a} for AND. These nine lines are the whole format:
+An ESIM certificate is a text file. Its first line is a header. Each
+other line is one of four kinds. The first word of the line, a letter,
+gives the kind:
+
+\begin{itemize}
+\item \texttt{k} gives a constant;
+\item \texttt{i} gives inputs;
+\item \texttt{g} gives a gate;
+\item \texttt{t} gives the \emph{test clauses}, which are the clauses for
+  the test of each pattern.
+\end{itemize}
+
+\noindent The letter for a constant is \texttt{k} and not \texttt{c},
+because \texttt{c} starts a comment line. A gate line has five forms. The
+second word of the line gives the form, which is the way that the line
+gives the function of the gate:
+
+\begin{itemize}
+\item \texttt{3}: a truth table on three arguments;
+\item \texttt{4}: a truth table on four arguments;
+\item \texttt{x}: an XOR;
+\item \texttt{b}: a buffer, which is a gate that copies or negates its
+  one argument;
+\item \texttt{a}: an AND.
+\end{itemize}
+
+\noindent These nine lines are the full format:
 
 \begin{center}
 \small
@@ -1016,41 +1282,60 @@ t <clause> ... & the test clauses: one of them is to be false under each pattern
 \end{tabular}
 \end{center}
 
-\noindent Variables and literals are DIMACS numbers. In a \texttt{g a}
-line a negative number is a negated variable, and a \texttt{k} line with a
-negative literal states a constant that is false, as \texttt{k -7 15} in
-the certificate of \texttt{tablegate}. A clause is named by its
-number in the formula's file, counting from 1. A line that starts with
-\texttt{c} is a comment, and empty lines are skipped. The 2 in the header
-is the format's version number, and both
-checkers stop with an error on a certificate that has another word in
-that place. Version 1, which the solver wrote until 2 December, had
-\texttt{g t} where version 2 has \texttt{g 3} and \texttt{g u} where it
-has \texttt{g 4}, and was the same otherwise;
-\path{tools/esim1to2.py} rewrites a version 1 certificate as version 2.
-The certificates of the run of \S\ref{sec:results} are version 1 files. The four counts of
-the header must equal what the lines give. Inputs and test clauses may be
-spread over several \texttt{i} and \texttt{t} lines; the solver writes 16
-to a line. Lines of different kinds may be mixed. Within a kind the order
-has a meaning: the constants are in the order of propagation, the $j$-th
-input named, counting from 0, is bit $j$ of a pattern's number, and the
-gates are in the order of evaluation. Figure~\ref{fig:esim} shows a
-certificate with eight of the nine lines, each beside the part of the
-circuit it states. The ninth, \texttt{g b}, is in the certificate of
-\texttt{pinned} above.
+\noindent These rules apply to the lines:
 
-The form of a line does not follow the kind of gate the tactic read one
-to one. The solver writes an AND/OR gate as a \texttt{g a} line. It writes
-an XOR on three variables as a \texttt{g x} line and an XOR on two
-variables as a \texttt{g b} line. Substituting the constants leaves XORs
-on two variables as well: of an XOR on three variables one of which is a
-constant, and of an AND/OR gate with an argument whose constant value
-makes the output equal the other argument, as in \texttt{pinned}. An XOR
-on four variables has three
-arguments, one more than a \texttt{g x} line takes, so the solver writes
-it as a \texttt{g 3} line with the table 150, or 105 where the output is
-negated. It writes a table gate as a \texttt{g 3} line where the gate has
-at most three arguments and as a \texttt{g 4} line where it has four.
+\begin{itemize}
+\item Variables and literals are DIMACS numbers. In a \texttt{g a} line,
+  a negative number is a negated variable. A \texttt{k} line with a
+  negative literal gives a constant that is false, for example
+  \texttt{k -7 15} in the certificate of \texttt{tablegate}.
+\item The name of a clause is its number in the file of the formula. The
+  first clause is number 1.
+\item A line that starts with \texttt{c} is a comment. The readers ignore
+  comments and empty lines.
+\item The four counts of the header must be equal to the counts of the
+  lines.
+\item Inputs and test clauses can be on more than one \texttt{i} line and
+  \texttt{t} line. The solver writes 16 on each line.
+\item Lines of different kinds can be in a mixed order. For lines of one
+  kind, the order has a meaning. The constants are in the order of
+  propagation, and the gates are in the order of evaluation. Input $j$ of
+  the certificate is bit $j$ of the number of a pattern, where the first
+  input is input 0.
+\end{itemize}
+
+The 2 in the header is the version number of the format. If a certificate
+has a different word there, the two checkers stop with an error.
+
+The solver wrote version 1 until 2 December. Version 1 had \texttt{g t}
+where version 2 has \texttt{g 3}, and \texttt{g u} where version 2 has
+\texttt{g 4}. The two versions have no other difference. The script
+\path{tools/esim1to2.py} changes a version 1 certificate into a version 2
+certificate. The certificates of the run of \S\ref{sec:results} are
+version 1 files.
+
+Figure~\ref{fig:esim} shows a certificate with eight of the nine lines.
+Each line is adjacent to the part of the circuit that it gives. The ninth
+line, \texttt{g b}, is in the certificate of \texttt{pinned} above.
+
+The form of a gate line is not always the kind of gate that the tactic
+read. The solver writes the gates as follows:
+
+\begin{itemize}
+\item An AND/OR gate is a \texttt{g a} line.
+\item An XOR on three variables is a \texttt{g x} line.
+\item An XOR on two variables is a \texttt{g b} line. The substitution of
+  the constants also gives XORs on two variables. One source is an XOR on
+  three variables in which one variable is a constant. A second source is
+  an AND/OR gate in which a constant argument makes the output equal to
+  the other argument, as in \texttt{pinned}.
+\item An XOR on four variables has three arguments, one more than a
+  \texttt{g x} line can have. Thus the solver writes it as a
+  \texttt{g 3} line with the table 150, or with the table 105 if the
+  output is negated.
+\item A table gate is a \texttt{g 3} line if the gate has a maximum of
+  three arguments, and a \texttt{g 4} line if it has four.
+\end{itemize}
 
 \begin{figure}[ht]
 \centering
@@ -1090,70 +1375,88 @@ at most three arguments and as a \texttt{g 4} line where it has four.
   \node[cline, anchor=north west] at (9.85,1.65) {k 8 21};
   \node[cline, anchor=north west] at (9.85,1.3) {t 21};
 \end{tikzpicture}
-\caption{The certificate of the example \texttt{maj}, which compares
-$x = a \land \mathrm{majority}(b, c, d)$, written as one table gate of
-seven clauses, with the same function as two gates. Each line of the certificate
-is beside the part of the circuit it states; its header is
-\texttt{esim 2 8 4 1 4 1}. Clause 21 is the unit clause on $o$.}
+\caption{The certificate of the example \texttt{maj}. The example
+compares two circuits for $x = a \land \mathrm{majority}(b, c, d)$: one
+table gate of seven clauses, and the same function as two gates. Each
+line of the certificate is adjacent to the part of the circuit that it
+gives. The header of the certificate is \texttt{esim 2 8 4 1 4 1}. Clause
+21 is the unit clause on $o$.}
 \label{fig:esim}
 \end{figure}
 
-\paragraph{What the checkers check.}
-ESIM has two checkers, one written in Lean and one written in Rust and
-verified with Verus (\S\ref{sec:certificates}). Both are run as
-\texttt{esim\_check FORMULA.cnf CERTIFICATE},
-the Rust one under the name \texttt{esim\_check\_rs}. They make the same
-five checks, in this order. A checker prints \texttt{s VERIFIED UNSAT} and
-exits with status 0 when all five pass, and prints
-\texttt{s NOT VERIFIED} and exits with status 1 otherwise.
+\paragraph{The five checks of a checker.}
+ESIM has two checkers. One checker is a Lean program. The other checker
+is a Rust program verified with Verus (\S\ref{sec:certificates}). The
+command for the Lean checker is
+\texttt{esim\_check FORMULA.cnf CERTIFICATE}. The Rust checker has the
+same arguments and the name \texttt{esim\_check\_rs}. The two checkers do
+the same five checks, in the order below.
+
+If all five checks pass, a checker prints \texttt{s VERIFIED UNSAT} and
+its exit status is 0. If a check fails, the checker prints
+\texttt{s NOT VERIFIED} and its exit status is 1.
 
 \begin{enumerate}[itemsep=2pt,topsep=3pt]
-\item \emph{Constants}, in the order of the \texttt{k} lines: every
-  literal of the cited clause, other than the constant's own literal, is
-  false by the constants before this line. The clause then forces that
-  literal in every model.
-\item \emph{Inputs}: each is a variable up to \texttt{<nv>}. The Rust
-  checker takes at most 62 of them.
-\item \emph{Gates}, in the order of the \texttt{g} lines: each argument is
-  a constant, an input, or the output of an earlier gate. And under each
-  of the 16 assignments of $a$, $b$, $c$ and $d$, some cited clause forces
-  the output to the table's entry: every literal of that clause is the
-  output's literal with the entry's sign, or a literal on an argument that
-  the assignment makes false, or a literal that the constants make false.
-\item \emph{Test clauses}: every variable of a test clause is a constant, an
-  input, or the output of a gate.
-\item \emph{The sweep}: for each of the $2^n$ patterns the checker gives
-  the constants their values and input $j$ bit $j$ of the pattern's
-  number, evaluates the gates in order, and requires a test clause with
-  every literal false.
+\item \emph{Constants}, in the order of the \texttt{k} lines. In the
+  clause that the line cites, the constants before this line make every
+  literal false, except the literal of the constant itself. The clause
+  then forces that literal in every model.
+\item \emph{Inputs.} Each input is a variable with a number of
+  \texttt{<nv>} or less. The Rust checker accepts a maximum of 62 inputs.
+\item \emph{Gates}, in the order of the \texttt{g} lines. Each argument
+  is a constant, an input, or the output of an earlier gate. Take each
+  of the 16 assignments of $a$, $b$, $c$ and $d$. Under each assignment,
+  one of the cited clauses forces the output to the entry of the table.
+  Each literal of that clause is one of these:
+  \begin{itemize}
+  \item the literal of the output with the sign of the entry;
+  \item a literal on an argument that the assignment makes false;
+  \item a literal that the constants make false.
+  \end{itemize}
+\item \emph{Test clauses.} Each variable of a test clause is a constant,
+  an input, or the output of a gate.
+\item \emph{The sweep.} For each of the $2^n$ patterns, the checker gives
+  the constants their values. It gives input $j$ the value of bit $j$ of
+  the number of the pattern. It evaluates the gates in their order. Then
+  one test clause must have every literal false.
 \end{enumerate}
 
-\noindent Take check 3 on the line \texttt{g a 4 1 2 1 2 3} of
-\texttt{miter}, $p = a \land b$. Under $a = 1$, $b = 1$ the entry is 1,
-and clause 1, $(p \lor \lnot a \lor \lnot b)$, forces it: $\lnot a$ and
-$\lnot b$ are false, and $p$ is the output's literal with the entry's
-sign. Under the other assignments the entry is 0, and clause 2 or clause 3
-forces it. The table in the paragraph on table gates is this check on the
-line
-\texttt{g 3 208 4 1 2 3 1 2 3 4}. A variable may be a constant and the
-output of a gate at once, as $d$ is in \texttt{miter}; the sweep then uses
-the gate's value.
+\noindent An example of check 3 is the line \texttt{g a 4 1 2 1 2 3} of
+\texttt{miter}, $p = a \land b$. Under $a = 1$, $b = 1$, the entry is 1,
+and clause 1, $(p \lor \lnot a \lor \lnot b)$, forces it. The literals
+$\lnot a$ and $\lnot b$ are false, and $p$ is the literal of the output
+with the sign of the entry. Under the other assignments, the entry is 0,
+and clause 2 or clause 3 forces it. The table in the paragraph on table
+gates shows this check for the line
+\texttt{g 3 208 4 1 2 3 1 2 3 4}.
 
-The five checks show the formula unsatisfiable. Suppose it had a model. The
-model's values on the inputs are one of the patterns. Under that pattern
-the checker's values are the model's: the constants by check 1, the inputs
-by the choice of the pattern, and the output of each gate in turn by
-check 3. Check 5 finds a test clause false under that pattern, and by
-check 4 all its variables have the model's values. So the model makes a
-clause of the formula false, which a model does not. The soundness
-theorems of \S\ref{sec:certificates} are this argument, proved in Lean and
-in Verus.
+A variable can be a constant and also the output of a gate, as $d$ is in
+\texttt{miter}. The sweep then uses the value from the gate.
+
+The five checks show that the formula is unsatisfiable. The argument is
+as follows. Assume that the formula has a model. The values of the model
+on the inputs are one of the patterns. Under that pattern, the values of
+the checker are the values of the model:
+
+\begin{itemize}
+\item the constants, by check 1;
+\item the inputs, by the selection of the pattern;
+\item the output of each gate in its turn, by check 3.
+\end{itemize}
+
+\noindent Check 5 finds a test clause that is false under that pattern.
+By check 4, all the variables of that clause have the values of the
+model. Thus the model makes a clause of the formula false, which is not
+possible for a model. The soundness theorems of
+\S\ref{sec:certificates} are this argument, with proofs in Lean and in
+Verus.
 
 \paragraph{Tables and short forms.}
-A table is a number. Its bit $e$ is the gate's output at entry $e$, and
-entry $e = a + 2b + 4c + 8d$ is the assignment of the arguments whose
-values are the binary digits of $e$. Figure~\ref{fig:table} shows the
-table of the first gate of \texttt{maj}.
+A table is a number. Bit $e$ of the number is the output of the gate at
+entry $e$. Entry $e = a + 2b + 4c + 8d$ is the assignment in which the
+values of the arguments are the binary digits of $e$.
+Figure~\ref{fig:table} shows the table of the first gate of
+\texttt{maj}.
 
 \begin{figure}[ht]
 \centering
@@ -1187,9 +1490,10 @@ and $2^7 + 2^{11} + 2^{13} + 2^{15} = 43136$.}
 \label{fig:table}
 \end{figure}
 
-The other four forms are short forms of \texttt{g 4}. Both readers turn
-each into a table of four arguments in which the unused arguments repeat
-$a$, and keep its cited clauses:
+The other four forms are short forms of \texttt{g 4}. The readers of the
+two checkers change each short form into a table of four arguments. In
+that table, each argument that the short form does not have is a copy of
+$a$. The readers keep the cited clauses:
 
 \begin{center}
 \small
@@ -1208,18 +1512,19 @@ short form & what the readers make of it & the gate \\
 \end{tabular}
 \end{center}
 
-\noindent The table $257\,T$ is $T$ twice, once for $d = 0$ and once for
-$d = 1$. Every row of the table occurs in the five certificates of this
-subsection. The script of the examples writes each of them with every gate
-as a \texttt{g 4} line, and both checkers accept all five as before. They also accept the certificate of
-\texttt{miter} with a comment, its kinds of line mixed and its inputs on
-two lines.
+\noindent The table $257\,T$ is $T$ two times: one time for $d = 0$ and
+one time for $d = 1$. Each row of the table above occurs in the five
+certificates of this subsection. The script of the examples also writes
+each of the five certificates with every gate as a \texttt{g 4} line. The
+two checkers accept all five in this form too. They also accept a second
+form of the certificate of \texttt{miter}. This form has a comment, its
+kinds of line are in a mixed order, and its inputs are on two lines.
 
-\paragraph{Certificates the checkers reject.}
-The script also writes nine certificates that fail one check each: seven
-changes to the certificate of \texttt{miter}, and two certificates for
-\texttt{miter\_bug}, which is satisfiable. Both checkers answer
-\texttt{s NOT VERIFIED} on all nine.
+\paragraph{Certificates that the checkers reject.}
+The script also writes nine certificates, and each of them fails one
+check. Seven are changes to the certificate of \texttt{miter}. Two are
+certificates for \texttt{miter\_bug}, which is satisfiable. The two
+checkers print \texttt{s NOT VERIFIED} for all nine.
 
 \begin{center}
 \small
@@ -1240,43 +1545,66 @@ certificate & what it states & the check it fails \\
 \end{tabular}
 \end{center}
 
-\noindent The last row shows what the sweep adds to the other checks.
-\texttt{miter\_bug\_closed} is \texttt{miter\_bug} with two more clauses,
-21 and 22, each false on one of its two models. sim refutes it, and both
-checkers accept its certificate, which states the circuit of
-\texttt{miter\_bug} and ends in \texttt{t 20 21 22}.
-\texttt{miter\_bug\_own} is that certificate with \texttt{t 20} alone,
-offered for \texttt{miter\_bug}. Its constants and gates cite the same
-clauses and pass checks 1 to 3 as before, and the sweep rejects it at
-patterns 3 and 5, the two models. No certificate passes for a satisfiable
-formula: that is what the soundness theorems say.
+\noindent The last row shows what the sweep adds to the other checks. The
+example \texttt{miter\_bug\_closed} is \texttt{miter\_bug} with two more
+clauses, 21 and 22. Each of these clauses is false on one of the two
+models of \texttt{miter\_bug}. sim refutes \texttt{miter\_bug\_closed},
+and the two checkers accept its certificate. That certificate gives the
+circuit of \texttt{miter\_bug}, and its last line is
+\texttt{t 20 21 22}.
 
-A file that the readers cannot read is an error and not a rejection. On
-\texttt{miter\_bad\_count}, whose header says three inputs where its lines
-name two, both checkers print the reason and exit with status 2.
+The certificate \texttt{miter\_bug\_own} is that certificate with
+\texttt{t 20} only, used for \texttt{miter\_bug}. Its constants and gates
+cite the same clauses, and they pass checks 1 to 3 as before. The sweep
+rejects the certificate at patterns 3 and 5, the two models. No
+certificate passes for a satisfiable formula: the soundness theorems say
+this.
+
+A file that the readers cannot read is an error and not a rejection. An
+example is \texttt{miter\_bad\_count}: its header says three inputs, and
+its lines name two. The two checkers print the reason, and their exit
+status is 2.
 
 \paragraph{In the run of \S\ref{sec:results}.}
-sim read the clauses of 199 of the 400 instances; on the others the
-profile ruled it out or linmod answered first. It found no gates on
-54. On 90 it read gates and counted more than 40 inputs, from
-50 to 244{,}432. On 2 the circuit had at most 40 inputs and was over the
-work limit. It swept the other 53: 22 sweeps ended at a model and 31
-exhausted the patterns. Four of the 31 are \texttt{lights-out} instances
-that the XOR stage then refuted with a VeriPB proof, which leaves the 27
-ESIM refutations. The 146 declines took 96.0\,s in all and
-0.33\,s at the median; 142 of them are hand-offs
-(\S\ref{sec:overhead}).
+sim read the clauses of 199 of the 400 instances. On the other instances,
+the condition of sim on the profile was false, or linmod gave the answer
+first. The 199 instances divide as follows:
 
-\paragraph{Against the sweep with every gate at every block.}
-The same run was made the day before with the solver at and\_i\_try
-3914904 (\path{doc/competition/main_2026_scored_star_full/}). Its sweep
-evaluated every gate at every block. A block took at most 1\,MiB for all
-variables, which is rows of 32 words for a circuit of 3{,}000 variables,
-and the work limit counted every gate at every block, so
-\texttt{mdp-36-10-unsat} went on without a sweep. The two runs give the
-same answer on the other 399 instances, and the 26 ESIM certificates that
-both have are the same byte for byte. On the 30 sweeps that exhaust the
-patterns in both runs sim took 1{,}182\,s then and takes 236\,s now:
+\begin{itemize}
+\item On 54 instances, sim found no gates.
+\item On 90 instances, sim read gates and found more than 40 inputs,
+  from 50 to 244{,}432.
+\item On 2 instances, the circuit had a maximum of 40 inputs and was
+  above the work limit.
+\item On the other 53 instances, sim did a sweep: 22 sweeps stopped at a
+  model, and 31 sweeps were complete.
+\end{itemize}
+
+\noindent Four of the 31 complete sweeps are \texttt{lights-out}
+instances, and the XOR stage then refuted these four with a VeriPB proof.
+The other 27 are the ESIM refutations. On 146 instances, sim stopped
+without an answer. These stops took 96.0\,s in total, with a median of
+0.33\,s. 142 of the 146 instances are hand-offs (\S\ref{sec:overhead}).
+
+\paragraph{Comparison with the older sweep.}
+We did the same run one day before, with the solver at and\_i\_try
+3914904 (\path{doc/competition/main_2026_scored_star_full/}). That solver
+had an older sweep:
+
+\begin{itemize}
+\item The sweep evaluated every gate at every block.
+\item A block was a maximum of 1\,MiB for all the variables. For a
+  circuit of 3{,}000 variables, that gives rows of 32 words.
+\item The work limit counted every gate at every block. Thus sim did not
+  sweep \texttt{mdp-36-10-unsat}.
+\end{itemize}
+
+\noindent The two runs gave the same answer on the other 399 instances.
+The 26 ESIM certificates that the two runs have in common are the same
+byte for byte. 30 sweeps are complete in the two runs. On these 30
+sweeps, sim took 1{,}182\,s in the older run and 236\,s in the newer run.
+In the table, \emph{then} is the older run and \emph{now} is the newer
+run.
 
 \begin{center}
 \small
@@ -1297,42 +1625,65 @@ all 30 & & & 26.7\% & 1{,}182.1\,s & 236.0\,s \\
 \end{tabular}
 \end{center}
 
-\noindent The share is the sweep's word operations over what every gate
-at every block would be, $9.4 \times 10^{11}$ of $3.5 \times 10^{12}$ in
-all. The 19 sweeps that took 20\,s or more then, 21 to 81\,s, take 8 to
-29\,s: 1.4 to 7.6 times less, 5.6 times at the median. The time falls by
-more than the word operations because the rows are longer as well: the 11
-miters of 32 inputs do 3.2 to 4.1 times fewer word operations and take
-4.7 to 6.4 times less time.
+\noindent The share is the number of word operations of the sweep,
+divided by the number with every gate at every block. For all 30 sweeps,
+the two numbers are $9.4 \times 10^{11}$ and $3.5 \times 10^{12}$. In the
+older run, 19 sweeps took 20\,s or more, from 21 to 81\,s. In the newer
+run, these sweeps took 8 to 29\,s. They are 1.4 to 7.6 times faster,
+with a median of 5.6 times.
 
-For the 22 sweeps that end at a model the order of the blocks also
-decides where the model is met. They stop between the first block and
-98.5\% of the patterns, after 40\% on average; in the earlier run they
-stopped after 3\% to 96\%, 37\% on average. A block of these circuits
-costs 30\% to 99\% of its word operations, 85\% to 91\% in the 11
-\texttt{xor-shifting} circuits, where most gates depend on each input.
-sim took 346\,s on the 22 then and takes 230\,s now. 12 of them take
-less time than then and 9 take more, and the longest takes 37\,s where
-it was 56\,s.
+The time decreases more than the word operations, because the rows are
+also longer. The 11 miters of 32 inputs do 3.2 to 4.1 times fewer word
+operations, and their sweeps are 4.7 to 6.4 times faster.
 
-The tactic alone on each formula (\path{tools/prototypes/simab}) gives
-the same answers and certificates, and the processor cycles behind these
-times; \path{doc/hydra_star.md} has them. The loops of the sweep are
-plain loops over the words of a row, which the compiler turns into NEON
-instructions. Written by hand with NEON intrinsics, eight words an
-iteration and a table gate by bit selection, they make the sweep 1\% to
-25\% faster on six of these circuits: 8\% to 10\% on two multiplier
-circuits and an \texttt{xor-shifting} circuit, 20\% to 25\% on two
-circuits with table gates, and 1\% to 2\% on \texttt{simon-r22-1}. That trial is a patch
-beside the tool and is not in the solver.
+For the 22 sweeps that stop at a model, the order of the blocks also
+controls the block at which the sweep finds the model. In the newer run,
+these sweeps stopped between the first block and 98.5\% of the patterns,
+with a mean of 40\%. In the older run, they stopped after 3\% to 96\% of
+the patterns, with a mean of 37\%.
+
+A block of these circuits costs 30\% to 99\% of the word operations of a
+block with every gate. For the 11 \texttt{xor-shifting} circuits, the
+cost is 85\% to 91\%, because most gates depend on each input. sim took
+346\,s on the 22 sweeps in the older run and 230\,s in the newer run. In
+the newer run, 12 of the sweeps took less time and 9 took more time. The
+longest sweep took 37\,s, and it took 56\,s in the older run.
+
+A tool runs only the tactic on each formula
+(\path{tools/prototypes/simab}). It gives the same answers and
+certificates, and it gives the processor cycles for these times. The file
+\path{doc/hydra_star.md} has the cycles.
+
+The loops of the sweep are simple loops over the words of a row. The
+compiler changes them into NEON instructions. We also wrote the loops by
+hand with NEON intrinsics, with eight words in each iteration and bit
+selection for a table gate. These loops make the sweep 1\% to 25\% faster
+on six of these circuits:
+
+\begin{itemize}
+\item 8\% to 10\% on two multiplier circuits and an \texttt{xor-shifting}
+  circuit;
+\item 20\% to 25\% on two circuits with table gates;
+\item 1\% to 2\% on \texttt{simon-r22-1}.
+\end{itemize}
+
+\noindent That trial is a patch file adjacent to the tool. It is not in
+the solver.
 
 \paragraph{The examples.}
-The directory \path{doc/hydra_star_satsuma_solver_examples/} holds the
-seven formulas named in this subsection and their certificates. The script
-\path{doc/hydra_star_satsuma_solver_examples.py} writes the formulas, runs
-the solver on each with only sim switched on, writes the changed
-certificates, and runs both ESIM checkers on every certificate. The log
-lines, models, certificates and verdicts quoted above are its output.
+The directory \path{doc/hydra_star_satsuma_solver_examples/} has the
+seven formulas of this subsection and their certificates. The script
+\path{doc/hydra_star_satsuma_solver_examples.py} does these steps:
+
+\begin{enumerate}[itemsep=2pt,topsep=3pt]
+\item It writes the formulas.
+\item It runs the solver on each formula with only sim switched on.
+\item It writes the changed certificates.
+\item It runs the two ESIM checkers on every certificate.
+\end{enumerate}
+
+\noindent The log lines, models, certificates and verdicts in this
+subsection are the output of the script.
 
 \section{Certificates}
 \label{sec:certificates}
@@ -1352,195 +1703,311 @@ sim & ESIM & \texttt{esim\_check}, \texttt{esim\_check\_rs} & no \\
 \bottomrule
 \end{tabular}
 \end{center}
-\noindent The XOR stage's VeriPB proofs follow Gocht and Nordstr\"om's
-construction for parity reasoning.
+\noindent The VeriPB proofs of the XOR stage use the construction of
+Gocht and Nordstr\"om for parity reasoning.
 
-\paragraph{LINP} names the field variables, each a list of $p$ literals
-of the formula one of which is true in every model, by a clause inside
-them or a complementary pair; the equations, each with one clause of the
-formula per violating tuple that forbids it; and a multiplier per
-equation. The checker verifies all three against the clauses and that the
-multiplied equations sum to $0 = c$ with $c \ne 0$ modulo $p$.
+\paragraph{LINP.} A LINP certificate has three parts:
 
-\paragraph{ESIM} is short for exhaustive simulation. A certificate names
-the constants, each with the clause that forces it
-given the constants before it; the inputs; the gates in evaluation order,
-each a truth table of four arguments with the clauses that justify it;
-and the test clauses. The checker verifies the constants and gates
-against the clauses, then sweeps every input pattern itself and requires
-a false test clause under each. \S\ref{sec:sim} gives the format line by
-line, the checkers' five checks, and certificates that pass and that fail.
+\begin{itemize}
+\item \emph{The field variables.} Each field variable is a list of $p$
+  literals of the formula. One of these literals is true in every model.
+  The reason is a clause on some of these literals, or two of them that
+  are complementary.
+\item \emph{The equations.} For each tuple of values that does not
+  satisfy an equation, the certificate names one clause of the formula
+  that forbids the tuple.
+\item \emph{The multipliers}, one for each equation.
+\end{itemize}
 
-\paragraph{Checkers.} Each format has two checkers, called the Lean
-checker and the Rust checker in this report. \texttt{linp\_check}
-and \texttt{esim\_check} are written in Lean 4, and their soundness
-theorems,
+\noindent The checker makes sure that the clauses justify the three
+parts. It also makes sure that the sum of the equations with their
+multipliers is $0 = c$ with $c \ne 0$ modulo $p$.
+
+\paragraph{ESIM.} ESIM is short for exhaustive simulation. An ESIM
+certificate has four parts:
+
+\begin{itemize}
+\item the constants, each with the clause that forces it when the
+  constants before it have their values;
+\item the inputs;
+\item the gates in evaluation order, each as a truth table of four
+  arguments with the clauses that justify it;
+\item the test clauses.
+\end{itemize}
+
+\noindent The checker makes sure that the clauses justify the constants
+and the gates. Then the checker itself does a sweep of every input
+pattern. Under each pattern, one test clause must be false.
+\S\ref{sec:sim} gives the format line by line, the five checks of a
+checker, and certificates that pass and that fail.
+
+\paragraph{Checkers.} Each format has two checkers. This report calls
+them the Lean checker and the Rust checker. The Lean checkers,
+\texttt{linp\_check} and \texttt{esim\_check}, are Lean 4 programs. Their
+soundness theorems have this form:
 \[
   \texttt{check f c = true} \;\Rightarrow\; \texttt{Unsatisfiable f},
 \]
-rest on Lean's three standard axioms only. \texttt{linp\_check\_rs} and
-\texttt{esim\_check\_rs} are written in Rust and verified with Verus
-0.2026.11.22 (\path{verus/}); their \texttt{check} functions satisfy
-\texttt{ensures r ==> unsatisfiable(cnf\_view(f@))}, verified with
-\texttt{--no-cheating}, 265 obligations in 7\,s.
+The proofs of these theorems use only the three standard axioms of Lean.
+The Rust checkers, \texttt{linp\_check\_rs} and \texttt{esim\_check\_rs},
+are Rust programs verified with Verus 0.2026.11.22 (\path{verus/}). Their
+\texttt{check} functions satisfy the condition
+\texttt{ensures r ==> unsatisfiable(cnf\_view(f@))}. Verus verifies this
+with the option \texttt{--no-cheating}: 265 obligations in 7\,s.
 
-The proofs are checked when the checkers are built, not when a
-certificate is checked. \texttt{lake build} checks the Lean proofs and
-compiles the Lean checkers to executables. \path{verus/build.sh} has
-Verus verify the Rust source and then builds the Rust checkers with
-\texttt{cargo build --release}: the \texttt{verus!} macro leaves the
-specifications and proofs out, and \texttt{rustc} compiles the Rust that
-remains. A check by the Rust checker is therefore a run of compiled Rust,
-and Verus takes no part in it. The compilers and the macro's erasure are
-trusted to keep what was proved. In each checker the DIMACS reader is
-trusted as well, and the certificate reader is not.
+Lean and Verus examine the proofs during the build of a checker. They do
+not run during the check of a certificate. The two builds are:
 
-Both ESIM checkers can divide the sweep among the cores of the machine.
-The Lean checker always does: it cuts the patterns into 64 ranges and
-runs them as tasks, which Lean's runtime spreads over the cores. The
-Rust checker sweeps on one thread unless it is run with
-\texttt{--threads}~$N$ before the two file names;
-\texttt{--threads 0} takes one thread for each core. It then cuts the
-patterns into chunks, 4{,}096 of them where the sweep is long enough, and
-each of the $N$ threads takes chunks from a counter that the threads
-share and sweeps them. A thread that finds a pattern with no false test
-clause sets a flag, and the other threads stop at their next chunk, so a
-rejection does not wait for the whole sweep. Each thread returns a
-record of the chunks it swept. The function that does this,
-\texttt{check\_threads}, is verified to satisfy the condition that
-\texttt{check} satisfies. A record is verified to name only chunks in
-which every pattern has a false test clause; Verus's standard library,
-vstd, returns that fact with the record when the thread is joined; and
-the check answers \texttt{s VERIFIED UNSAT} only after it has found every
-chunk in a record or swept the chunk itself. Nothing is proved of what
-the counter and the flag hold, and the condition does not depend on it.
-What this adds to the trusted part are vstd's specifications of starting
-a thread, of joining it, of the two atomic variables, and of data that
-threads share and do not write, which wrap \texttt{std::thread},
+\begin{itemize}
+\item \texttt{lake build} examines the Lean proofs and compiles the Lean
+  checkers into executables.
+\item \path{verus/build.sh} first runs Verus, which verifies the Rust
+  source. Then it builds the Rust checkers with
+  \texttt{cargo build --release}. In this build, the \texttt{verus!}
+  macro removes the specifications and the proofs, and \texttt{rustc}
+  compiles the Rust code that remains.
+\end{itemize}
+
+\noindent Thus a check by the Rust checker is a run of compiled Rust, and
+Verus has no part in it. We trust the compilers and the removal by the
+macro to keep the proved properties. In each checker, the DIMACS reader
+is also a trusted part. The certificate reader is not a trusted part.
+
+\paragraph{The sweep on threads.} The two ESIM checkers can divide the
+sweep between the cores of the machine. The Lean checker always does
+this. It divides the patterns into 64 ranges and runs the ranges as
+tasks. The runtime of Lean gives the tasks to the cores.
+
+The Rust checker sweeps on one thread by default. With the option
+\texttt{--threads}~$N$ before the two file names, it uses $N$ threads.
+\texttt{--threads 0} gives one thread for each core. With threads, the
+checker works as follows:
+
+\begin{itemize}
+\item It divides the patterns into chunks: 4{,}096 chunks when the sweep
+  is sufficiently long.
+\item Each of the $N$ threads gets chunks from a counter that the threads
+  share, and sweeps them.
+\item If a thread finds a pattern with no false test clause, it sets a
+  flag. The other threads then stop at their next chunk. Thus a rejection
+  does not wait for the full sweep.
+\item Each thread returns a record of the chunks that it swept.
+\end{itemize}
+
+\noindent The function for this is \texttt{check\_threads}. Verus
+verifies that \texttt{check\_threads} satisfies the same condition as
+\texttt{check}. The proof has three steps:
+
+\begin{itemize}
+\item Verus verifies that a record names only chunks in which every
+  pattern has a false test clause.
+\item The standard library of Verus, vstd, returns that fact with the
+  record when the checker joins the thread.
+\item The checker prints \texttt{s VERIFIED UNSAT} only after it found
+  every chunk in a record or swept the chunk itself.
+\end{itemize}
+
+\noindent The proof says nothing about the values of the counter and the
+flag, and the condition does not depend on them. The threads add four
+specifications of vstd to the trusted part:
+
+\begin{itemize}
+\item the start of a thread;
+\item the join of a thread;
+\item the two atomic variables;
+\item data that threads share and do not write.
+\end{itemize}
+
+\noindent These specifications are wrappers of \texttt{std::thread},
 \texttt{std::sync::atomic} and \texttt{Arc}.
 
-Since 2 December the Rust checker's sweep also goes from block to block,
-as the solver's does (\S\ref{sec:sim}), with rows of 64 words at most.
-The checker first tests that the certificate is \emph{clean}: every
-variable is written by one input or by one gate and by nothing else, and
-no gate reads its own output or the output of a later gate. All 27 ESIM
-certificates of the run are clean; for a certificate that is not, the
-checker evaluates every gate at every block, as it did before. For a
-clean certificate it computes, for each variable, the outer inputs that
-the variable depends on: itself for an outer input, and for the output of
-a gate the outer inputs that the gate depends on. At the first block of a
-chunk, or of the whole sweep on one thread, it evaluates every gate. To
-go on to another block it writes the words of the outer inputs that
-differ between the two blocks, evaluates the gates that depend on one of
-those inputs, and leaves every other word as it is. It takes the blocks
-of a chunk, or of the whole sweep, in Gray code order, in which a block
-differs from the block before it in one outer input. Three kinds of gate
-have a loop of their own, with fewer
-operations a word than the evaluation from the table: an AND of two
-arguments, each of them and the result negated or not, an XOR of two
-arguments, and an XOR of three.
+\paragraph{The Rust checker from block to block.} Since 2 December, the
+sweep of the Rust checker also goes from block to block, as the sweep of
+the solver does (\S\ref{sec:sim}). Its rows have a maximum of 64 words.
+The checker first makes sure that the certificate is \emph{clean}:
 
-Which inputs are the block inputs, and which outer input changes at every
-second block, decides how many gates a step evaluates. The certificate
-lists the inputs in the order of their variables. So
-\texttt{esim\_check\_rs} reorders them before the check, as the solver's
-plan does: the inputs that the most gates depend on become the block
-inputs, and the outer inputs that the fewest gates depend on change most
-often. With \texttt{--keep-order} after \texttt{--threads}~$N$ the inputs
-stay in the certificate's order.
+\begin{itemize}
+\item Each variable that the sweep writes has only one writer: one input
+  or one gate.
+\item No gate reads its own output or the output of a later gate.
+\end{itemize}
 
-Verus verifies \texttt{check} and \texttt{check\_threads} with the
-condition they had. The proof of the sweep from block to block has three
-parts. For a clean certificate, two blocks that agree on the outer inputs
-a variable depends on give that variable the same value at each pattern
-of the block. So a step from one block to another leaves, in every word
-it does not write, the value of the new block. And the Gray code takes
-every block of a chunk: every number below $2^j$ is the code of a number
-below $2^j$, which Z3, the solver Verus calls, proves for 64-bit words by
-its theory of bit vectors. The reordering of the inputs is not verified
-and needs no proof:
-the condition holds for every certificate, so it holds for the
-certificate with its inputs in another order. Nothing is proved about how
-many gates a step evaluates.
+\noindent All 27 ESIM certificates of the run are clean. If a certificate
+is not clean, the checker evaluates every gate at every block, as it did
+before.
 
-Timed one check at a time on the 27 ESIM certificates of the run of
-\S\ref{sec:results}, the Rust checker takes 662\,s for all of them on
-one thread and 74\,s with 14 threads. When it evaluated every gate
-at every block it took 2{,}061\,s and 238\,s. The Lean checker, which
-still does, takes 1{,}892\,s with its 64 tasks on 14 cores
+For a clean certificate, the checker calculates the outer inputs that
+each variable depends on. An outer input depends on itself. The output of
+a gate depends on the outer inputs that the gate depends on. The sweep
+then works as follows:
+
+\begin{itemize}
+\item At the first block of a chunk, or of the full sweep on one thread,
+  the checker evaluates every gate.
+\item To go to a different block, the checker writes the words of the
+  outer inputs that are different between the two blocks. It evaluates
+  the gates that depend on one of those inputs. It does not change the
+  other words.
+\item The checker does the blocks of a chunk, or of the full sweep, in
+  Gray code order. In this order, a block is different from the block
+  before it in one outer input.
+\end{itemize}
+
+\noindent Three kinds of gate have their own loop, with fewer operations
+for each word than the evaluation from the table:
+
+\begin{itemize}
+\item an AND of two arguments, in which each argument and the result can
+  be negated;
+\item an XOR of two arguments;
+\item an XOR of three arguments.
+\end{itemize}
+
+The number of gates that a step evaluates depends on two selections: the
+inputs that are the block inputs, and the outer input that changes at
+every second block. The certificate lists the inputs in the order of
+their variables. Thus \texttt{esim\_check\_rs} changes the order of the
+inputs before the check, as the plan of the solver does. The inputs that
+the most gates depend on become the block inputs. The outer inputs that
+the fewest gates depend on change most frequently.
+
+With the option \texttt{--keep-order} after \texttt{--threads}~$N$, the
+inputs stay in the order of the certificate.
+
+Verus verifies \texttt{check} and \texttt{check\_threads} with the same
+condition as before. The proof of the sweep from block to block has three
+parts:
+
+\begin{itemize}
+\item For a clean certificate, take two blocks that agree on the outer
+  inputs that a variable depends on. The variable then has the same
+  values in the two blocks, at every position in the block.
+\item Thus, after a step to a different block, each word that the step
+  does not write has the value of the new block.
+\item The Gray code gives every block of a chunk: each number below $2^j$
+  is the code of a number below $2^j$. Z3, the solver that Verus calls,
+  proves this for 64-bit words with its theory of bit vectors.
+\end{itemize}
+
+\noindent Verus does not verify the new order of the inputs, and no proof
+is necessary. The condition is true for every certificate. Thus it is
+true for the certificate with its inputs in a different order. The proof
+says nothing about the number of gates that a step evaluates.
+
+We timed the checkers on the 27 ESIM certificates of the run of
+\S\ref{sec:results}, one check at a time. The Rust checker took 662\,s
+for all 27 on one thread, and 74\,s with 14 threads. The older Rust
+checker, which evaluated every gate at every block, took 2{,}061\,s and
+238\,s. The Lean checker still evaluates every gate at every block. It
+took 1{,}892\,s with its 64 tasks on 14 cores (\S\ref{sec:certs}).
+
+\paragraph{Checks in the solver.} The solver also runs the verified
+checks on the text of each certificate that it writes. It does this
+before it gives an answer with a LINP certificate, and before it holds an
+ESIM certificate. For LINP, it runs the full check. For ESIM, it runs the
+checks that need no sweep.
+
+These checks take less than a millisecond on certificates of 100\,KB or
+less, and 21\,ms on the largest certificate, 3\,MB. They find a
+certificate with a defect before the defect costs an answer. The
+certification of an answer is the check outside the solver
 (\S\ref{sec:certs}).
-
-\paragraph{Inside the solve.} Before it answers with a LINP certificate
-or holds an ESIM one, the solver runs the verified checks on the text of
-the certificate it writes: the whole LINP check, and the ESIM checks that
-need no sweep. They take under a millisecond on certificates up to 100\,KB
-and 21\,ms on the largest, 3\,MB. They catch a malformed certificate
-before it costs an answer; certification is the external check of
-\S\ref{sec:certs}.
 
 \section{Method}
 \label{sec:method}
 
-The list is the one the 2026 main track was scored on, 400 instances;
-the time limit 5000\,s. The machine is an Apple M4 Pro with ten
-performance and four efficiency cores.
+The list is the scored 2026 list of 400 instances. The time limit is
+5000\,s. The machine is an Apple M4 Pro with ten performance cores and
+four efficiency cores. The score is the PAR-2 score: the mean time for an
+instance in seconds, where an unsolved instance counts as two times the
+time limit.
 
-\paragraph{The run.} \hs{} at and\_i\_try 3539a6d, pinned as
-\path{sat_benchmarks/runs/bin/sat.ait-3539a6d} (sha256
-\texttt{4e32f2ea4bf00dc1\ldots}), ran on every instance with all six
-tactics on, one thread, and \texttt{--stop-at-fallthrough}: it stops where
-it would start the engine. Ten jobs ran at a time on the performance cores
-in a shuffled order, 6 minutes in all, on 30 November. Where a tactic decided, its answer
-and time are the result. Where the stages handed on, the result is
-\sats's on the same formula with \hs's stage time added, a timeout if the
-sum exceeds 5000\,s. \sats's results are those of the paired run of 28
-November in \path{doc/hydra_satsuma_solver.pdf}, satsuma-iter+kissat at
-sat 1045f7e; \hcs's are the rerun of its stages on 29 November, scored
-the same way. The scheduler is \path{tools/gbd/duo.py} with
-\texttt{--reuse hydra\_star\_satsuma=satsuma} and \texttt{--copy-results};
-the records are in \path{doc/competition/main_2026_scored_star_full2/}.
-The run of 29 November that \S\ref{sec:sim} compares the sweep with is
-the same run with the solver at 3914904; its records are in
+\paragraph{The run.} The solver was \hs{} at and\_i\_try 3539a6d. A copy
+of its binary is \path{sat_benchmarks/runs/bin/sat.ait-3539a6d} (sha256
+\texttt{4e32f2ea4bf00dc1\ldots}). The solver ran on every instance with
+all six tactics on, with one thread, and with the option
+\texttt{--stop-at-fallthrough}. With this option, the solver stops at the
+point where it usually starts the engine. Ten jobs ran at a time on the
+performance cores, in a shuffled order. The run took 6 minutes in total,
+on 30 November.
+
+The result for an instance is as follows:
+
+\begin{itemize}
+\item If a tactic gave an answer, the result is that answer and its time.
+\item If the instance was a hand-off, the result is the result of
+  \sats{} on the same formula, with the stage time of \hs{} added. The
+  \emph{stage time} is the time that \hs{} uses before the engine starts:
+  the parser, the profile and the tactics. If the sum is more than
+  5000\,s, the result is a timeout.
+\end{itemize}
+
+\noindent The results of \sats{} are from the paired run of 28 November
+in \path{doc/hydra_satsuma_solver.pdf}, with satsuma-iter+kissat at sat
+1045f7e. The results of \hcs{} are from a new run of its tactics on 29
+November, with the same method for the scores. The scheduler is
+\path{tools/gbd/duo.py} with the options
+\texttt{--reuse hydra\_star\_satsuma=satsuma} and
+\texttt{--copy-results}. The records are in
+\path{doc/competition/main_2026_scored_star_full2/}.
+
+\S\ref{sec:sim} compares the sweep with the run of 29 November. That run
+is the same run with the solver at 3914904. Its records are in
 \path{doc/competition/main_2026_scored_star_full/}.
 
-\paragraph{Certification.} Every answer a tactic gave was kept and checked
-outside the solver by \path{tools/gbd/check_certs.py} against the
-instance as the benchmark set has it, by every checker for the format the
-solver declared for that answer: a model against every clause and with
-\texttt{gratchk sat}; a VeriPB proof with \texttt{veripb}; a DRAT proof
-with \texttt{drat-trim} and with \texttt{gratgen} then \texttt{gratchk};
-LINP and ESIM with both their checkers. An answer counts as verified when
-every checker accepts. The limit per checker is the competition's
-45{,}000\,s. The checks ran after the run, ten answers at a time on all
-14 cores.
-\path{checkers.json} in the records gives each checker's path and sha256;
-the Rust checkers it names are the builds of commit 3914904, of
-29 November, kept as
+\paragraph{Certification.} We kept every answer of a tactic. After the
+run, the script \path{tools/gbd/check_certs.py} ran the checkers outside
+the solver. Each check used the instance from the benchmark set. Each
+answer got a check from every checker for the format that the solver
+declared for that answer:
+
+\begin{itemize}
+\item a model: a test against every clause, and \texttt{gratchk sat};
+\item a VeriPB proof: \texttt{veripb};
+\item a DRAT proof: \texttt{drat-trim}, and \texttt{gratgen} then
+  \texttt{gratchk};
+\item a LINP or ESIM certificate: the two checkers of the format.
+\end{itemize}
+
+\noindent An answer is \emph{verified} when every checker accepts it. The
+time limit for each checker is 45{,}000\,s, the limit of the competition.
+The checks ran ten answers at a time on all 14 cores. The file
+\path{checkers.json} in the records gives the path and the sha256 of each
+checker. The Rust checkers in that file are the builds of commit 3914904,
+of 29 November. Copies of them are
 \path{sat_benchmarks/runs/bin/esim_check_rs.ait-3914904} and
 \path{linp_check_rs.ait-3914904}.
 
-The Rust ESIM checker changed after those checks. On 2 December it got
-the sweep on threads and then the sweep from block to block
-(\S\ref{sec:certificates}), and the format got its version 2
-(\S\ref{sec:sim}). That day
-\path{tools/prototypes/esim_threads/recheck.py} checked the 27 ESIM
-certificates of the run again, rewritten in version 2, one check at a
-time, in six passes. In the evening: the Rust checker of commit 1beaf2f,
-which evaluates every gate at every block, with \texttt{--threads 0},
-which is 14 threads on this machine; the same checker on one thread; and
-the Lean checker of commit 706ced9. Late that night: the Rust checker of
-commit 93bb7ef, which goes from block to block, with 14 threads, on one
-thread, and with 14 threads and \texttt{--keep-order}. Late that night
-the machine ran no other job of ours. In the evening, builds and
-verifications of ours ran at background priority, which keeps them on the
-efficiency cores, for some minutes beside the one-thread check of
-\texttt{mdp-36-10-unsat} and beside part of the Lean pass. That
-one-thread check took 657\,s, and 653\,s in a pass of that morning with
-the checker of commit f7a7d41, which evaluates every gate at every block
-as well. The records are
-\path{esim_recheck_v2_2026-12-02.jsonl} and
-\path{esim_recheck_blocks_and_2026-12-02.jsonl} beside
-\path{checkers.json}, with the sha256 of each checker.
+The Rust ESIM checker changed after those checks. On 2 December, it got
+the sweep on threads, and then the sweep from block to block
+(\S\ref{sec:certificates}). On the same day, the format got its version 2
+(\S\ref{sec:sim}). The script
+\path{tools/prototypes/esim_threads/recheck.py} then did the checks of
+the 27 ESIM certificates of the run again. It used version 2 copies of
+the certificates, and it ran one check at a time. There were six passes:
+
+\begin{itemize}
+\item In the evening, three passes with the checkers that evaluate every
+  gate at every block. The first pass used the Rust checker of commit
+  1beaf2f with \texttt{--threads 0}, which is 14 threads on this machine.
+  The second pass used the same checker on one thread. The third pass
+  used the Lean checker of commit 706ced9.
+\item Late that night, three passes with the Rust checker of commit
+  93bb7ef, which goes from block to block: with 14 threads, on one
+  thread, and with 14 threads and \texttt{--keep-order}.
+\end{itemize}
+
+\noindent Late that night, the machine ran no other job of ours. In the
+evening, builds and verifications of ours ran for some minutes during the
+one-thread check of \texttt{mdp-36-10-unsat} and during part of the Lean
+pass. They ran at background priority, which keeps them on the efficiency
+cores. That one-thread check took 657\,s. In a pass of that morning, it
+took 653\,s with the checker of commit f7a7d41, which also evaluates
+every gate at every block.
+
+The records are \path{esim_recheck_v2_2026-12-02.jsonl} and
+\path{esim_recheck_blocks_and_2026-12-02.jsonl}, in the same directory as
+\path{checkers.json}. They have the sha256 of each checker.
 
 \section{Results on the scored 2026 list}
 \label{sec:results}
@@ -1558,23 +2025,26 @@ as well. The records are
 \end{tabular}
 \end{center}
 
-\noindent The last row is \S\ref{sec:rules}: ESIM refutations not
-accepted, the formula handed on after the sweep.
+\noindent The last row is the result under the 2026 rules
+(\S\ref{sec:rules}). Under these rules, a competition does not accept
+ESIM refutations, and the formula goes to the engine after the sweep.
 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=0.86\linewidth]{hydra_star_satsuma_solver_cactus.pdf}
-\caption{Instances solved within a given time, on the 400 instances of
-the scored 2026 list; the time axis is logarithmic. \hs's curve holds
-the tactics' answers at their own times and, for the instances handed
-on, \sats's times with the stage time added.}
+\caption{The number of instances that each solver solves in a given time,
+on the 400 instances of the scored 2026 list. The time axis is
+logarithmic. The curve of \hs{} has the answers of the tactics at their
+own times. For the hand-offs, it has the times of \sats{} with the stage
+time added.}
 \label{fig:cactus}
 \end{figure}
 
-\subsection{What the tactics answer}
+\subsection{The answers of the tactics}
 
-The tactics answer 77 instances: 49 by sim, 12 by linmod, 10 by the Cook
-prover, 5 by the XOR stage and 1 by the factoring stage.
+The tactics gave the answer for 77 instances: sim for 49, linmod for 12,
+the Cook prover for 10, the XOR stage for 5 and the factoring stage
+for 1.
 
 \begin{center}
 \begin{tabular}{llrrl}
@@ -1592,8 +2062,10 @@ factoring & SAT, model & 1 & 0.06\,s & \\
 \end{tabular}
 \end{center}
 
-\noindent By family, with the instances \sats{} does not solve and those
-the tactics answer sooner:
+\noindent The next table gives the answers by family. The column
+\emph{new} counts the instances that \sats{} does not solve. The column
+\emph{sooner} counts the instances for which the tactics are faster than
+\sats.
 
 \begin{center}
 \small
@@ -1624,62 +2096,71 @@ family & answered & new & sooner & time saved & tactic \\
 
 \subsection{New answers}
 
-32 instances that \sats{} leaves unsolved are answered, in under 0.01 to
-258\,s:
+The tactics gave the answer for 32 instances that \sats{} does not solve.
+Their times are from less than 0.01\,s to 258\,s:
 
 \begin{itemize}
-\item \texttt{linear-equations}, all 12, by linmod in under 0.05\,s each.
-  In 2026 only LymphoSAT solved them.
-\item \texttt{xor-shifting}, all 11, by sim with 32 inputs, in 0.4 to
-  37\,s. In 2026 the experimental-track kissat-sup solved all 11, in 192
-  to 1{,}581\,s, and main-track entrants solved two.
-\item \texttt{par32-4-c}, SAT by sim in 7.3\,s, which five 2026 entrants
-  solved, and \texttt{toughsat\_factoring\_inf}, SAT by sim in 0.39\,s,
-  which two solved.
+\item \texttt{linear-equations}: linmod solved all 12, each in less than
+  0.05\,s. In 2026, only LymphoSAT solved them.
+\item \texttt{xor-shifting}: sim solved all 11, with 32 inputs, in 0.4 to
+  37\,s. In 2026, kissat-sup of the experimental track solved all 11, in
+  192 to 1{,}581\,s. Entrants of the main track solved two.
+\item \texttt{par32-4-c}: sim found a model in 7.3\,s. Five 2026 entrants
+  solved this instance.
+\item \texttt{toughsat\_factoring\_inf}: sim found a model in 0.39\,s.
+  Two 2026 entrants solved this instance.
 \item \texttt{mdp-32-12-unsat}, \texttt{mdp-32-14-unsat} and
-  \texttt{mdp-36-10-unsat}, parity with noise, refuted by sim in 15, 29
-  and 258\,s, and \texttt{fastlec\_cep\_14\_T27\_58}, an equivalence
-  check, in 0.11\,s. No 2026 entrant gave a verified answer on these
-  four. The experimental kissat-sup claimed UNSAT without a proof on three
-  of them, and no entrant answered \texttt{mdp-36-10-unsat}.
-\item The XOR stage's three of \hcs: \texttt{two-trees-1023v} and two
-  \texttt{lights-out} refutations.
+  \texttt{mdp-36-10-unsat} are parity-with-noise formulas. sim refuted
+  them in 15, 29 and 258\,s. \texttt{fastlec\_cep\_14\_T27\_58} is an
+  equivalence check, and sim refuted it in 0.11\,s. No 2026 entrant gave
+  a verified answer for these four instances. kissat-sup of the
+  experimental track gave the answer UNSAT without a proof for three of
+  them. No entrant gave an answer for \texttt{mdp-36-10-unsat}.
+\item The XOR stage solved three instances, as it does in \hcs:
+  \texttt{two-trees-1023v}, and two \texttt{lights-out} instances with
+  refutations.
 \end{itemize}
 
-\noindent \texttt{mdp-36-10-unsat} is answered since the work limit
-counts the sweep as it is made (\S\ref{sec:sim}). With every gate
-counted at every block its $2^{36}$ patterns were over the limit on one
-thread, and the run of 29 November left it to the engine.
+\noindent sim can refute \texttt{mdp-36-10-unsat} because the work limit
+now uses the count of the sweep itself (\S\ref{sec:sim}). With a count of
+every gate at every block, its $2^{36}$ patterns were above the limit on
+one thread. Thus, in the run of 29 November, this instance went to the
+engine.
 
-\subsection{Sooner and later answers}
+\subsection{Faster and slower answers}
 
-On 43 instances both solve, the tactics answer sooner, 55{,}955\,s sooner
-in all. The largest gains are the equivalence checks: the 12 multiplier
-miters and 6 datapath instances that \sats{} solves in 1{,}803 to
-3{,}249\,s are refuted by sim in 0.05 to 13\,s, and \texttt{par32-4}, which
-\sats{} solves in 4{,}276\,s, is SAT by sim in 8.6\,s.
+On 43 instances that the two solvers solve, the tactics are faster than
+\sats. They save 55{,}955\,s in total. The largest gains are on the
+equivalence checks. \sats{} solves the 12 multiplier miters and the 6
+datapath instances in 1{,}803 to 3{,}249\,s, and sim refutes them in 0.05
+to 13\,s. \sats{} solves \texttt{par32-4} in 4{,}276\,s, and sim finds a
+model in 8.6\,s.
 
-Two answers come later: \texttt{simon-r20-0} and \texttt{simon-r22-1}, SAT
-by sim in 27 and 16\,s, which \sats{} solves in 0.3\,s. sim runs before
-the engine and sweeps until it finds a model; on these two the engine is
-faster. Together they cost 42\,s, 0.1 PAR-2 points.
+On two instances, the tactics are slower: \texttt{simon-r20-0} and
+\texttt{simon-r22-1}. sim finds a model in 27 and 16\,s, and \sats{}
+solves these instances in 0.3\,s. sim runs before the engine and sweeps
+until it finds a model. On these two instances, the engine is faster.
+Together, the two instances cost 42\,s, which is 0.1 PAR-2 points.
 
-\subsection{What the stages cost where they hand on}
+\subsection{The cost on the hand-offs}
 \label{sec:overhead}
 
-On the 323 instances the stages hand on, the stage time, parse included,
-is 483\,s in all: median 0.53\,s, 90th percentile 4.9\,s, 99th 9.0\,s,
-largest 14.4\,s on \texttt{baseballcover11with22\_and2positions}, which
-is mostly reading its 7.2 million clauses. On the 244 of them \sats{}
-solves, it adds 319\,s, 0.80 PAR-2 points, and no instance moves past the
-time limit.
+The run has 323 hand-offs. On these instances, the stage time is 483\,s
+in total, and the parser is part of this time. The median is 0.53\,s, the
+90th percentile is 4.9\,s and the 99th percentile is 9.0\,s. The largest
+stage time is 14.4\,s, on \texttt{baseballcover11with22\_and2positions}.
+Most of that time is the time to read its 7.2 million clauses.
+
+\sats{} solves 244 of the 323 instances. On these 244, the stage time
+adds 319\,s, which is 0.80 PAR-2 points. No instance goes above the time
+limit.
 
 \begin{center}
 \begin{tabular}{lrrrr}
 \toprule
 part of the stage time on hand-offs & instances & total & median & largest \\
 \midrule
-sim, reading the circuit before it declines & 142 & 95.8\,s & 0.34\,s & 6.0\,s \\
+sim, until it stops without an answer & 142 & 95.8\,s & 0.34\,s & 6.0\,s \\
 XOR stage & 154 & 59.6\,s & 0.03\,s & 8.6\,s \\
 factoring stage & 267 & 7.1\,s & 0.3\,ms & 0.6\,s \\
 profile & 323 & 5.5\,s & 1.0\,ms & 0.43\,s \\
@@ -1688,48 +2169,58 @@ linmod & 18 & under 0.1\,s & & \\
 \end{tabular}
 \end{center}
 
-\noindent The rest is parsing and the Cook and circuit stages' tests. On
-the same 323 instances \hcs's stages take 355\,s, median 0.18\,s, so the
-new tactics add 128\,s, a median of 0.14\,s per instance and at most
-6.1\,s; this includes the timing noise between two runs. sim declines a
-circuit too large for its work limit before it sweeps, so no hand-off
-followed a long sweep.
+\noindent The remaining time is the parser and the tests of the Cook
+prover and the circuit stage. On the same 323 instances, the stage time
+of \hcs{} is 355\,s, with a median of 0.18\,s. Thus the new tactics add
+128\,s. For one instance, they add a median of 0.14\,s and a maximum of
+6.1\,s. These numbers include the timing noise between two runs.
 
-These figures bound the cost from above. \sats's records give no time
-before its engine starts, so the stage time is added to \sats's whole
-time, parse included.
+sim stops before the sweep when a circuit is too large for its work
+limit. Thus no hand-off came after a long sweep.
 
-The PAR-2 difference from \sats, $-937.8$, is $-938.6$ from the tactics'
-answers and $+0.8$ from the hand-offs.
+These numbers are an upper limit of the cost. The records of \sats{} do
+not give the time before its engine starts. Thus we add the full stage
+time, with its parse time, to the full time of \sats. The full time of
+\sats{} also has a parse time, so the sum counts the parse two times.
+
+The PAR-2 difference from \sats{} is $-937.8$. The answers of the tactics
+give $-938.6$, and the hand-offs give $+0.8$.
 
 \subsection{Under the 2026 rules}
 \label{sec:rules}
 
-The 2026 main track accepts VeriPB, DPR and GRAT proofs, not LINP or
-ESIM. Every linmod answer here is SAT, so only sim's 27 refutations are
-affected. With \texttt{--no-sim-unsat} sim sweeps, finds no pattern and
-hands on; the result is then \sats's with the sweep's time added. 23 of
-the 27 are still solved, in 17 to 3{,}260\,s; the four no entrant
-verified time out. \hs{} then answers 317, PAR-2 2509.5: 28 more than
-\sats, and 721 PAR-2 points below it.
-In this setting the sweep of an unsatisfiable circuit is pure cost, up to
-258\,s here, and it would be skipped by a policy that sweeps only where the
-engine is likely to fail; that is open.
+The 2026 main track accepts VeriPB, DPR and GRAT proofs. It does not
+accept LINP or ESIM. Every linmod answer in this run is SAT. Thus the
+rules change only the 27 refutations of sim. With the option
+\texttt{--no-sim-unsat}, sim sweeps and finds no pattern, and the formula
+goes to the engine. The result is then the result of \sats{} with the
+time of the sweep added.
 
-\subsection{Against the 2026 field}
+The solver still solves 23 of the 27 instances, in 17 to 3{,}260\,s. The
+other four are timeouts: they are the four instances with no verified
+answer from an entrant. \hs{} then solves 317 instances, and its PAR-2
+score is 2509.5. That is 28 instances more than \sats, and 721 PAR-2
+points below \sats.
 
-The organizers' results give 354 instances with a verified answer from
-some entrant, and 276 for the winner on the competition's machines. Four
-of \hs's 321 answers have no verified answer from any entrant:
-\texttt{mdp-32-12-unsat}, \texttt{mdp-32-14-unsat},
-\texttt{mdp-36-10-unsat} and \texttt{fastlec\_cep\_14\_T27\_58}, all ESIM
-refutations.
+Under these rules, the sweep of an unsatisfiable circuit only costs time:
+a maximum of 258\,s in this run. A policy that sweeps only where the
+engine is likely to fail can prevent this cost. Such a policy is an open
+question.
 
-\section{Certification of the stage answers}
+\subsection{Comparison with the 2026 entrants}
+
+In the results of the organizers, 354 instances have a verified answer
+from one entrant or more. The winner has 276 verified answers on the
+machines of the competition. Four of the 321 answers of \hs{} have no
+verified answer from an entrant: \texttt{mdp-32-12-unsat},
+\texttt{mdp-32-14-unsat}, \texttt{mdp-36-10-unsat} and
+\texttt{fastlec\_cep\_14\_T27\_58}. All four are ESIM refutations.
+
+\section{Certification of the tactic answers}
 \label{sec:certs}
 
-All 77 stage answers are verified by every checker for the format the
-solver declared, and no checker rejected any.
+Every checker for the declared format verified each of the 77 answers of
+the tactics. No checker rejected an answer.
 
 \begin{center}
 \begin{tabular}{llrrrr}
@@ -1745,21 +2236,26 @@ UNSAT, ESIM & \texttt{esim\_check}, Lean & 27 & 233\,s & 752\,s & 5{,}201\,s \\
 \end{tabular}
 \end{center}
 
-\noindent The 14 VeriPB refutations are the Cook prover's 10 and the XOR
-stage's 4. No answer of this run is a LINP or DRAT refutation: every
-linmod answer is SAT, and the circuit stage decided nothing.
+\noindent The 14 VeriPB refutations are 10 from the Cook prover and 4
+from the XOR stage. No answer of this run is a LINP refutation or a DRAT
+refutation. The reason is that every linmod answer is SAT, and the
+circuit stage gave no answer.
 
-The times are wall-clock times as the checks ran, after the run: ten
-answers at a time on all 14 cores, an answer's Lean check and then its
-Rust check, each Lean check with its 64 tasks. That oversubscribes the
-machine, so they show what certification cost here and not what each
-checker costs alone. The last check
-to end, the Rust check of \texttt{mdp-36-10-unsat}, had a core to itself for most
-of its 1{,}676\,s. All of this is far inside the competition's
-45{,}000\,s per proof.
+The times in the table are wall-clock times of the checks after the run.
+The checks ran ten answers at a time on all 14 cores. For each answer,
+the Lean check ran first and then the Rust check, and each Lean check had
+its 64 tasks. This load is more than the machine has cores. Thus the
+times show the cost of the certification in this run. They do not show
+the cost of each checker when it runs alone.
 
-What a check costs alone was timed on 2 December, one check at a time
-(\S\ref{sec:method}). All 162 checks of the six passes accept.
+The last check that ended was the Rust check of
+\texttt{mdp-36-10-unsat}. It had a core for itself for most of its
+1{,}676\,s. All these times are far below the limit of the competition,
+45{,}000\,s for each proof.
+
+On 2 December, we timed each check alone, one check at a time
+(\S\ref{sec:method}). All 162 checks of the six passes accepted their
+certificates.
 
 \begin{center}
 \begin{tabular}{lrrrr}
@@ -1780,37 +2276,56 @@ Lean checker, 64 tasks on 14 cores & 58.6\,s & 533.3\,s & 1{,}892\,s & 24{,}634\
 \end{tabular}
 \end{center}
 
-\noindent Call the 20 refutations whose solve took 5\,s or more the long
-ones: the 13 multiplier equivalence checks of 32 inputs, the 4 datapath
-equivalence checks of 32 and 33 inputs, and the 3 \texttt{mdp} instances.
-From block to block the Rust checker takes 1.9 to 6.5 times
-less time on them on one thread than it took with every gate at every
-block: 1.9 to 2.1 on the \texttt{mdp} instances, 3.6 to 4.9 on the
-multipliers and 4.2 to 6.5 on the datapath instances. The solver's counts
-in the run had given the estimate before the change: its sweep from block
-to block evaluates a gate on a word 1.5 to 7.2 times less often on these
-20 (\path{doc/hydra_star.md}). The reordering of the inputs is part of
-the gain: with the inputs in the certificate's order a check with 14
-threads takes 1.2 to 2.5 times as long. With 14 threads the
-checker takes 8.6 to 10.0 times less time than on one thread,
-for 1.4 to 1.6 times the processor time; four of the 14 cores
-are efficiency cores.
+\noindent The \emph{long refutations} are the 20 refutations for which
+the solve took 5\,s or more:
 
-The Lean checker still evaluates every gate under every pattern. On the
-long refutations it takes 1.6 to 6.7 times as long with its 64
-tasks on 14 cores as the Rust checker on one thread, and 14 to
-59 times as long as the Rust checker with 14 threads. Its time
-varies from run to run: \texttt{bwobdm\_28\_56} took it 50.1 to 71.7\,s
-in six runs on 1 and 2 December.
+\begin{itemize}
+\item the 13 multiplier equivalence checks of 32 inputs;
+\item the 4 datapath equivalence checks of 32 and 33 inputs;
+\item the 3 \texttt{mdp} instances.
+\end{itemize}
 
-The solve has one thread. On one thread the Rust check now takes
-1.1 to 1.7 times its solve on the long refutations, where it
-took 2.1 to 10.4 times with every gate at every block. With 14 threads it
-takes 0.11 to 0.19 times the solve, and the Lean check on 14
-cores 1.8 to 10.4 times. What the solver's sweep has and the checker's
-has not: rows of 128 words, a list of the gates that depend on each outer
-input in place of a pass over all the gates, and the test clauses' masks
-by level.
+\noindent In this section, the \emph{new} Rust checker goes from block to
+block, and the \emph{older} Rust checker evaluates every gate at every
+block. On the long refutations, the new Rust checker is 1.9 to 6.5 times
+faster on one thread than the older Rust checker. It is 1.9 to 2.1 times
+faster on the \texttt{mdp} instances and 3.6 to 4.9 times faster on the
+multipliers. On the datapath instances, it is 4.2 to 6.5 times faster.
+
+The counts of the solver in the run gave an estimate before the change.
+On these 20 instances, the sweep of the solver from block to block
+evaluates a gate on a word 1.5 to 7.2 times less frequently
+(\path{doc/hydra_star.md}).
+
+The new order of the inputs is part of the gain. With the inputs in the
+order of the certificate, a check with 14 threads takes 1.2 to 2.5 times
+as long. With 14 threads, the checker is 8.6 to 10.0 times faster than on
+one thread, and it uses 1.4 to 1.6 times the processor time. Four of the
+14 cores are efficiency cores.
+
+The Lean checker still evaluates every gate under every pattern. It runs
+its 64 tasks on 14 cores. On the long refutations, it takes 1.6 to 6.7
+times as long as the new Rust checker on one thread. It takes 14 to 59
+times as long as the new Rust checker with 14 threads. The time of the Lean checker
+changes from run to run. For example, its check of
+\texttt{bwobdm\_28\_56} took 50.1 to 71.7\,s in six runs on 1 and 2
+December.
+
+The solve uses one thread. On the long refutations, the Rust check on one
+thread now takes 1.1 to 1.7 times the time of its solve. With every gate
+at every block, it took 2.1 to 10.4 times the time of its solve. With 14
+threads, the Rust check takes 0.11 to 0.19 times the time of the solve.
+The Lean check on 14 cores takes 1.8 to 10.4 times the time of the solve.
+
+The sweep of the solver has three things that the sweep of the Rust
+checker does not have:
+
+\begin{itemize}
+\item rows of 128 words;
+\item a list of the gates that depend on each outer input, where the
+  checker goes through all the gates;
+\item masks of the test clauses for each level.
+\end{itemize}
 
 \begin{center}
 \small
@@ -1852,38 +2367,43 @@ ESIM refutation & inputs & gates & certificate & solve & Lean & Rust, 1 thread &
 \end{tabular}
 \end{center}
 
-\noindent A certificate is linear in the gates it names: 23 to 102\,KB for
-the circuits of 20 to 36 inputs, and 3\,MB for \texttt{gus-md5-08}'s
-69{,}381 gates on 16 inputs. Its check repeats the sweep, so the check's
-cost grows as $2^n$, as the solve's does.
+\noindent The size of a certificate is linear in the number of its gates.
+It is 23 to 102\,KB for the circuits of 20 to 36 inputs. It is 3\,MB for
+the 69{,}381 gates of \texttt{gus-md5-08} on 16 inputs. The check does
+the sweep again. Thus the cost of the check increases as $2^n$, as the
+cost of the solve does.
 
 \section{Conclusions and next steps}
 
 \begin{itemize}
-\item The two tactics answer 77 instances, 32 of them new against the
-  2026 winner, and cost 0.8 PAR-2 points where they hand on. linmod is
-  free; sim's reading of circuits it then declines is most of the cost.
-\item With per-answer certifiers, \hs{} answers 321 of 400 against
-  \sats's 289. Under the 2026 rules it answers 317.
-\item sim before the engine can lose time on instances the engine solves
-  at once, as on the two \texttt{simon} instances. A short engine probe
-  before a long sweep would bound that.
-\item Every stage answer checks out with every checker for its format:
-  36 models, 14 VeriPB refutations and 27 ESIM refutations, the last
-  with both the Lean checker and the Rust checker.
-\item sim's sweep goes from block to block, with rows of 128 words. The
-  30 sweeps that exhaust the patterns take 236\,s where they took
-  1{,}182\,s the day before, and \texttt{mdp-36-10-unsat} is refuted on
-  one thread.
-\item The Rust checker's sweep goes from block to block too, with a Verus
-  proof that every word a step leaves holds the new block's value. On the
-  refutations whose solve took 5\,s or more, a check on one thread takes
-  1.1 to 1.7 times its solve, where it took 2.1 to 10.4 times.
-  Its sweep divides among threads, and with 14 the check takes 0.11
-  to 0.19 times the solve. The Lean checker still evaluates every
-  gate under every pattern.
-\item For the competition, LINP and ESIM with their checkers and
-  soundness proofs are the material to send the organizers.
+\item The tactics gave the answer for 77 instances. \sats, the 2026
+  winner, does not solve 32 of them. On the hand-offs, the tactics cost
+  0.8 PAR-2 points. linmod costs almost no time. Most of the cost is the
+  time that sim uses to read circuits that it then does not sweep.
+\item If a solver can name a checker for each answer, \hs{} solves 321 of
+  the 400 instances, and \sats{} solves 289. Under the 2026 rules, \hs{}
+  solves 317.
+\item sim runs before the engine. Thus it can lose time on instances that
+  the engine solves immediately, as on the two \texttt{simon} instances.
+  A short run of the engine before a long sweep can limit this loss.
+\item Each answer of a tactic passed the check of every checker for its
+  format: 36 models, 14 VeriPB refutations and 27 ESIM refutations. The
+  ESIM refutations passed the Lean checker and the Rust checker.
+\item The sweep of sim goes from block to block, with rows of 128 words.
+  The 30 complete sweeps took 236\,s. One day before, with the older
+  sweep, they took 1{,}182\,s. sim now refutes \texttt{mdp-36-10-unsat}
+  on one thread.
+\item The sweep of the Rust checker also goes from block to block. A
+  Verus proof shows that each word that a step does not write has the
+  value of the new block. The checker can divide its sweep between
+  threads. The Lean checker still evaluates every gate under every
+  pattern.
+\item The long refutations are those for which the solve took 5\,s or
+  more. On them, a Rust check on one thread takes 1.1 to 1.7 times the
+  time of its solve. Before, it took 2.1 to 10.4 times. With 14 threads,
+  the check takes 0.11 to 0.19 times the time of the solve.
+\item For the competition, the material to send to the organizers is LINP
+  and ESIM with their checkers and their soundness proofs.
 \end{itemize}
 
 \end{document}

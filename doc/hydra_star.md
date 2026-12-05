@@ -89,9 +89,9 @@ multipliers that sum the equations to `0 = c` with c not 0. The solver checks
 that refutation itself before it answers, and writes it as a VeriPB proof,
 or as a LINP certificate with `--linmod-proof linp`.
 
-At-most-one clauses may be present and are not needed for either answer. The
-VeriPB proof needs them; where they are missing the solver says so and writes
-LINP.
+At-most-one clauses may be present and are not needed for either answer, nor
+for the VeriPB proof (below). linmod writes LINP only with
+`--linmod-proof linp`; until 5 December it wrote LINP where they were missing.
 
 ### sim
 
@@ -766,21 +766,60 @@ place where that copy was looser than the Lean checker: it took `0` and
 
 ### VeriPB proofs for linmod
 
-`src/hydra_star/linmod_pbp.rs` writes the refutation as a VeriPB proof when
-the variables' at-most-one clauses are in the formula. It follows Gocht and
-Nordström's parity proofs with p in place of 2. For an equation with integer
-form S it introduces by reification the unary digits of (S - b) / p and a
-literal z that says `S - p * digits = b`, derives the unit clause z by cases
-over the tuples with one reverse-unit-propagation step a case, and closes by
-summing the multiplied equalities and dividing by p.
+`src/hydra_star/linmod_pbp.rs` writes the refutation as a VeriPB proof. It
+follows Gocht and Nordström's parity proofs with p in place of 2. For an
+equation with integer form S it introduces by reification the unary digits
+of (S - b) / p and a literal z that says `S - p * digits = b`, derives the
+unit clause z by cases over the tuples with one reverse-unit-propagation
+step a case, and closes by summing the multiplied equalities and dividing by
+p.
+
+A case is a tuple of values. For a tuple that satisfies the equation, unit
+propagation must make every other value of each term false, so that S is
+fixed. The at-most-one clauses do that, and modulo a prime the clauses that
+forbid the violating tuples do it too. Take a term with coefficient c and
+value a, and another value a'. The tuple with a' in place of a changes the
+sum by `c (a' - a)`, which is not 0 modulo a prime p when c is not 0. So
+that tuple violates the equation, and the clause that forbids it (the LINP
+certificate's hint for it) is unit under the tuple's other values and makes
+a' false. A term with coefficient 0 has no literal in S. The proof thus
+needs no at-most-one clause for a prime modulus. `linmod_pbp::supported`
+asks for them only for a composite one, where `c (a' - a)` can be 0 with a'
+not a; linmod's moduli are the primes from 3 to 251. Until 5 December
+`supported` asked for them for every modulus, and the solver wrote LINP
+where one was missing.
 
 VeriPB 3.0.2 verifies the solver's proofs on every inconsistent system
-tried: moduli 3, 5 and 7, up to 2,000 variables and 409 equations in the
-refutation. For that largest one the proof is 457 KB and takes 0.84 s to
-check, against 39 KB and 0.04 s for the LINP certificate.
+tried with the at-most-one clauses in the formula: moduli 3, 5 and 7, up to
+2,000 variables and 409 equations in the refutation. For that largest one
+the proof is 457 KB and takes 0.84 s to check, against 39 KB and 0.04 s for
+the LINP certificate.
+
+Without the at-most-one clauses, tested on 5 December with VeriPB 3.0.2:
+
+- Proofs that first add the missing at-most-one clauses, each by
+  redundance-based strengthening, `red +1 ~x1 +1 ~x2 >= 1 : x2 -> 0 ;`,
+  verify on 14 systems without at-most-one clauses: moduli 3, 5 and 7, 2
+  to 2,000 variables, scopes shared by two equations, four terms, a scope
+  with no tuple left. The same proofs with those steps replaced by a copy
+  of the first clause verify as well, so the steps are not needed.
+- `cargo test --release --test star_2026_rules -- --ignored --nocapture`:
+  400 random inconsistent systems without at-most-one clauses, 100 each
+  modulo 3, 5, 7 and 11, on 4 to 10 variables. A scope of k = 2 to 4
+  variables carries 1 to k - 1 equations, and in one scope out of four a
+  variable has coefficient 0 in all of them. VeriPB verifies all 400 proofs,
+  19 MB in all; the test takes 18 s under `taskpolicy -b`. Of the
+  refutations, 297 have leaves for tuples that satisfy an equation, 192,485
+  such leaves in all; 193 have an equation of 2 terms, 213 of 3 and 182 of
+  4; 296 an equation with a coefficient 0; 152 two equations on one scope;
+  285 a variable with coefficient 0 in every equation of its scope. The
+  other 103 are one equation on a scope with no tuple left. An earlier
+  generator, with one to three equations on any scope, gave 400 of 400 as
+  well. The regular run checks 24 such systems.
 
 `tools/prototypes/linp2pbp.py` is the same construction as a standalone
-translator from a LINP certificate to a VeriPB proof.
+translator from a LINP certificate to a VeriPB proof. It still requires the
+at-most-one clauses.
 
 ### ESIM
 

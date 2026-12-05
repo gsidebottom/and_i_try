@@ -269,7 +269,9 @@ The tactic does these steps:
 is not consistent gives multipliers. With these multipliers, the sum of
 the equations is $0 = c$ with $c \ne 0$. The tactic writes this
 refutation as a VeriPB proof. With the option
-\texttt{--linmod-proof linp}, it writes a LINP certificate instead.
+\texttt{--linmod-proof linp}, it writes a LINP certificate instead. If
+the solver cannot write the file of the proof, linmod gives no answer,
+and the next tactics and the engine run.
 
 The VeriPB proof does a case analysis on the tuples of values of each
 equation. For a tuple that satisfies the equation, unit propagation must

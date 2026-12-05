@@ -92,6 +92,11 @@ or as a LINP certificate with `--linmod-proof linp`.
 At-most-one clauses may be present and are not needed for either answer, nor
 for the VeriPB proof (below). linmod writes LINP only with
 `--linmod-proof linp`; until 5 December it wrote LINP where they were missing.
+With a proof asked for, linmod answers UNSAT only once its certificate is in
+the file. Where the file cannot be created or written, it removes the file,
+gives no verdict, and the formula goes on to the later tactics and the
+engine, as after the XOR stage; until 5 December it answered UNSAT with
+`proof-format=none`.
 
 ### sim
 

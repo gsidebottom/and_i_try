@@ -142,6 +142,31 @@ fn linmod_refutes_without_at_most_one_clauses_with_a_veripb_proof() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// With a proof asked for, linmod answers UNSAT only with its certificate.
+/// Where the proof file cannot be created, here because its directory is
+/// missing, linmod gives no verdict and the formula goes on to the engine.
+/// Without a proof asked for, linmod answers.
+#[test]
+fn linmod_unsat_needs_its_certificate_when_a_proof_is_asked_for() {
+    let dir = scratch("linmod-no-proof");
+    let (name, p, n, eqs) = &inconsistent_systems()[0];
+    let cnf = without_at_most_one(*p, *n, eqs);
+
+    // the proof cannot be written: no verdict, and the run reaches the engine
+    let missing = dir.join("missing").join("p.pbp");
+    let (out, err) = star(&cnf, &["--linmod", "--proof", missing.to_str().unwrap()]);
+    assert!(out.contains("s UNKNOWN") && !out.contains("s UNSATISFIABLE"), "{name}: {out}\n{err}");
+    assert!(err.contains("cannot create the proof file") && err.contains("no proof could be written; no verdict"), "{err}");
+    assert!(err.contains("engine hand-off at") && err.contains("fall-through: stopping before the engine"), "{err}");
+    assert!(!err.contains("prover=linmod") && !err.contains("proof-format="), "{err}");
+
+    // no proof asked for: linmod answers
+    let (out, err) = star(&cnf, &["--linmod"]);
+    assert!(out.contains("s UNSATISFIABLE"), "{name}: {out}\n{err}");
+    assert!(err.contains("prover=linmod") && err.contains("proof-format=none"), "{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// xorshift64*: the random numbers of the random systems.
 struct Rng(u64);
 

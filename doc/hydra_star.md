@@ -958,25 +958,27 @@ release, and the build works with the stable toolchain. So a check by
 `linp_check_rs` or `esim_check_rs` is a run of compiled Rust, and Verus
 takes no part in it.
 
-What the compiler has after the macro, seen on 3 December with rustc
-1.94.0 for the source of commit c31ecb8: in `verus/`, `cargo rustc
+What the compiler has after the macro, seen on 5 December with rustc
+1.94.0 for the source of commit c808440: in `verus/`, `cargo rustc
 --release --lib --target-dir DIR -- --emit=mir` writes the body of every
 function the crate compiles to `DIR/release/deps/certcheck-*.mir`. A
 directory of its own keeps the build away from the checkers' binaries in
 `verus/target/`. All 66 executable functions of the library
 (`verus/src/*.rs`) are there, and none of its 101 specification functions
-and 71 proof functions. No line names a lemma, `unsatisfiable`,
+and 72 proof functions. No line names a lemma, `unsatisfiable`,
 `cnf_view`, `range_covered`, `done_ok`, `holds_mix` or `same_out`. The
 ghost types in the bodies are the `Ghost` of five parameters, one of
 `gate_word`, two of `inc_plan`, one of `gate_lists` and one of
 `input_row`, and the invariant
 and the permissions of the two atomics of `sweep_threads`; none holds
-data. The 133 run-time checks in the bodies are rustc's own: 128 on an
+data. The 137 run-time checks in the bodies are rustc's own: 132 on an
 index and 5 on a divisor. Before the sweep from block to block (below)
 the counts were 56, 84 and 50 functions and 106 checks. The loop for AND
 gates changed none of the counts: it is a closure and a branch of
 `gate_word`. The lists of gates added two executable functions, four
 specification functions, one proof function and four checks on an index.
+The test rows put `test_rows` in the place of `any_false_at`, and added
+one proof function and four checks on an index.
 
 ```bash
 sh verus/build.sh
@@ -1031,7 +1033,10 @@ as it was. The lists of gates, commit c31ecb8, changed `esim_check_rs` to
 6b8801b9… and `linp_check_rs` to 15998f38…, kept as
 `esim_check_rs.ait-c31ecb8` and `linp_check_rs.ait-c31ecb8`. The source of the
 LINP checker is as it was; its binary changes with the library around it.
-The Lean checker did not change with any of the three commits.
+Rows of 128 words and the test rows, commit c808440, changed
+`esim_check_rs` to 78ebbb18…, kept as `esim_check_rs.ait-c808440`, and left
+`linp_check_rs` at 15998f38…, also kept as `linp_check_rs.ait-c808440`.
+The Lean checker did not change with any of the four commits.
 
 What is trusted is not the same as for the Lean checkers:
 
@@ -1172,7 +1177,7 @@ What is left open:
   `sweep_threads` could sweep that thread's chunks itself.
 
 Tests of the sweep, in `tools/prototypes/esim_threads/`, all run again on
-commit c31ecb8:
+commit c808440:
 
 - The 22 ESIM examples give the expected verdicts without the option and
   with `--threads` 0, 3 and 14.
@@ -1187,7 +1192,7 @@ commit c31ecb8:
   each must fail at that one pattern, whichever thread has its block. With
   7 unsatisfiable controls and 1, 2, 3, 10, 14 and 64 threads: 654 runs,
   all with the verdict the Lean checker gives.
-- `mutants.py`: 30 changes to `verus/src/esim.rs` that Verus must reject.
+- `mutants.py`: 35 changes to `verus/src/esim.rs` that Verus must reject.
   After eight of them some pattern is no longer swept, or a record says
   more than its thread did: a thread that records a chunk it failed on or
   sweeps an empty range for it, a record joined without what it says, a
@@ -1212,15 +1217,23 @@ commit c31ecb8:
   of the two negations, a gate with no product of its arguments taken for
   an AND, the loop for an XOR of two without its constant, a gate with a
   product of its arguments taken for an XOR, and the loop for an XOR of
-  three without its third argument. Verus reports an error on each of the
-  30. Eight more changes leave the theorem true, and Verus still verifies
-  each. Three make a failed thread go unnoticed: its answer not counted,
+  three without its third argument. After five the test clauses mark a
+  pattern that no false test clause covers: a positive literal read as
+  negative, the last literal of a clause left out, a literal read from the
+  row of another variable, the last word of the row left out of a literal,
+  and the rows started with every bit set. Verus reports an error on each
+  of the 35, in `test_rows` by a loop invariant for the last five. After
+  a mutant fails in one function, Verus can also report that
+  `lemma_mix_input` or a loop of `inc_plan`, later in the file, went over
+  its resource limit; on the source as it is they verify. Nine more
+  changes leave the theorem true, and Verus still verifies each. Three make a failed thread go unnoticed: its answer not counted,
   its panic not counted, no request to stop. That shows that the theorem
   does not rest on what the threads tell each other. Five change only the
   time a check takes: no sweep from block to block, the blocks in the
   order of their numbers, no lists of gates, a list that names a gate that
   does not depend on its bit, and every gate from its algebraic normal
-  form.
+  form. The ninth tests only the first half of the test clauses, which can
+  only make the checker reject.
 
 Cross-checks against the Lean checkers:
 
@@ -1240,15 +1253,21 @@ Since the night of 2 December the Rust checker goes from block to block
 as the solver's sweep does: it evaluates a gate again only at a block
 where an input the gate depends on has changed. All of it is verified,
 and `check` and `check_threads` satisfy the condition they had. It came
-in three commits: 81976a9, 93bb7ef for the loop for AND gates, and
-c31ecb8 of 3 December for the lists of gates.
+in four commits: 81976a9, 93bb7ef for the loop for AND gates, c31ecb8 of
+3 December for the lists of gates, and c808440 of 5 December for rows of
+128 words and the test clauses a row at a time.
 
 - **The inputs.** A variable has `wn` words in a block, 2^`lw` of them with
-  `lw` at most 6, so a block is 64 × `wn` patterns. The first 6 + `lw`
+  `lw` at most 7, so a block is 64 × `wn` patterns. The first 6 + `lw`
   inputs take their patterns inside a block: six inside a word and `lw`
   across the words. Each other input is one bit of the block's number and
-  has one value in the whole block. With 64 words, 12 inputs are inside a
-  block, and a certificate of 32 inputs has 2^20 blocks.
+  has one value in the whole block. Since commit c808440 `block_lw` gives
+  rows of 128 words where a block of them is at most 4 MiB, that is for at
+  most 2^12 variables, as in the solver; 64 words up to 2^18 variables, 16
+  up to 2^22, one word above, as before. With 128 words, 13 inputs are
+  inside a block, and a certificate of 32 inputs has 2^19 blocks. All the
+  27 certificates of the run but `gus-md5-08`, with 69,397 variables, have
+  rows of 128 words.
 - **The plan.** `inc_plan` goes through the certificate once and answers
   whether it is *clean*: every variable is written once, by one input or
   by one gate; no input is a gate's output; and no gate reads the output of
@@ -1286,7 +1305,9 @@ c31ecb8 of 3 December for the lists of gates.
   where there are 2^18 blocks or more, chunks of 64 blocks from 4,096
   blocks, and below that 64 chunks, or chunks of one block where there are
   fewer than 64 blocks. Every chunk then has a power of two of blocks.
-  Before, the chunks of a certificate of 28 inputs had 16 blocks.
+  Before, the chunks of a certificate of 28 inputs had 16 blocks. With
+  rows of 128 words such a certificate has 2^15 blocks, 512 chunks of 64
+  blocks, and one of 32 inputs has 4,096 chunks of 128 blocks.
 - **The inputs' order.** Which inputs are inside the block, and which bit
   of the block's number each other input is, decides how many gates a step
   evaluates. `sweep_order` puts the inputs that the most gates depend on
@@ -1314,6 +1335,18 @@ c31ecb8 of 3 December for the lists of gates.
   `block_gates`, where there were 72 before the AND loop.
   Of the 123,904 gates in the 27 certificates, 74,694 are such an AND,
   39,234 an XOR of two arguments and 1,523 an XOR of three.
+- **The test clauses a row at a time.** Since commit c808440 `test_rows`
+  marks, for the whole row of a block, the patterns where some test clause
+  is false: for each clause one loop over the row for each literal, into
+  a row `fm`, then one loop that joins `fm` into a row `af`. The compiler
+  makes vector loops of them, with 12 vector logic instructions.
+  `sweep_blocks` makes the two rows once. Before, `any_false_at` went
+  through every literal of every test clause for one word at a time, with
+  an index check on each load. A profile with the macOS `sample` tool, on
+  one thread, gave those tests 10.1% of a check on `sbdp4_136_2`, 8.8% on
+  `mdp-32-14-unsat`, 1.7% on `bwoawm_28_5` and 0.6% on
+  `mdp-32-12-unsat`; with `test_rows` they take 3.9%, 2.9%, 0.8% and
+  0.4%. The rest of a check is `block_next`.
 
 The proof:
 
@@ -1359,7 +1392,14 @@ The proof:
   that a gate in a list depends on the list's bit: to evaluate a gate is
   right at every step, so a gate too many in a list costs time and no
   more.
-- Verus verifies the package with `--no-cheating`: 272 obligations where
+- `test_rows` is verified to ensure that where bit `j` of `af[t]` is set,
+  a test clause is false at bit `j` of word `t`. That is the fact
+  `any_false_at` gave for one word, so `block_tests` keeps its proof.
+  `lemma_xor_const` gives a bit of `w ^ n` for `n` all zeros or all ones.
+  Rows of 128 words needed no new proof: the bounds say 128 where they
+  said 64, and `block_lw` ensures at most 2^12 variables for 128 words,
+  which keeps the product of the variables and the words in range.
+- Verus verifies the package with `--no-cheating`: 280 obligations where
   it had 212 before the sweep from block to block.
 
 Nothing is proved about the time a check takes, or about which
@@ -1372,7 +1412,8 @@ interleaved, on one thread and with 14 threads. The records are
 `blocks_2026-12-02.jsonl` and `and_loop_2026-12-02.jsonl` in
 `tools/prototypes/esim_threads/`, each with the sha256 of its builds. The
 lists of gates were timed the same way on 3 December, before their commit
-(`gate_lists_verified_2026-12-03.jsonl`). The table has the times on one
+(`gate_lists_verified_2026-12-03.jsonl`), and rows of 128 words and the
+test rows on 5 December (`rows_2026-12-05.jsonl`). The table has the times on one
 thread, in seconds, each the least of two or three runs.
 
 | build | `dobdm_14_1` | `mdp-32-12-unsat` | `bwoawm_28_5` | `sbdp4_136_2` |
@@ -1387,6 +1428,8 @@ thread, in seconds, each the least of two or three runs.
 | 8: build 7 with chunks of 64 blocks at least, the source of commit 81976a9 | 0.12 | 16.7 | 19.0 | 16.2 |
 | 9: build 8 with the AND loop, commit 93bb7ef | | 16.8 | 18.6 | 16.2 |
 | 10: build 9 with the lists of gates, commit c31ecb8 | 0.07 | 16.8 | 17.5 | 13.8 |
+| 11: build 10 with rows of 128 words | 0.06 | 15.3 | 13.7 | 11.9 |
+| 12: build 11 with the test clauses a row at a time, commit c808440 | 0.05 | 15.2 | 13.5 | 11.0 |
 
 The 106 s is from the re-check of that evening (below): `sbdp4_136_2` was
 not timed on one thread with builds 1 to 3. The builds were timed in
@@ -1474,21 +1517,49 @@ pass:
   `gate_lists_2026-12-03.jsonl`, commit b5fdc06). On one thread the
   verified version is as fast as the prototype or faster on each of the
   seven certificates timed with both.
+- **Rows of 128 words** (build 11 against build 10). On one thread a
+  check takes 1.29 to 1.30 times less time on `bwoawm_28_5`, 1.26 to 1.29
+  on `bwobdm_28_56`, 1.15 to 1.17 on `sbdp4_136_2`, 1.10 to 1.12 on
+  `mdp-32-12-unsat`, 1.09 to 1.10 on `mdp-32-14-unsat`, and 1.13 to 1.15
+  on `dobdm_14_1` and `sbdp4_65`, in each of six pairs of runs (passes 1
+  and 2 of the record). With 14 threads it takes 1.18 to 1.32 times less
+  time on the two miters, 1.13 to 1.19 on `sbdp4_136_2`, 1.04 to 1.13 on
+  the two parity certificates and 1.00 to 1.08 on the two small ones
+  (pass 3, on a quiet machine). In the solver rows of 128 words did 1.04
+  to 1.10 times the word operations a cycle that rows of 64 did. The
+  checker gains more: each gate of a step's list starts a loop of its
+  own, and with longer rows each start serves more words.
+- **The test clauses a row at a time** (build 12 against build 11). On
+  one thread a check takes 1.08 to 1.09 times less time on `sbdp4_136_2`,
+  1.06 to 1.07 on `mdp-32-14-unsat`, 1.01 to 1.02 on the two miters, 1.00
+  to 1.01 on `mdp-32-12-unsat` and 1.19 to 1.24 on the two small
+  certificates (pass 2). With 14 threads the ratios are 1.02 to 1.08,
+  1.06 to 1.07, 1.00 to 1.02, 0.99 to 1.05 and 1.00 to 1.08 (pass 3).
+  During pass 2 another session of ours ran builds and tests at background
+  priority, about two cores, so its runs with 14 threads are not used.
+- **Rows of 256 words**, a prototype that is not verified and not kept
+  (`rows256_trial.patch`, on the source of commit c808440): 256 words where
+  a block of them is at most 8 MiB. On one thread it takes 1.12 to 1.15
+  times less time than build 11 on the two miters and 0.99 to 1.09 on the
+  others. With 14 threads it takes 1.22 to 1.28 times as long on
+  `bwoawm_28_5` and 1.06 to 1.10 on `bwobdm_28_56`: fourteen blocks of
+  6 MB do not fit the processor's caches.
 
 One form of the loops was tried and not kept. `gate_row` first took the
 gate's form as a value, with one loop for all forms. The compiler then
 computed every form for each word and selected one, and the check was
 slower than with the general evaluation alone. A loop for each form,
-through `gate_row`'s type parameter, is what is there now. Every other
-part that was tried is in the checker.
+through `gate_row`'s type parameter, is what is there now. Rows of 256
+words were tried as well and are not kept (above). Every other part that
+was tried is in the checker.
 
 #### Check times
 
 The times below are of the 27 ESIM certificates of the run of
 30 November, one check at a time.
 `tools/prototypes/esim_threads/recheck.py` made its passes over the
-certificates four times on 2 December and once on 3 December, and each
-time's records are a file
+certificates four times on 2 December, once on 3 December and once on
+5 December, and each time's records are a file
 in `doc/competition/main_2026_scored_star_full2/`:
 
 - `esim_recheck_2026-12-02.jsonl`, in the morning: the Rust checker of
@@ -1499,7 +1570,7 @@ in `doc/competition/main_2026_scored_star_full2/`:
 - `esim_recheck_v2_2026-12-02.jsonl`, in the evening: the same three
   passes with the Rust checker of commit 1beaf2f and the Lean checker of
   commit 706ced9, on the certificates rewritten in version 2, as in the
-  three files after it. The Rust checkers of the morning and of the evening
+  four files after it. The Rust checkers of the morning and of the evening
   evaluate every gate at every block.
 - `esim_recheck_blocks_2026-12-02.jsonl`, at night: the Rust checker of
   commit 81976a9, which goes from block to block and has no loop for AND
@@ -1510,16 +1581,19 @@ in `doc/competition/main_2026_scored_star_full2/`:
   AND gates. For all 27 it took 74 s, 662 s and 97 s.
 - `esim_recheck_lists_2026-12-03.jsonl`, late on 3 December: the same
   three passes with the Rust checker of commit c31ecb8, which has the lists
-  of gates.
+  of gates. For all 27 it took 68 s, 635 s and 93 s.
+- `esim_recheck_rows_2026-12-05.jsonl`, on 5 December: the same three
+  passes with the Rust checker of commit c808440, which has rows of 128 words
+  and the test clauses a row at a time.
 
-The table and the numbers below are of the second file and the fifth.
-All 405 checks of the five files accept. The processor seconds of a pass
+The table and the numbers below are of the second file and the sixth.
+All 486 checks of the six files accept. The processor seconds of a pass
 with 14 threads or with the Lean checker's tasks mix performance and
 efficiency cores. The column of 29 November is the Rust checker of commit
 3914904 on one thread, timed the same way that morning on seven of the
 certificates (`reference_2026-12-02.jsonl` in the prototype folder). The
 load of all other processes was sampled every 20 s beside each pass of the
-last four files. In the evening it was under one core in 187 of 207
+last five files. In the evening it was under one core in 187 of 207
 samples and 3.9 cores at most. In 17 of the evening's samples a build or
 a verification of ours was among the three busiest of those processes.
 They ran at background priority (`taskpolicy -b`), which keeps a process
@@ -1532,62 +1606,62 @@ Lean checker's times of the evening are 0.69 to 1.32 times the morning's,
 as far apart as its times are from run to run (below), so what the builds
 cost the Lean pass cannot be read from them. At night and at midnight no
 job of ours ran, and the load was under one core in 41 of 42 samples and
-in 40 of 41, and 1.5 cores at most. Late on 3 December it was under one core in 35 of 39 samples and 2.5 cores at most. In 3 of these samples a build or a script of ours was among the three busiest of those processes, at background priority, beside the start of the one-thread pass; none ran beside the passes with 14 threads.
+in 40 of 41, and 1.5 cores at most. Late on 3 December it was under one core in 35 of 39 samples and 2.5 cores at most. In 3 of these samples a build or a script of ours was among the three busiest of those processes, at background priority, beside the start of the one-thread pass; none ran beside the passes with 14 threads. On 5 December it was under one core in 26 of 34 samples and 1.8 cores at most. During the one-thread pass a solver run of another session of ours took one core for about two minutes, at the end of the check of `mdp-36-10-unsat`; nothing of ours ran beside the passes with 14 threads.
 
 | instance | inputs | gates: 2, 3, 4 arguments | Rust of 29 November, 1 thread | Rust, every gate at every block, 1 thread | 14 threads | Rust, from block to block, 1 thread | 14 threads: wall | CPU | Lean: wall | CPU | peak memory, MiB: Rust 1 thread / 14 threads / Lean |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| dobdm_14_1 | 28 | 1,004, 0, 0 | 3.3 s | 1.61 s | 0.16 s | 0.07 s | 0.01 s | 0.13 s | 1.76 s | 22 s | 3 / 20 / 27 |
-| sbdp4_65 | 28 | 950, 0, 0 | 3.1 s | 1.50 s | 0.16 s | 0.07 s | 0.01 s | 0.12 s | 1.53 s | 19.7 s | 3 / 13 / 25 |
-| bwoawm_28_5 | 32 | 2,915, 0, 0 | 151 s | 74 s | 9.3 s | 17.5 s | 1.81 s | 25 s | 78 s | 1,016 s | 5 / 41 / 69 |
-| bwobdm_28_56 | 32 | 2,467, 0, 0 | 127 s | 63 s | 7.4 s | 16.0 s | 1.67 s | 23 s | 50 s | 646 s | 5 / 38 / 59 |
-| sbdp4_136_2 | 33 | 1,233, 319, 170 | 232 s | 106 s | 11.8 s | 13.7 s | 1.47 s | 20 s | 104 s | 1,336 s | 4 / 23 / 45 |
-| mdp-32-12-unsat | 32 | 95, 858, 0 | 76 s | 32 s | 3.3 s | 16.8 s | 1.67 s | 23 s | 27 s | 359 s | 3 / 13 / 27 |
-| mdp-32-14-unsat | 33 | 97, 849, 0 | 153 s | 66 s | 7.5 s | 31 s | 3.1 s | 42 s | 54 s | 707 s | 3 / 12 / 28 |
-| mdp-36-10-unsat | 36 | 109, 1,105, 0 |  | 657 s | 72 s | 317 s | 36 s | 489 s | 533 s | 6,968 s | 4 / 21 / 34 |
-| all 27 | | | | 2,061 s | 238 s | 635 s | 68 s | 935 s | 1,892 s | 24,634 s | |
+| dobdm_14_1 | 28 | 1,004, 0, 0 | 3.3 s | 1.61 s | 0.16 s | 0.05 s | 0.01 s | 0.10 s | 1.76 s | 22 s | 4 / 35 / 27 |
+| sbdp4_65 | 28 | 950, 0, 0 | 3.1 s | 1.50 s | 0.16 s | 0.05 s | 0.01 s | 0.10 s | 1.53 s | 19.7 s | 3 / 23 / 25 |
+| bwoawm_28_5 | 32 | 2,915, 0, 0 | 151 s | 74 s | 9.3 s | 13.6 s | 1.54 s | 21 s | 78 s | 1,016 s | 9 / 78 / 69 |
+| bwobdm_28_56 | 32 | 2,467, 0, 0 | 127 s | 63 s | 7.4 s | 12.5 s | 1.42 s | 19.1 s | 50 s | 646 s | 8 / 72 / 59 |
+| sbdp4_136_2 | 33 | 1,233, 319, 170 | 232 s | 106 s | 11.8 s | 11.0 s | 1.24 s | 16.9 s | 104 s | 1,336 s | 5 / 39 / 45 |
+| mdp-32-12-unsat | 32 | 95, 858, 0 | 76 s | 32 s | 3.3 s | 15.4 s | 1.53 s | 21 s | 27 s | 359 s | 4 / 25 / 27 |
+| mdp-32-14-unsat | 33 | 97, 849, 0 | 153 s | 66 s | 7.5 s | 26 s | 2.8 s | 39 s | 54 s | 707 s | 4 / 21 / 28 |
+| mdp-36-10-unsat | 36 | 109, 1,105, 0 |  | 657 s | 72 s | 287 s | 34 s | 457 s | 533 s | 6,968 s | 4 / 37 / 34 |
+| all 27 | | | | 2,061 s | 238 s | 540 s | 62 s | 833 s | 1,892 s | 24,634 s | |
 
-- **From block to block, on one thread.** The 27 checks take 635 s
+- **From block to block, on one thread.** The 27 checks take 540 s
   where they took 2,061 s. On the 20 refutations whose solve took 5 s or
-  more, a check takes 1.9 to 7.7 times less time, median
-  4.2: 1.9 to 2.2 on the three parity instances, 3.8 to 5.7 on the 13
-  multiplier miters, and 4.5 to 7.7 on the four datapath instances. The
+  more, a check takes 2.1 to 9.7 times less time, median
+  5.4: 2.1 to 2.5 on the three parity instances, 4.9 to 7.3 on the 13
+  multiplier miters, and 5.8 to 9.7 on the four datapath instances. The
   estimate made before the work, from the solver's counts in the run, was
   1.5 to 7.2 times fewer gate words on these 20, median 3.5: 1.5 to 1.8 on
   the three parity instances, 3.2 to 4.9 on the multiplier miters, and 7.2
   on three datapath instances. For each 64 patterns of a gate, counting
-  every gate at every block, the check takes 0.09 ns of processor time
-  on `bwoawm_28_5` where it took 0.38 ns, 0.26 ns on
-  `mdp-32-12-unsat` where it took 0.50 ns, and 0.06 ns on
+  every gate at every block, the check takes 0.07 ns of processor time
+  on `bwoawm_28_5` where it took 0.38 ns, 0.24 ns on
+  `mdp-32-12-unsat` where it took 0.50 ns, and 0.05 ns on
   `sbdp4_136_2` where it took 0.46 ns.
   The column of 29 November shows what the four `#[inline(never)]`
   attributes gave before that (above): with every gate at every block the
   checker of the evening takes 2.0 to 2.4 times less time than the checker
   of 29 November on the seven certificates timed with both.
-- **With 14 threads** the 27 checks take 68 s where they took 238 s,
-  and 2.0 to 8.1 times less time on those 20, median
-  4.9. A check with 14 threads takes 8.9 to 10.5 times
-  less time than on one thread, for 1.3 to 1.5 times the
+- **With 14 threads** the 27 checks take 62 s where they took 238 s,
+  and 2.1 to 9.5 times less time on those 20, median
+  5.8. A check with 14 threads takes 8.3 to 10.0 times
+  less time than on one thread, for 1.4 to 1.6 times the
   processor time: four of the threads run on efficiency cores. How the
   time falls with the threads was measured on 1 December with the checker
   of that day, which evaluated every gate at every block: `dobdm_14_1`
   took 1.58, 0.82, 0.42, 0.22, 0.19, 0.18 and 0.18 s with 1, 2, 4, 8, 10,
   12 and 14 threads (`timings_2026-12-01.jsonl`).
 - **The inputs' order.** With `--keep-order` and 14 threads the 27 checks
-  take 93 s. On those 20 a check takes 1.2 to 2.9 times as
-  long as with the inputs reordered, median 1.4: 1.2 to 1.4 on the
-  parity instances, 1.2 to 1.6 on the multiplier miters and 1.4 to 2.9 on the
+  take 86 s. On those 20 a check takes 1.2 to 3.0 times as
+  long as with the inputs reordered, median 1.5: 1.2 to 1.6 on the
+  parity instances, 1.2 to 1.8 on the multiplier miters and 1.6 to 3.0 on the
   datapath instances.
-- **Against the solve.** A check on one thread takes 1.1 to
-  1.6 times its solve on those 20, median 1.4, where it took
-  2.1 to 10.4 times, median 5.9. With 14 threads it takes 0.11 to
-  0.17 times the solve, median 0.14, where it took 0.22 to
+- **Against the solve.** A check on one thread takes 0.9 to
+  1.2 times its solve on those 20, median 1.1, where it took
+  2.1 to 10.4 times, median 5.9. With 14 threads it takes 0.10 to
+  0.14 times the solve, median 0.12, where it took 0.22 to
   1.15 times.
 - **Against the Lean checker**, which evaluates every gate at every block
   and takes 1,892 s for the 27 on 14 cores, with 24,634 s of processor
-  time. On those 20 the Lean checker takes 1.6 to 7.9 times as
-  long as the Rust checker on one thread, median 4.5, and
-  15 to 74 times as long as the Rust checker with 14
-  threads, median 42.
+  time. On those 20 the Lean checker takes 1.8 to 9.8 times as
+  long as the Rust checker on one thread, median 5.7, and
+  16 to 88 times as long as the Rust checker with 14
+  threads, median 49.
 - **The loop for AND gates, on all 27.** The third file and the fourth
   are the same passes without and with the loop, made half an hour apart.
   On one thread the 27 checks take 668 s without the loop and 662 s with
@@ -1617,12 +1691,26 @@ in 40 of 41, and 1.5 cores at most. Late on 3 December it was under one core in 
   was 1.5% on one thread and 3% with 14 threads. It is 4% and 7%: the
   prototype gave the two multiplier miters it was timed on 0% to 1% on one
   thread, and the verified version gives the 13 miters 5% to 15%.
-- **Memory.** The peak is 3 to 75 MiB on one thread and 11 to
-  1,006 MiB with 14 threads, the largest for `gus-md5-08` with its
+- **Rows of 128 words and the test rows, on all 27.** The fifth file and
+  the sixth are the same passes without and with the two changes, made
+  two days apart. On one thread the 27 checks take 635 s before and
+  540 s after. Before, a check takes 1.271 to 1.310 times as long on the 13
+  multiplier miters, 1.240 to 1.280 times on the four datapath instances and
+  1.092 to 1.154 times on the three parity instances. With 14 threads the 27
+  take 68 s and 62 s, with ratios of 1.147 to 1.224, 1.114 to 1.185 and
+  1.049 to 1.099; with `--keep-order` and 14 threads 93 s and 86 s, with
+  ratios of 1.035 to 1.311, 1.029 to 1.278 and 0.980 to 1.073. The ratios with 14 threads
+  carry the variation between two passes; the interleaved runs of
+  `rows_2026-12-05.jsonl` (above) are the measure for them.
+- **Memory.** The peak is 3 to 75 MiB on one thread and 21 to
+  865 MiB with 14 threads, the largest for `gus-md5-08` with its
   69,381 gates. That certificate's peak with 14 threads varies from run to
-  run: 785 to 1,006 MiB in the seven passes with 14 threads of the last
-  four files. The words for `bdep`, one for each variable, and the lists
-  of gates are the only additions since the sweep on threads.
+  run: 785 to 1,006 MiB in the 8 passes with 14 threads of the last
+  four files. The words for `bdep`, one for each variable, the lists of
+  gates and two rows for the test clauses are the only additions since the
+  sweep on threads. The rows of 128 words double a thread's signal words
+  for the other 26 certificates: the next largest peak with 14 threads is
+  93 MiB, for `marijn-philips`.
 - The Lean checker's time varies from run to run, and the Rust checker's
   varies little. Over five runs on 1 and 2 December, with the checkers of
   the morning, the Lean checker took 50.6 to 71.7 s on `bwobdm_28_56` and
@@ -1636,17 +1724,20 @@ in 40 of 41, and 1.5 cores at most. Late on 3 December it was under one core in 
 What is left for the Rust checker, with estimates from measurements already
 made:
 
-- Rows of 128 words. The checker's rows are 64 words at most. In the
-  solver's sweep, rows of 128 words did 1.04 to 1.10 times the word
-  operations a cycle that rows of 64 did, on the four circuits measured to
-  the end (the section on rows of 128 words above).
-- The test clauses by level. `block_tests` tests every test clause at
-  every block. The solver keeps a mask for each level and tests a clause
-  again only when an outer input it depends on changes. The certificates
-  of the run have 1 to 8 test clauses.
-- With these two the solver's sweep is ahead of the checker's: a check
-  on one thread takes 1.1 to 1.6 times its solve on the 20
-  long refutations, median 1.4.
+- The test clauses by level, as the solver keeps them: a clause tested
+  again only at a step that changes a bit it depends on.
+  `test_levels.py` counts the bits. On the multiplier miters every test
+  clause depends on every bit, so nothing is saved. On `mdp-32-14-unsat`
+  47% of the test literals a step would be left out and on `sbdp4_136_2`
+  10%, and the tests take 2.9% and 3.9% of those checks: at most about
+  1.4% and 0.4% to gain. Not built.
+- Rows of 256 words on one thread. The prototype above takes 1.12 to
+  1.15 times less time on the miters on one thread and loses up to 1.28
+  times with 14 threads. `block_lw` would choose the length by the number
+  of threads.
+- With the test clauses by level the solver's sweep is ahead of the checker's: a check
+  on one thread takes 0.9 to 1.2 times its solve on the 20
+  long refutations, median 1.1.
 - Wider vectors. NEON has 128 bits. On a processor with AVX2 or AVX-512
   the compiler could evaluate four or eight words an instruction from the
   same source, if the checker is built for that processor. This was not
@@ -1700,8 +1791,8 @@ the four other DIMACS readers of this repository, with a test.
    over it on one thread. How high the limit is remains a choice of
    policy: where the engine has little chance, a sweep that takes most of
    the time limit is still the better bet. A certificate's check by the
-   Rust checker takes 1.1 to 1.6 times the solve on one thread
-   since 3 December. It took 2.1 to 10.4 times before, and at 10 times a
+   Rust checker takes 0.9 to 1.2 times the solve on one thread
+   since 5 December. It took 2.1 to 10.4 times before, and at 10 times a
    sweep of 5,000 s is checked in more than the competition's 45,000 s.
 2. The sweep's loops with NEON intrinsics. A loop of eight words an
    iteration with bit selection for table gates makes the sweep 1% to 25%
@@ -1716,8 +1807,8 @@ the four other DIMACS readers of this repository, with a test.
    average, and one after 98.5%.
 4. The Lean checker's sweep still evaluates every gate under every
    pattern: 78 s on `bwoawm_28_5` with its 64 tasks on 14 cores. The Rust
-   checker goes from block to block since 2 December, 17 s there on one
-   thread and 1.8 s on 14. What its sweep still lacks against the
+   checker goes from block to block since 2 December, 14 s there on one
+   thread and 1.5 s on 14. What its sweep still lacks against the
    solver's is listed under the check times above.
 5. Decoding for the syndrome-decoding instances, whose parities are encoded
    with sorting networks.

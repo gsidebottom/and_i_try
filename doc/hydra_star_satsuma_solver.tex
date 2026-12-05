@@ -24,8 +24,9 @@
 % of the tactic says "the later tactics"; one row label of the table of
 % hand-offs; and sim's time on par32-4, which was a number of an earlier
 % run and is now the 8.6 s of the run of sec:results.
-% 2026-12-03: the Rust ESIM checker got its lists of gates; sec:certs' check
-% times are of that day's re-check.
+% 2026-12-03: the Rust ESIM checker got its lists of gates.
+% 2026-12-05: its rows of 128 words and the test clauses a row at a time;
+% sec:certs' check times are of that day's re-check.
 \documentclass[10pt]{article}
 \usepackage[margin=2.4cm]{geometry}
 \usepackage{amsmath,amssymb}
@@ -1765,7 +1766,7 @@ The Rust checkers, \texttt{linp\_check\_rs} and \texttt{esim\_check\_rs},
 are Rust programs verified with Verus 0.2026.11.22 (\path{verus/}). Their
 \texttt{check} functions satisfy the condition
 \texttt{ensures r ==> unsatisfiable(cnf\_view(f@))}. Verus verifies this
-with the option \texttt{--no-cheating}: 272 obligations in 5\,s.
+with the option \texttt{--no-cheating}: 280 obligations in 5\,s.
 
 Lean and Verus examine the proofs during the build of a checker. They do
 not run during the check of a certificate. The two builds are:
@@ -1835,7 +1836,8 @@ specifications of vstd to the trusted part:
 
 \paragraph{The Rust checker from block to block.} Since 2 December, the
 sweep of the Rust checker also goes from block to block, as the sweep of
-the solver does (\S\ref{sec:sim}). Its rows have a maximum of 64 words.
+the solver does (\S\ref{sec:sim}). Its rows have 128 words when a block
+of them is a maximum of 4\,MiB, as the rows of the solver have.
 The checker first makes sure that the certificate is \emph{clean}:
 
 \begin{itemize}
@@ -1867,6 +1869,9 @@ then works as follows:
   depend on it. When one outer input changes, the checker evaluates the
   gates of the list of that input. It does not examine the other gates.
   When more than one outer input changes, it examines every gate.
+\item The checker evaluates the test clauses one row at a time. For each
+  literal of a test clause, one vector loop goes over the words of the
+  row.
 \end{itemize}
 
 \noindent Three kinds of gate have their own loop, with fewer operations
@@ -1908,14 +1913,16 @@ parts:
   proves this for 64-bit words with its theory of bit vectors.
 \end{itemize}
 
-\noindent Verus does not verify the new order of the inputs, and no proof
+\noindent A further verified function evaluates the test clauses one row at
+a time. Verus proves that it marks a pattern only where a test clause is
+false. Verus does not verify the new order of the inputs, and no proof
 is necessary. The condition is true for every certificate. Thus it is
 true for the certificate with its inputs in a different order. The proof
 says nothing about the number of gates that a step evaluates.
 
 We timed the checkers on the 27 ESIM certificates of the run of
-\S\ref{sec:results}, one check at a time. The Rust checker took 635\,s
-for all 27 on one thread, and 68\,s with 14 threads. The older Rust
+\S\ref{sec:results}, one check at a time. The Rust checker took 540\,s
+for all 27 on one thread, and 62\,s with 14 threads. The older Rust
 checker, which evaluated every gate at every block, took 2{,}061\,s and
 238\,s. The Lean checker still evaluates every gate at every block. It
 took 1{,}892\,s with its 64 tasks on 14 cores (\S\ref{sec:certs}).
@@ -2000,7 +2007,9 @@ of 29 November. Copies of them are
 The Rust ESIM checker changed after those checks. On 2 December, it got
 the sweep on threads, and then the sweep from block to block
 (\S\ref{sec:certificates}). On the same day, the format got its version 2
-(\S\ref{sec:sim}). On 3 December, the checker got its lists of gates.
+(\S\ref{sec:sim}). On 3 December, the checker got its lists of gates. On
+5 December, it got rows of 128 words and the test clauses a row at a
+time.
 
 The script \path{tools/prototypes/esim_threads/recheck.py} did the checks
 of the 27 ESIM certificates of the run again. It used version 2 copies of
@@ -2012,15 +2021,14 @@ the certificates, and it ran one check at a time. There were six passes:
   1beaf2f with \texttt{--threads 0}, which is 14 threads on this machine.
   The second pass used the same checker on one thread. The third pass
   used the Lean checker of commit 706ced9.
-\item On 3 December, three passes with the Rust checker of commit
-  c31ecb8, which goes from block to block: with 14 threads, on one
+\item On 5 December, three passes with the Rust checker of commit
+  c808440, which goes from block to block: with 14 threads, on one
   thread, and with 14 threads and \texttt{--keep-order}.
 \end{itemize}
 
-\noindent Some jobs of ours ran during these passes, at background
-priority, which keeps them on the efficiency cores. On 3 December, a
-build ran for one minute at the start of the one-thread pass. In the
-evening of 2 December, builds and verifications ran for some minutes.
+\noindent During the passes of 5 December, a solver run of another session of ours took one core for about two minutes. It ran at the end of the one-thread check of \texttt{mdp-36-10-unsat}. In the evening of 2 December, builds and
+verifications of ours ran for some minutes at background priority, which
+keeps them on the efficiency cores.
 They ran during the one-thread check of \texttt{mdp-36-10-unsat} and
 during part of the Lean pass. No job of ours ran during a pass with 14
 threads.
@@ -2030,7 +2038,7 @@ The one-thread check of \texttt{mdp-36-10-unsat} of that evening took
 commit f7a7d41. That checker also evaluates every gate at every block.
 
 The records are \path{esim_recheck_v2_2026-12-02.jsonl} and
-\path{esim_recheck_lists_2026-12-03.jsonl}, in the same directory as
+\path{esim_recheck_rows_2026-12-05.jsonl}, in the same directory as
 \path{checkers.json}. They have the sha256 of each checker.
 
 \section{Results on the scored 2026 list}
@@ -2277,7 +2285,7 @@ The last check that ended was the Rust check of
 1{,}676\,s. All these times are far below the limit of the competition,
 45{,}000\,s for each proof.
 
-On 2 December, we timed each check alone, one check at a time
+On 2 and 5 December, we timed each check alone, one check at a time
 (\S\ref{sec:method}). All 162 checks of the six passes accepted their
 certificates.
 
@@ -2293,9 +2301,9 @@ Lean checker, 64 tasks on 14 cores & 58.6\,s & 533.3\,s & 1{,}892\,s & 24{,}634\
 \quad 14 threads & 8.1\,s & 72.4\,s & 238\,s & 3{,}206\,s \\
 \addlinespace
 \multicolumn{5}{l}{Rust checker, from block to block} \\
-\quad one thread & 15.0\,s & 317.4\,s & 635\,s & 635\,s \\
-\quad 14 threads & 1.5\,s & 35.6\,s & 68\,s & 935\,s \\
-\quad 14 threads, the inputs in the certificate's order & 2.3\,s & 42.1\,s & 93\,s & 1{,}288\,s \\
+\quad one thread & 11.7\,s & 287.1\,s & 540\,s & 540\,s \\
+\quad 14 threads & 1.2\,s & 34.0\,s & 62\,s & 833\,s \\
+\quad 14 threads, the inputs in the certificate's order & 2.1\,s & 40.0\,s & 86\,s & 1{,}160\,s \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -2311,10 +2319,10 @@ the solve took 5\,s or more:
 
 \noindent In this section, the \emph{new} Rust checker goes from block to
 block, and the \emph{older} Rust checker evaluates every gate at every
-block. On the long refutations, the new Rust checker is 1.9 to 7.7 times
-faster on one thread than the older Rust checker. It is 1.9 to 2.2 times
-faster on the \texttt{mdp} instances and 3.8 to 5.7 times faster on the
-multipliers. On the datapath instances, it is 4.5 to 7.7 times faster.
+block. On the long refutations, the new Rust checker is 2.1 to 9.7 times
+faster on one thread than the older Rust checker. It is 2.1 to 2.5 times
+faster on the \texttt{mdp} instances and 4.9 to 7.3 times faster on the
+multipliers. On the datapath instances, it is 5.8 to 9.7 times faster.
 
 The counts of the solver in the run gave an estimate before the change.
 On these 20 instances, the sweep of the solver from block to block
@@ -2322,32 +2330,30 @@ evaluates a gate on a word 1.5 to 7.2 times less frequently
 (\path{doc/hydra_star.md}).
 
 The new order of the inputs is part of the gain. With the inputs in the
-order of the certificate, a check with 14 threads takes 1.2 to 2.9 times
-as long. With 14 threads, the checker is 8.9 to 10.5 times faster than on
-one thread, and it uses 1.3 to 1.5 times the processor time. Four of the
+order of the certificate, a check with 14 threads takes 1.2 to 3.0 times
+as long. With 14 threads, the checker is 8.3 to 10.0 times faster than on
+one thread, and it uses 1.4 to 1.6 times the processor time. Four of the
 14 cores are efficiency cores.
 
 The Lean checker still evaluates every gate under every pattern. It runs
-its 64 tasks on 14 cores. On the long refutations, it takes 1.6 to 7.9
-times as long as the new Rust checker on one thread. It takes 15 to 74
+its 64 tasks on 14 cores. On the long refutations, it takes 1.8 to 9.8
+times as long as the new Rust checker on one thread. It takes 16 to 88
 times as long as the new Rust checker with 14 threads. The time of the
 Lean checker changes from run to run. For example, its check of
 \texttt{bwobdm\_28\_56} took 50.1 to 71.7\,s in six runs on 1 and 2
 December.
 
 The solve uses one thread. On the long refutations, the Rust check on one
-thread now takes 1.1 to 1.6 times the time of its solve. With every gate
+thread now takes 0.9 to 1.2 times the time of its solve. With every gate
 at every block, it took 2.1 to 10.4 times the time of its solve. With 14
-threads, the Rust check takes 0.11 to 0.17 times the time of the solve.
+threads, the Rust check takes 0.10 to 0.14 times the time of the solve.
 The Lean check on 14 cores takes 1.8 to 10.4 times the time of the solve.
 
-The sweep of the solver has two things that the sweep of the Rust checker
-does not have:
-
-\begin{itemize}
-\item rows of 128 words;
-\item masks of the test clauses for each level.
-\end{itemize}
+The sweep of the solver keeps masks of the test clauses for each level,
+and the sweep of the Rust checker does not. These masks can save little
+in the checker. The test clauses take 4\% of a check or less. On the
+multiplier miters, each test clause depends on every outer input, so the
+masks save nothing there.
 
 \begin{center}
 \small
@@ -2358,33 +2364,33 @@ does not have:
 \cmidrule(l){6-8}
 ESIM refutation & inputs & gates & certificate & solve & Lean & Rust, 1 thread & Rust, 14 threads \\
 \midrule
-\texttt{16\_16\_booth\_dadda\_mapped\ldots} & 32 & 2{,}915 & 98\,KB & 11.4\,s & 87.6\,s & 16.8\,s & 1.7\,s \\
-\texttt{16\_16\_booth\_dadda\_origin\ldots} & 32 & 2{,}744 & 95\,KB & 8.1\,s & 64.7\,s & 11.8\,s & 1.2\,s \\
-\texttt{bdmbwm\_28\_94} & 32 & 2{,}332 & 78\,KB & 11.3\,s & 47.1\,s & 15.9\,s & 1.5\,s \\
-\texttt{bdmdm\_28\_1} & 32 & 3{,}004 & 101\,KB & 13.1\,s & 90.4\,s & 20.1\,s & 2.2\,s \\
-\texttt{bdoawm\_28\_4} & 32 & 2{,}893 & 98\,KB & 12.7\,s & 58.6\,s & 17.9\,s & 1.8\,s \\
-\texttt{bdobwm\_28\_54} & 32 & 2{,}532 & 85\,KB & 11.3\,s & 69.3\,s & 15.5\,s & 1.5\,s \\
-\texttt{bdodo\_28\_6} & 32 & 2{,}721 & 92\,KB & 10.5\,s & 77.2\,s & 14.2\,s & 1.4\,s \\
-\texttt{bwmdm\_28\_2} & 32 & 3{,}049 & 102\,KB & 13.1\,s & 80.2\,s & 18.0\,s & 2.0\,s \\
-\texttt{bwoadm\_28\_5} & 32 & 2{,}881 & 98\,KB & 12.2\,s & 58.3\,s & 18.3\,s & 1.8\,s \\
-\texttt{bwoawm\_28\_5} & 32 & 2{,}915 & 99\,KB & 11.6\,s & 78.1\,s & 17.5\,s & 1.8\,s \\
-\texttt{bwobdm\_28\_56} & 32 & 2{,}467 & 83\,KB & 10.8\,s & 50.1\,s & 16.0\,s & 1.7\,s \\
-\texttt{bwodm\_28\_5} & 32 & 2{,}893 & 98\,KB & 13.4\,s & 82.2\,s & 18.1\,s & 1.9\,s \\
-\texttt{bwodo\_28\_7} & 32 & 2{,}743 & 93\,KB & 8.9\,s & 53.8\,s & 14.0\,s & 1.5\,s \\
-\texttt{dobdm\_14\_1} & 28 & 1{,}004 & 31\,KB & 0.05\,s & 1.8\,s & 0.07\,s & 0.01\,s \\
+\texttt{16\_16\_booth\_dadda\_mapped\ldots} & 32 & 2{,}915 & 98\,KB & 11.4\,s & 87.6\,s & 13.2\,s & 1.4\,s \\
+\texttt{16\_16\_booth\_dadda\_origin\ldots} & 32 & 2{,}744 & 95\,KB & 8.1\,s & 64.7\,s & 9.2\,s & 1.0\,s \\
+\texttt{bdmbwm\_28\_94} & 32 & 2{,}332 & 78\,KB & 11.3\,s & 47.1\,s & 12.2\,s & 1.3\,s \\
+\texttt{bdmdm\_28\_1} & 32 & 3{,}004 & 101\,KB & 13.1\,s & 90.4\,s & 15.8\,s & 1.9\,s \\
+\texttt{bdoawm\_28\_4} & 32 & 2{,}893 & 98\,KB & 12.7\,s & 58.6\,s & 14.0\,s & 1.6\,s \\
+\texttt{bdobwm\_28\_54} & 32 & 2{,}532 & 85\,KB & 11.3\,s & 69.3\,s & 12.1\,s & 1.2\,s \\
+\texttt{bdodo\_28\_6} & 32 & 2{,}721 & 92\,KB & 10.5\,s & 77.2\,s & 11.0\,s & 1.2\,s \\
+\texttt{bwmdm\_28\_2} & 32 & 3{,}049 & 102\,KB & 13.1\,s & 80.2\,s & 14.0\,s & 1.7\,s \\
+\texttt{bwoadm\_28\_5} & 32 & 2{,}881 & 98\,KB & 12.2\,s & 58.3\,s & 14.2\,s & 1.5\,s \\
+\texttt{bwoawm\_28\_5} & 32 & 2{,}915 & 99\,KB & 11.6\,s & 78.1\,s & 13.6\,s & 1.5\,s \\
+\texttt{bwobdm\_28\_56} & 32 & 2{,}467 & 83\,KB & 10.8\,s & 50.1\,s & 12.5\,s & 1.4\,s \\
+\texttt{bwodm\_28\_5} & 32 & 2{,}893 & 98\,KB & 13.4\,s & 82.2\,s & 13.9\,s & 1.6\,s \\
+\texttt{bwodo\_28\_7} & 32 & 2{,}743 & 93\,KB & 8.9\,s & 53.8\,s & 10.8\,s & 1.2\,s \\
+\texttt{dobdm\_14\_1} & 28 & 1{,}004 & 31\,KB & 0.05\,s & 1.8\,s & 0.05\,s & 0.01\,s \\
 \texttt{factorize-1022117} & 20 & 2{,}454 & 83\,KB & 0.03\,s & 0.08\,s & 0.01\,s & 0.01\,s \\
 \texttt{fastlec\_cep\_14\_T27\_58} & 28 & 1{,}070 & 34\,KB & 0.1\,s & 2.2\,s & 0.1\,s & 0.02\,s \\
-\texttt{gus-md5-08} & 16 & 69{,}381 & 2{,}986\,KB & 4.7\,s & 0.7\,s & 0.06\,s & 0.07\,s \\
+\texttt{gus-md5-08} & 16 & 69{,}381 & 2{,}986\,KB & 4.7\,s & 0.7\,s & 0.06\,s & 0.08\,s \\
 \texttt{marijn-philips} & 20 & 1{,}371 & 46\,KB & 0.01\,s & 0.06\,s & 0.01\,s & 0.01\,s \\
-\texttt{mdp-32-12-unsat} & 32 & 953 & 47\,KB & 15.1\,s & 27.3\,s & 16.8\,s & 1.7\,s \\
-\texttt{mdp-32-14-unsat} & 33 & 946 & 47\,KB & 28.9\,s & 54.0\,s & 30.5\,s & 3.1\,s \\
-\texttt{mdp-36-10-unsat} & 36 & 1{,}214 & 61\,KB & 258.3\,s & 533.3\,s & 317.4\,s & 35.6\,s \\
-\texttt{sbdp4\_136\_2} & 33 & 1{,}722 & 72\,KB & 10.2\,s & 104.0\,s & 13.7\,s & 1.5\,s \\
-\texttt{sbdp4\_138} & 32 & 2{,}693 & 92\,KB & 11.1\,s & 81.8\,s & 15.0\,s & 1.5\,s \\
-\texttt{sbdp4\_138\_2} & 33 & 1{,}722 & 72\,KB & 10.5\,s & 108.5\,s & 13.7\,s & 1.5\,s \\
-\texttt{sbdp4\_140\_2} & 33 & 1{,}722 & 72\,KB & 10.7\,s & 78.3\,s & 13.8\,s & 1.5\,s \\
-\texttt{sbdp4\_61\_2} & 28 & 613 & 23\,KB & 0.1\,s & 1.0\,s & 0.1\,s & 0.02\,s \\
-\texttt{sbdp4\_65} & 28 & 950 & 30\,KB & 0.05\,s & 1.5\,s & 0.07\,s & 0.01\,s \\
+\texttt{mdp-32-12-unsat} & 32 & 953 & 47\,KB & 15.1\,s & 27.3\,s & 15.4\,s & 1.5\,s \\
+\texttt{mdp-32-14-unsat} & 33 & 946 & 47\,KB & 28.9\,s & 54.0\,s & 26.5\,s & 2.8\,s \\
+\texttt{mdp-36-10-unsat} & 36 & 1{,}214 & 61\,KB & 258.3\,s & 533.3\,s & 287.1\,s & 34.0\,s \\
+\texttt{sbdp4\_136\_2} & 33 & 1{,}722 & 72\,KB & 10.2\,s & 104.0\,s & 11.0\,s & 1.2\,s \\
+\texttt{sbdp4\_138} & 32 & 2{,}693 & 92\,KB & 11.1\,s & 81.8\,s & 11.7\,s & 1.3\,s \\
+\texttt{sbdp4\_138\_2} & 33 & 1{,}722 & 72\,KB & 10.5\,s & 108.5\,s & 11.1\,s & 1.2\,s \\
+\texttt{sbdp4\_140\_2} & 33 & 1{,}722 & 72\,KB & 10.7\,s & 78.3\,s & 11.0\,s & 1.2\,s \\
+\texttt{sbdp4\_61\_2} & 28 & 613 & 23\,KB & 0.1\,s & 1.0\,s & 0.07\,s & 0.01\,s \\
+\texttt{sbdp4\_65} & 28 & 950 & 30\,KB & 0.05\,s & 1.5\,s & 0.05\,s & 0.01\,s \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -2421,9 +2427,9 @@ cost of the solve does.
   threads. The Lean checker still evaluates every gate under every
   pattern.
 \item The long refutations are those for which the solve took 5\,s or
-  more. On them, a Rust check on one thread takes 1.1 to 1.6 times the
+  more. On them, a Rust check on one thread takes 0.9 to 1.2 times the
   time of its solve. Before, it took 2.1 to 10.4 times. With 14 threads,
-  the check takes 0.11 to 0.17 times the time of the solve.
+  the check takes 0.10 to 0.14 times the time of the solve.
 \item For the competition, the material to send to the organizers is LINP
   and ESIM with their checkers and their soundness proofs.
 \end{itemize}

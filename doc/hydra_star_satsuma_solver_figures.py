@@ -18,7 +18,9 @@ esim_recheck_blocks_and_2026-12-02.jsonl after it, by the Rust checker of
 commit 93bb7ef, which also has a loop for AND gates; and
 esim_recheck_lists_2026-12-03.jsonl the day after, by the Rust checker of
 commit c31ecb8, which also has a list of gates for each bit of the block
-number; the file with neither v2, blocks nor lists in its name is the same
+number; esim_recheck_rows_2026-12-05.jsonl, by the Rust checker of commit
+c808440, which also has rows of 128 words and the test clauses a row at a
+time; the file with neither v2, blocks, lists nor rows in its name is the same
 re-check on the morning of 2 December, by the checkers of commits f7a7d41
 and f9c61a9 on the certificates as kept); and, for what the sweep's
 changes of 30 November did, the same run of the day before
@@ -493,11 +495,12 @@ if cfile.exists():
               f"verus {ck.get('esim_check_rs', {}).get('s', 0):7.1f}")
 
     # The ESIM certificates checked again on 2 and 3 December, each check alone on the machine, in
-    # four files of passes: the evening's, with the Rust checker that evaluates every gate at every
+    # five files of passes: the evening's, with the Rust checker that evaluates every gate at every
     # block (commit 1beaf2f) and the Lean checker (commit 706ced9); the night's, with the Rust
     # checker that goes from block to block (commit 81976a9); the one after it, with that
-    # checker and a loop for AND gates (commit 93bb7ef); and the next day's, with the lists of
-    # gates as well (commit c31ecb8), which is the checker the report's numbers are of.
+    # checker and a loop for AND gates (commit 93bb7ef); the next day's, with the lists of
+    # gates as well (commit c31ecb8); and that of 5 December, with rows of 128 words and the
+    # test rows (commit c808440), which is the checker the report's numbers are of.
     # The modes: rust-threads is
     # the Rust checker with a thread for each processor, rust the Rust checker on one thread,
     # rust-threads-keep-order the first with the inputs in the certificate's order, lean the
@@ -505,7 +508,8 @@ if cfile.exists():
     passes = [("every gate at every block", STAR / "esim_recheck_v2_2026-12-02.jsonl"),
               ("from block to block, no loop for AND gates", STAR / "esim_recheck_blocks_2026-12-02.jsonl"),
               ("from block to block, no lists of gates", STAR / "esim_recheck_blocks_and_2026-12-02.jsonl"),
-              ("from block to block", STAR / "esim_recheck_lists_2026-12-03.jsonl")]
+              ("from block to block, rows of 64 words", STAR / "esim_recheck_lists_2026-12-03.jsonl"),
+              ("from block to block", STAR / "esim_recheck_rows_2026-12-05.jsonl")]
     sets = {}
     for label, rfile in passes:
         if not rfile.exists():
@@ -562,7 +566,9 @@ if cfile.exists():
         # half an hour apart for the loop, a day apart for the lists
         mid = sets.get("from block to block, no loop for AND gates", {})
         prev = sets.get("from block to block, no lists of gates", {})
-        for what, a, b in (("the loop for AND gates", mid, prev), ("the lists of gates", prev, new)):
+        lists = sets.get("from block to block, rows of 64 words", {})
+        for what, a, b in (("the loop for AND gates", mid, prev), ("the lists of gates", prev, lists),
+                           ("rows of 128 words and the test rows", lists, new)):
             for m in ("rust", "rust-threads"):
                 if m in a and m in b and len(a[m]) == len(es) and len(b[m]) == len(es):
                     rs = [a[m][r["hash"]]["wall"] / b[m][r["hash"]]["wall"] for r in long]

@@ -63,7 +63,7 @@ struct Row {
     mult: BTreeMap<u32, u32>,
 }
 
-fn is_prime(n: usize) -> bool {
+pub(super) fn is_prime(n: usize) -> bool {
     n >= 2 && (2..n).take_while(|d| d * d <= n).all(|d| n % d != 0)
 }
 

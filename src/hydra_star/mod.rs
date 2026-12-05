@@ -106,9 +106,10 @@ pub enum Outcome {
 pub struct Options<'a> {
     /// Where an UNSAT certificate goes.
     pub proof: Option<&'a Path>,
-    /// Write linmod's refutations as VeriPB proofs where that is possible
-    /// (the variables' at-most-one clauses are in the formula), LINP
-    /// otherwise.  False: always LINP.
+    /// Write linmod's refutations as VeriPB proofs where
+    /// [`linmod_pbp::supported`] allows it, LINP otherwise.  It allows every
+    /// refutation of linmod: the moduli are prime and the scopes small.
+    /// False: always LINP.
     pub linmod_pbp: bool,
     /// Let the sim tactic answer UNSAT, with an ESIM certificate, when it
     /// has tried every input pattern.  False: it reports and gives no verdict.

@@ -3524,12 +3524,11 @@ fn parse_args(star_exe: bool) -> Result<Args, String> {
                 eprintln!("  --factoring  a multiplier pinned to a product, by factoring the number");
                 eprintln!("  --xor        parity constraints, Gaussian elimination, VeriPB proofs");
                 eprintln!("  --circuit    hidden multipliers, certified re-encoding");
-                eprintln!("  --linmod     linear equations modulo p over one-hot variables, LINP proofs");
+                eprintln!("  --linmod     linear equations modulo p over one-hot variables, VeriPB proofs");
                 eprintln!("  --sim        a circuit with few inputs, by exhaustive simulation");
                 eprintln!("  With no tactic named, all are on.  Naming tactics switches on only");
                 eprintln!("  those; --no-<tactic> switches one off; --all and --none are explicit.");
-                eprintln!("  --linmod-proof F    linmod's UNSAT certificate: pbp (VeriPB, the default;");
-                eprintln!("                      LINP where the at-most-one clauses are missing) or linp");
+                eprintln!("  --linmod-proof F    linmod's UNSAT certificate: pbp (VeriPB, the default) or linp");
                 eprintln!("  --no-sim-unsat      sim gives no verdict when every input pattern fails;");
                 eprintln!("                      by default it answers UNSAT with an ESIM certificate,");
                 eprintln!("                      after the tactics with VeriPB or DRAT proofs have tried");

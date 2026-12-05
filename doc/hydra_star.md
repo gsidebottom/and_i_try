@@ -700,6 +700,63 @@ A certificate is linear in the size of the clauses it cites. On an
 inconsistent chain of 2,000 variables modulo 3 the refutation sums 409
 equations, the certificate is 39 KB, and the checker takes 0.04 s.
 
+#### LINP against VeriPB: the cost of a check
+
+On 5 December the two certificates of the same refutations were checked
+side by side: `tools/prototypes/linp_vs_pbp/linp_vs_pbp.py`, results in
+`runs_2026-12-05.jsonl` beside it. The systems are random and inconsistent,
+in the one-hot encoding with one clause per violating tuple; the first
+three have the at-most-one clauses as well. For scale: the 12
+linear-equations instances of the scored 2026 list each have 1,200 Boolean
+variables and 21,040 clauses (400 variables modulo 3, 360 equations of four
+terms, rank 360), and all 12 are satisfiable. The first system below has
+24,280 clauses (420 equations on 400 variables); the largest has 1,271,500.
+
+veripb 3.0.2 checked the VeriPB proof; the Rust checker verified with Verus
+(`linp_check_rs.ait-c31ecb8`) and the Lean checker (`linp_check.ait-f9c61a9`)
+checked the LINP certificate. Each check ran three times, the checkers
+interleaved, under `/usr/bin/time -l` on the efficiency cores of an Apple M4
+Pro (`taskpolicy -b`). The table gives the least CPU time and instructions
+retired and the largest peak memory footprint. All three checkers verified
+every certificate in every round.
+
+| system | equations in the refutation | VeriPB / LINP | CPU s, veripb / Rust / Lean | instructions, millions | peak memory, MB |
+|---|---|---|---|---|---|
+| p = 3, 4 terms, at-most-one clauses, 400 variables | 228 | 997 / 82 KB | 0.26 / 0.01 / 0.16 | 751 / 93 / 1,005 | 30.3 / 3.1 / 7.9 |
+| the same, 1,000 variables | 566 | 2,558 / 214 KB | 0.79 / 0.03 / 0.42 | 1,850 / 213 / 2,627 | 73.0 / 5.9 / 17.3 |
+| the same, 2,000 variables | 1,163 | 5,377 / 459 KB | 1.72 / 0.07 / 0.96 | 3,800 / 426 / 5,380 | 138.2 / 12.0 / 34.2 |
+| p = 3, 4 terms, 2,000 variables | 1,196 | 5,533 / 464 KB | 1.99 / 0.09 / 1.17 | 3,800 / 411 / 5,271 | 137.8 / 11.7 / 33.6 |
+| p = 5, 3 terms, 2,000 variables | 969 | 3,752 / 690 KB | 1.94 / 0.10 / 1.73 | 3,217 / 474 / 7,508 | 175.0 / 17.5 / 53.3 |
+| p = 7, 3 terms, 2,000 variables | 1,077 | 7,175 / 2,238 KB | 4.91 / 0.28 / 4.75 | 7,955 / 1,347 / 22,829 | 430.3 / 47.5 / 146.6 |
+| p = 11, 3 terms, 1,000 variables | 583 | 8,324 / 5,078 KB | 10.07 / 0.53 / 8.72 | 14,091 / 2,714 / 46,776 | 753.0 / 94.3 / 305.7 |
+| p = 11, 2 terms, 2,000 variables | 39 | 99 / 30 KB | 0.68 / 0.06 / 0.94 | 1,069 / 396 / 5,373 | 164.0 / 16.0 / 42.2 |
+
+- The Rust checker takes 11 to 26 times less CPU time than veripb (its
+  0.01 s on the first system is at the resolution of the timer), 2.7 to
+  9.2 times fewer instructions and 8 to 12 times less memory. The smallest
+  ratios are on the last system: its refutation is small, so reading the
+  formula is most of the work.
+- The Lean checker takes 2.5 to 4.2 times less memory than veripb but no
+  less time: 0.5 to 1.4 times veripb's CPU time and 1.3 to 5.0 times its
+  instructions.
+- LINP is 12 times smaller than the VeriPB proof modulo 3, 5.4 times modulo
+  5, 3.2 times modulo 7 and 1.6 times modulo 11 with three terms. For an
+  equation of k terms LINP has a hint for each of the (p - 1) p^(k-1)
+  violating tuples; the VeriPB proof has about 2.5 p^(k-1) lines of
+  reverse unit propagation, each longer.
+- Most of veripb's memory is the formula. A least-squares fit over the eight
+  systems gives 520 bytes a clause plus 9.4 bytes a byte of proof plus
+  25 MB. In all veripb uses 590 to 1,250 bytes a clause, the Rust checker 70
+  to 130 and the Lean checker 180 to 330. By the fit, deleting the case
+  trees' constraints in the proof would save at most the proof's share,
+  about 40% of the memory modulo 3 and 10% modulo 11.
+- linmod's elimination, not a checker, set the largest size: a system of
+  5,000 variables with four terms an equation took linmod over 8 minutes,
+  and it was dropped from the run.
+
+The 2026 main track accepts VeriPB and not LINP, so the solver writes VeriPB
+by default and LINP with `--linmod-proof linp`.
+
 ### The checker and its proof
 
 `proof/Linp/Basic.lean` is the checker, about 70 lines of definitions over
@@ -793,7 +850,8 @@ VeriPB 3.0.2 verifies the solver's proofs on every inconsistent system
 tried with the at-most-one clauses in the formula: moduli 3, 5 and 7, up to
 2,000 variables and 409 equations in the refutation. For that largest one
 the proof is 457 KB and takes 0.84 s to check, against 39 KB and 0.04 s for
-the LINP certificate.
+the LINP certificate. The LINP section above compares the two on eight more
+systems, with their memory.
 
 Without the at-most-one clauses, tested on 5 December with VeriPB 3.0.2:
 
@@ -1730,6 +1788,7 @@ the four other DIMACS readers of this repository, with a test.
 | `tools/gbd/star_scan.py` | tactics-only scan of a benchmark list with independent checks |
 | `tools/gbd/run_benchmark.py`, `duo.py` | the benchmark harness and the paired scheduler: they know the backend `hydra_star_satsuma` and check `linp` and `esim` proofs with the Lean checkers |
 | `tools/prototypes/linp2pbp.py` | LINP to VeriPB |
+| `tools/prototypes/linp_vs_pbp/` | the cost of checking LINP against VeriPB, and the run of 5 December |
 
 ## Next
 

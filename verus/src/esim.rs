@@ -1545,12 +1545,49 @@ proof fn lemma_and_or_not(x: u64, y: u64, j: u64)
     ;
 }
 
-/// The patterns of word `t` of the block under which some test clause is false.
+/// A bit of `w ^ n`, for `n` all zeros or all ones: the bit of `w`, or its
+/// negation.
+proof fn lemma_xor_const(w: u64, n: u64, j: u64)
+    requires
+        j < 64,
+        n == 0u64 || n == 0xffff_ffff_ffff_ffffu64,
+    ensures
+        wbit(w ^ n, j) == (if n == 0u64 {
+            wbit(w, j)
+        } else {
+            !wbit(w, j)
+        }),
+{
+    assert(((((w ^ 0u64) >> j) & 1u64) == 1u64) == (((w >> j) & 1u64) == 1u64)) by (bit_vector)
+        requires
+            j < 64,
+    ;
+    assert(((((w ^ 0xffff_ffff_ffff_ffffu64) >> j) & 1u64) == 1u64) == !(((w >> j) & 1u64) == 1u64)) by (bit_vector)
+        requires
+            j < 64,
+    ;
+}
+
+/// The test clauses on the words of a block, a row at a time: where bit `j`
+/// of `af[t]` is set, some test clause is false at bit `j` of word `t`.
+/// `fm` is a row of words to work in.  Each literal of a clause is one loop
+/// over the row, which the compiler makes a vector loop.
 #[allow(unused_variables)] // parameters and bindings the proofs read; erased in a cargo build
-fn any_false_at(f: &[Vec<i32>], tests: &Vec<usize>, s: &Vec<u64>, wn: usize, nv1: usize, t: usize) -> (af: u64)
+#[inline(never)]
+fn test_rows(
+    f: &[Vec<i32>],
+    tests: &Vec<usize>,
+    s: &Vec<u64>,
+    wn: usize,
+    nv1: usize,
+    af: &mut Vec<u64>,
+    fm: &mut Vec<u64>,
+)
     requires
         s@.len() == nv1 * wn,
-        t < wn,
+        1 <= wn <= 128,
+        old(af)@.len() == wn,
+        old(fm)@.len() == wn,
         forall|q: int|
             #![trigger tests@[q]]
             0 <= q < tests.len() ==> 1 <= tests@[q] <= f.len() && forall|k: int|
@@ -1558,42 +1595,71 @@ fn any_false_at(f: &[Vec<i32>], tests: &Vec<usize>, s: &Vec<u64>, wn: usize, nv1
                     f@[tests@[q] - 1]@[k] as int,
                 ) < nv1,
     ensures
-        forall|j: u64|
-            j < 64 && #[trigger] wbit(af, j) ==> exists|q: int|
+        final(af)@.len() == wn,
+        final(fm)@.len() == wn,
+        forall|t: int, j: u64|
+            0 <= t < wn && j < 64 && #[trigger] wbit(final(af)@[t], j) ==> exists|q: int|
                 0 <= q < tests.len() && #[trigger] clause_false_in(
-                    vals_at(s@, wn as nat, nv1 as nat, t as int, j),
+                    vals_at(s@, wn as nat, nv1 as nat, t, j),
                     f@[tests@[q] - 1]@,
                 ),
 {
-    let ghost vals = |j: u64| vals_at(s@, wn as nat, nv1 as nat, t as int, j);
-    let mut af: u64 = 0;
-    let mut q: usize = 0;
+    let ones: u64 = 0xffff_ffff_ffff_ffffu64;
+    // no clause yet: no bit is set
+    let mut t: usize = 0;
+    while t < wn
+        invariant
+            t <= wn,
+            af@.len() == wn,
+            forall|u: int| 0 <= u < t ==> af@[u] == 0u64,
+        decreases wn - t,
+    {
+        af.set(t, 0);
+        t += 1;
+    }
     proof {
-        assert forall|j: u64| j < 64 && #[trigger] wbit(af, j) implies exists|p: int|
-            0 <= p < q && #[trigger] clause_false_in(vals(j), f@[tests@[p] - 1]@) by {
+        assert forall|u: int, j: u64| 0 <= u < wn && j < 64 implies !#[trigger] wbit(af@[u], j) by {
             lemma_full_words(j);
         }
     }
+    let mut q: usize = 0;
     while q < tests.len()
         invariant
             q <= tests.len(),
             s@.len() == nv1 * wn,
-            t < wn,
-            vals == |j: u64| vals_at(s@, wn as nat, nv1 as nat, t as int, j),
+            1 <= wn <= 128,
+            af@.len() == wn,
+            fm@.len() == wn,
+            ones == 0xffff_ffff_ffff_ffffu64,
             forall|qq: int|
                 #![trigger tests@[qq]]
                 0 <= qq < tests.len() ==> 1 <= tests@[qq] <= f.len() && forall|k: int|
                     0 <= k < f@[tests@[qq] - 1]@.len() ==> (#[trigger] f@[tests@[qq] - 1]@[k]) != 0 && abs_var(
                         f@[tests@[qq] - 1]@[k] as int,
                     ) < nv1,
-            forall|j: u64|
-                j < 64 && #[trigger] wbit(af, j) ==> exists|p: int|
-                    0 <= p < q && #[trigger] clause_false_in(vals(j), f@[tests@[p] - 1]@),
+            forall|u: int, j: u64|
+                0 <= u < wn && j < 64 && #[trigger] wbit(af@[u], j) ==> exists|p: int|
+                    0 <= p < q && #[trigger] clause_false_in(
+                        vals_at(s@, wn as nat, nv1 as nat, u, j),
+                        f@[tests@[p] - 1]@,
+                    ),
         decreases tests.len() - q,
     {
         let ci = tests[q];
         let c = &f[ci - 1];
-        let mut fm: u64 = 0xffff_ffff_ffff_ffffu64;
+        // every bit of the row is still a pattern where the clause may be false
+        let mut t: usize = 0;
+        while t < wn
+            invariant
+                t <= wn,
+                fm@.len() == wn,
+                ones == 0xffff_ffff_ffff_ffffu64,
+                forall|u: int| 0 <= u < t ==> fm@[u] == ones,
+            decreases wn - t,
+        {
+            fm.set(t, ones);
+            t += 1;
+        }
         let mut k: usize = 0;
         while k < c.len()
             invariant
@@ -1601,53 +1667,125 @@ fn any_false_at(f: &[Vec<i32>], tests: &Vec<usize>, s: &Vec<u64>, wn: usize, nv1
                 1 <= ci <= f.len(),
                 c@ == f@[ci - 1]@,
                 s@.len() == nv1 * wn,
-                t < wn,
-                vals == |j: u64| vals_at(s@, wn as nat, nv1 as nat, t as int, j),
+                1 <= wn <= 128,
+                fm@.len() == wn,
+                ones == 0xffff_ffff_ffff_ffffu64,
                 forall|kk: int| 0 <= kk < c@.len() ==> (#[trigger] c@[kk]) != 0 && abs_var(c@[kk] as int) < nv1,
-                forall|j: u64|
-                    j < 64 && #[trigger] wbit(fm, j) ==> forall|p: int|
-                        0 <= p < k ==> #[trigger] lit_false_in(vals(j), c@[p] as int),
+                forall|u: int, j: u64|
+                    0 <= u < wn && j < 64 && #[trigger] wbit(fm@[u], j) ==> forall|p: int|
+                        0 <= p < k ==> #[trigger] lit_false_in(vals_at(s@, wn as nat, nv1 as nat, u, j), c@[p] as int),
             decreases c.len() - k,
         {
             let m = c[k];
             let x = var_of(m);
-            let slen = s.len();
-            proof {
-                lemma_idx(nv1 as nat, wn as nat, x as int, t as int);
-            }
-            let wv = s[x * wn + t];
-            let lw = if m > 0 {
-                !wv
+            let neg: u64 = if m > 0 {
+                ones
             } else {
-                wv
+                0
             };
-            let fm2 = fm & lw;
             proof {
-                assert forall|j: u64| j < 64 && #[trigger] wbit(fm2, j) implies forall|p: int|
-                    0 <= p < k + 1 ==> #[trigger] lit_false_in(vals(j), c@[p] as int) by {
-                    lemma_and_or_not(fm, lw, j);
-                    lemma_and_or_not(wv, wv, j);
-                    assert(vals(j)[x as int] == wbit(wv, j));
-                    assert(lit_false_in(vals(j), c@[k as int] as int));
+                lemma_idx(nv1 as nat, wn as nat, x as int, 0);
+            }
+            let slen = s.len();
+            let base = x * wn;
+            let ghost f0 = fm@;
+            // the patterns where the literal is false: those where the variable's bit is 0 for
+            // a positive literal, 1 for a negative one
+            let mut t: usize = 0;
+            while t < wn
+                invariant
+                    t <= wn,
+                    fm@.len() == wn,
+                    f0.len() == wn,
+                    x < nv1,
+                    x as int == abs_var(m as int),
+                    m != 0,
+                    base == x * wn,
+                    s@.len() == nv1 * wn,
+                    slen == s@.len(),
+                    1 <= wn <= 128,
+                    neg == (if m > 0 {
+                        0xffff_ffff_ffff_ffffu64
+                    } else {
+                        0u64
+                    }),
+                    forall|u: int| t <= u < wn ==> fm@[u] == f0[u],
+                    forall|u: int, j: u64|
+                        0 <= u < t && j < 64 && #[trigger] wbit(fm@[u], j) ==> wbit(f0[u], j) && lit_false_in(
+                            vals_at(s@, wn as nat, nv1 as nat, u, j),
+                            m as int,
+                        ),
+                decreases wn - t,
+            {
+                proof {
+                    lemma_idx(nv1 as nat, wn as nat, x as int, t as int);
+                }
+                let w = s[base + t];
+                let v = fm[t] & (w ^ neg);
+                let ghost fp = fm@;
+                fm.set(t, v);
+                proof {
+                    assert forall|u: int, j: u64|
+                        0 <= u < t + 1 && j < 64 && #[trigger] wbit(fm@[u], j) implies wbit(f0[u], j) && lit_false_in(
+                        vals_at(s@, wn as nat, nv1 as nat, u, j),
+                        m as int,
+                    ) by {
+                        if u == t as int {
+                            lemma_and_or_not(fp[u], w ^ neg, j);
+                            lemma_xor_const(w, neg, j);
+                            assert(at(s@, wn as nat, x as int, u) == w);
+                            assert(vals_at(s@, wn as nat, nv1 as nat, u, j)[x as int] == wbit(w, j));
+                        } else {
+                            assert(fm@[u] == fp[u]);
+                        }
+                    }
+                }
+                t += 1;
+            }
+            proof {
+                assert forall|u: int, j: u64| 0 <= u < wn && j < 64 && #[trigger] wbit(fm@[u], j) implies forall|p: int|
+                    0 <= p < k + 1 ==> #[trigger] lit_false_in(
+                        vals_at(s@, wn as nat, nv1 as nat, u, j),
+                        c@[p] as int,
+                    ) by {
+                    assert(wbit(f0[u], j));
+                    assert(c@[k as int] == m);
                 }
             }
-            fm = fm2;
             k += 1;
         }
-        let af2 = af | fm;
+        // the patterns where this clause is false join those of the clauses before
+        let ghost a0 = af@;
+        let mut t: usize = 0;
+        while t < wn
+            invariant
+                t <= wn,
+                af@.len() == wn,
+                fm@.len() == wn,
+                a0.len() == wn,
+                forall|u: int| t <= u < wn ==> af@[u] == a0[u],
+                forall|u: int| 0 <= u < t ==> af@[u] == (a0[u] | fm@[u]),
+            decreases wn - t,
+        {
+            let v = af[t] | fm[t];
+            af.set(t, v);
+            t += 1;
+        }
         proof {
-            assert forall|j: u64| j < 64 && #[trigger] wbit(af2, j) implies exists|p: int|
-                0 <= p < q + 1 && #[trigger] clause_false_in(vals(j), f@[tests@[p] - 1]@) by {
-                lemma_and_or_not(af, fm, j);
-                if !wbit(af, j) {
-                    assert(clause_false_in(vals(j), f@[tests@[q as int] - 1]@));
+            assert forall|u: int, j: u64| 0 <= u < wn && j < 64 && #[trigger] wbit(af@[u], j) implies exists|p: int|
+                0 <= p < q + 1 && #[trigger] clause_false_in(
+                    vals_at(s@, wn as nat, nv1 as nat, u, j),
+                    f@[tests@[p] - 1]@,
+                ) by {
+                lemma_and_or_not(a0[u], fm@[u], j);
+                if !wbit(a0[u], j) {
+                    assert(wbit(fm@[u], j));
+                    assert(clause_false_in(vals_at(s@, wn as nat, nv1 as nat, u, j), f@[tests@[q as int] - 1]@));
                 }
             }
         }
-        af = af2;
         q += 1;
     }
-    af
 }
 
 /// What the earlier stages establish, as the sweep needs it.
@@ -1740,7 +1878,7 @@ pub open spec fn holds_gates(s: Seq<u64>, cv: Seq<Option<bool>>, c: Cert, wn: na
 fn restore(s: &mut Vec<u64>, cv: &Vec<Option<bool>>, dirty: &Vec<usize>, wn: usize, nv1: usize)
     requires
         old(s)@.len() == nv1 * wn,
-        1 <= wn <= 64,
+        1 <= wn <= 128,
         cv@.len() == nv1,
         forall|q: int| 0 <= q < dirty.len() ==> (#[trigger] dirty@[q] as int) < nv1,
         writes_dirty(old(s)@, cv@, dirty@, wn as nat, nv1 as nat),
@@ -1752,7 +1890,7 @@ fn restore(s: &mut Vec<u64>, cv: &Vec<Option<bool>>, dirty: &Vec<usize>, wn: usi
     while r < dirty.len()
         invariant
             r <= dirty.len(),
-            1 <= wn <= 64,
+            1 <= wn <= 128,
             cv@.len() == nv1,
             s@.len() == nv1 * wn,
             forall|q: int| 0 <= q < dirty.len() ==> (#[trigger] dirty@[q] as int) < nv1,
@@ -1773,7 +1911,7 @@ fn restore(s: &mut Vec<u64>, cv: &Vec<Option<bool>>, dirty: &Vec<usize>, wn: usi
         while t < wn
             invariant
                 t <= wn,
-                1 <= wn <= 64,
+                1 <= wn <= 128,
                 cv@.len() == nv1,
                 r < dirty.len(),
                 x == dirty@[r as int],
@@ -1831,7 +1969,7 @@ fn block_inputs(
 )
     requires
         old(s)@.len() == nv1 * wn,
-        1 <= wn <= 64,
+        1 <= wn <= 128,
         cv@.len() == nv1,
         c.inputs.len() <= 62,
         bi < nblocks,
@@ -1864,7 +2002,7 @@ fn block_inputs(
             k <= n,
             n == c.inputs.len(),
             n <= 62,
-            1 <= wn <= 64,
+            1 <= wn <= 128,
             cv@.len() == nv1,
             bi < nblocks,
             (nblocks as nat) * (wn as nat) <= 0x100_0000_0000_0000,
@@ -1884,7 +2022,7 @@ fn block_inputs(
                 n == c.inputs.len(),
                 n <= 62,
                 t <= wn,
-                1 <= wn <= 64,
+                1 <= wn <= 128,
                 cv@.len() == nv1,
                 bi < nblocks,
                 (nblocks as nat) * (wn as nat) <= 0x100_0000_0000_0000,
@@ -1997,7 +2135,7 @@ pub open spec fn row_done(s0: Seq<u64>, s1: Seq<u64>, wn: nat, nv1: nat, g: Gate
 fn gate_row<F: Fn(u64, u64, u64, u64) -> u64>(s: &mut Vec<u64>, g: &Gate, wn: usize, nv1: usize, kind: u8, fw: F)
     requires
         old(s)@.len() == nv1 * wn,
-        1 <= wn <= 64,
+        1 <= wn <= 128,
         g.out < nv1,
         g.a < nv1,
         g.b < nv1,
@@ -2028,7 +2166,7 @@ fn gate_row<F: Fn(u64, u64, u64, u64) -> u64>(s: &mut Vec<u64>, g: &Gate, wn: us
     while t < wn
         invariant
             t <= wn,
-            1 <= wn <= 64,
+            1 <= wn <= 128,
             ga == g.a,
             gb == g.b,
             gc == g.c,
@@ -2147,7 +2285,7 @@ fn gate_row<F: Fn(u64, u64, u64, u64) -> u64>(s: &mut Vec<u64>, g: &Gate, wn: us
 fn gate_eval(s: &mut Vec<u64>, c: &Cert, ms: &Vec<u64>, kinds: &Vec<u8>, wn: usize, nv1: usize, i: usize)
     requires
         old(s)@.len() == nv1 * wn,
-        1 <= wn <= 64,
+        1 <= wn <= 128,
         gates_pre(*c, nv1 as nat),
         plans_ok(ms@, kinds@, *c),
         i < c.gates.len(),
@@ -2402,7 +2540,7 @@ fn block_gates(
 )
     requires
         old(s)@.len() == nv1 * wn,
-        1 <= wn <= 64,
+        1 <= wn <= 128,
         cv@.len() == nv1,
         gates_pre(*c, nv1 as nat),
         plans_ok(ms@, kinds@, *c),
@@ -2420,7 +2558,7 @@ fn block_gates(
         invariant
             i <= ng,
             ng == c.gates.len(),
-            1 <= wn <= 64,
+            1 <= wn <= 128,
             cv@.len() == nv1,
             gates_pre(*c, nv1 as nat),
             plans_ok(ms@, kinds@, *c),
@@ -2454,10 +2592,14 @@ fn block_tests(
     bi: u64,
     nblocks: u64,
     valid: u64,
+    af: &mut Vec<u64>,
+    fm: &mut Vec<u64>,
 ) -> (ok: bool)
     requires
         s@.len() == nv1 * wn,
-        1 <= wn <= 64,
+        1 <= wn <= 128,
+        old(af)@.len() == wn,
+        old(fm)@.len() == wn,
         cv@.len() == nv1,
         c.inputs.len() <= 62,
         bi < nblocks,
@@ -2473,6 +2615,8 @@ fn block_tests(
                 ) < nv1,
         holds_gates(s@, cv@, *c, wn as nat, nv1 as nat, bi, c.gates.len() as nat),
     ensures
+        final(af)@.len() == wn,
+        final(fm)@.len() == wn,
         ok ==> forall|pat: nat|
             (bi as nat) * (wn as nat) * 64 <= pat < ((bi as nat) * (wn as nat) + (wn as nat)) * 64 && pat < pow2(
                 c.inputs.len() as nat,
@@ -2480,6 +2624,7 @@ fn block_tests(
 {
     let n = c.inputs.len();
     let ng = c.gates.len();
+    test_rows(f, &c.tests, s, wn, nv1, af, fm);
     let mut t: usize = 0;
     while t < wn
         invariant
@@ -2487,7 +2632,15 @@ fn block_tests(
             n == c.inputs.len(),
             ng == c.gates.len(),
             s@.len() == nv1 * wn,
-            1 <= wn <= 64,
+            1 <= wn <= 128,
+            af@.len() == wn,
+            fm@.len() == wn,
+            forall|u: int, j: u64|
+                0 <= u < wn && j < 64 && #[trigger] wbit(af@[u], j) ==> exists|q: int|
+                    0 <= q < c.tests.len() && #[trigger] clause_false_in(
+                        vals_at(s@, wn as nat, nv1 as nat, u, j),
+                        f@[c.tests@[q] - 1]@,
+                    ),
             cv@.len() == nv1,
             n <= 62,
             bi < nblocks,
@@ -2508,8 +2661,8 @@ fn block_tests(
                 ) ==> #[trigger] covered(f@, cv@, *c, pat),
         decreases wn - t,
     {
-        let af = any_false_at(f, &c.tests, s, wn, nv1, t);
-        if af & valid != valid {
+        let aft = af[t];
+        if aft & valid != valid {
             return false;
         }
         proof {
@@ -2544,8 +2697,9 @@ fn block_tests(
                         ;
                         assert(valid == !(0xffff_ffff_ffff_ffffu64 << e));
                     }
-                    lemma_and_or_not(af, valid, j);
-                    assert(wbit(af, j));
+                    lemma_and_or_not(aft, valid, j);
+                    assert(wbit(aft, j));
+                    assert(wbit(af@[t as int], j));
                     let q = choose|q: int|
                         0 <= q < c.tests.len() && #[trigger] clause_false_in(
                             vals_at(s@, wn as nat, nv1 as nat, t as int, j),
@@ -2856,7 +3010,7 @@ proof fn lemma_same_input(
         forall|k: int| #![trigger c.inputs@[k]] 0 <= k < c.inputs.len() ==> (c.inputs@[k] as int) < cv.len(),
         0 <= q < c.inputs.len(),
         c.inputs.len() <= 62,
-        lw <= 6,
+        lw <= 7,
         wn == pow2(lw),
         (nblocks as nat) * wn <= 0x100_0000_0000_0000,
         m == if q >= 6 + lw {
@@ -2967,7 +3121,7 @@ fn inc_plan(cv: &Vec<Option<bool>>, c: &Cert, Ghost(wn): Ghost<usize>, lw: usize
         c.inputs.len() <= 62,
         forall|k: int| #![trigger c.inputs@[k]] 0 <= k < c.inputs.len() ==> (c.inputs@[k] as int) < cv.len(),
         gates_pre(*c, cv.len() as nat),
-        lw <= 6,
+        lw <= 7,
         wn as nat == pow2(lw as nat),
         (nblocks as nat) * (wn as nat) <= 0x100_0000_0000_0000,
     ensures
@@ -3085,7 +3239,7 @@ fn inc_plan(cv: &Vec<Option<bool>>, c: &Cert, Ghost(wn): Ghost<usize>, lw: usize
             q <= n,
             n == c.inputs.len(),
             n <= 62,
-            lw <= 6,
+            lw <= 7,
             wn as nat == pow2(lw as nat),
             (nblocks as nat) * (wn as nat) <= 0x100_0000_0000_0000,
             cv@.len() == nv1,
@@ -3235,7 +3389,7 @@ pub open spec fn lists_ok(ls: Seq<Vec<usize>>, c: Cert, bdep: Seq<u64>) -> bool 
 pub open spec fn plan_ok(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert, p: Plan) -> bool {
     &&& c.inputs.len() <= 62
     &&& sweep_pre(f, cv, c)
-    &&& 1 <= p.wn <= 64
+    &&& 1 <= p.wn <= 128
     &&& (p.nblocks as nat) * (p.wn as nat) <= 0x100_0000_0000_0000
     &&& c.inputs.len() >= 6 ==> pow2(c.inputs.len() as nat) == (p.nblocks as nat) * (p.wn as nat) * 64
     &&& c.inputs.len() < 6 ==> p.nblocks == 1 && p.wn == 1
@@ -3260,17 +3414,21 @@ pub open spec fn range_covered(f: Seq<Vec<i32>>, cv: Seq<Option<bool>>, c: Cert,
 }
 
 /// A block is 2^`lw` words of 64 patterns a variable, for `n` inputs and
-/// `nv1` variables: 64 words where there are inputs for them and at most
-/// 2^18 variables, 16 words up to 2^22 variables, one word above.
+/// `nv1` variables: 128 words where there are inputs for them and at most
+/// 2^12 variables, so that a block is at most 4 MiB; 64 words up to 2^18
+/// variables, 16 words up to 2^22 variables, one word above.
 pub fn block_lw(nv1: usize, n: usize) -> (lw: usize)
     ensures
-        lw <= 6,
+        lw <= 7,
         n >= 6 ==> lw <= n - 6,
         n < 6 ==> lw == 0,
         lw > 0 ==> nv1 <= 0x40_0000,
         lw > 4 ==> nv1 <= 0x4_0000,
+        lw > 6 ==> nv1 <= 0x1000,
 {
-    let lmax: usize = if nv1 <= 0x4_0000 {
+    let lmax: usize = if nv1 <= 0x1000 {
+        7
+    } else if nv1 <= 0x4_0000 {
         6
     } else if nv1 <= 0x40_0000 {
         4
@@ -3432,8 +3590,10 @@ fn sweep_plan(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (p: Plan)
         16
     } else if lw == 5 {
         32
-    } else {
+    } else if lw == 6 {
         64
+    } else {
+        128
     };
     proof {
         lemma2_to64();
@@ -3442,8 +3602,10 @@ fn sweep_plan(f: &[Vec<i32>], cv: &Vec<Option<bool>>, c: &Cert) -> (p: Plan)
             requires
                 lw > 0 ==> nv1 <= 0x40_0000,
                 lw > 4 ==> nv1 <= 0x4_0000,
+                lw > 6 ==> nv1 <= 0x1000,
                 lw <= 4 ==> wn <= 16,
-                wn <= 64,
+                lw <= 6 ==> wn <= 64,
+                wn <= 128,
         ;
     }
     // the variables the sweep writes
@@ -3537,7 +3699,7 @@ pub open spec fn sig_ok(s: Seq<u64>, cv: Seq<Option<bool>>, p: Plan) -> bool {
 /// variable is the variable's base word.
 fn signals(cv: &Vec<Option<bool>>, p: &Plan) -> (s: Vec<u64>)
     requires
-        1 <= p.wn <= 64,
+        1 <= p.wn <= 128,
     ensures
         sig_ok(s@, cv@, *p),
 {
@@ -3549,7 +3711,7 @@ fn signals(cv: &Vec<Option<bool>>, p: &Plan) -> (s: Vec<u64>)
         invariant
             x <= nv1,
             nv1 == cv@.len(),
-            1 <= wn <= 64,
+            1 <= wn <= 128,
             s@.len() == x * wn,
             forall|y: int, u: int| 0 <= y < x && 0 <= u < wn ==> #[trigger] at(s@, wn as nat, y, u) == base_word(cv@[y]),
         decreases nv1 - x,
@@ -3565,7 +3727,7 @@ fn signals(cv: &Vec<Option<bool>>, p: &Plan) -> (s: Vec<u64>)
                 x < nv1,
                 nv1 == cv@.len(),
                 t <= wn,
-                1 <= wn <= 64,
+                1 <= wn <= 128,
                 bw == base_word(cv@[x as int]),
                 s@.len() == x * wn + t,
                 forall|y: int, u: int|
@@ -3644,7 +3806,7 @@ pub open spec fn holds_mix(
 fn input_row(s: &mut Vec<u64>, x: usize, q: usize, b: u64, wn: usize, nv1: usize, Ghost(nblocks): Ghost<u64>)
     requires
         old(s)@.len() == nv1 * wn,
-        1 <= wn <= 64,
+        1 <= wn <= 128,
         x < nv1,
         q < 62,
         b < nblocks,
@@ -3669,7 +3831,7 @@ fn input_row(s: &mut Vec<u64>, x: usize, q: usize, b: u64, wn: usize, nv1: usize
     while t < wn
         invariant
             t <= wn,
-            1 <= wn <= 64,
+            1 <= wn <= 128,
             x < nv1,
             q < 62,
             b < nblocks,
@@ -4068,7 +4230,7 @@ proof fn lemma_mix_end(
 fn block_next_gates(s: &mut Vec<u64>, c: &Cert, cv: &Vec<Option<bool>>, p: &Plan, b0: u64, b1: u64)
     requires
         old(s)@.len() == cv.len() * p.wn,
-        1 <= p.wn <= 64,
+        1 <= p.wn <= 128,
         gates_pre(*c, cv.len() as nat),
         plans_ok(p.ms@, p.kinds@, *c),
         dirty_ok(p.dirty@, *c, cv.len() as nat),
@@ -4119,7 +4281,7 @@ fn block_next_gates(s: &mut Vec<u64>, c: &Cert, cv: &Vec<Option<bool>>, p: &Plan
             ng == c.gates.len(),
             nv1 == cv@.len(),
             wn == p.wn,
-            1 <= wn <= 64,
+            1 <= wn <= 128,
             d == b0 ^ b1,
             b0 < p.nblocks,
             b1 < p.nblocks,
@@ -4176,7 +4338,7 @@ fn block_next_gates(s: &mut Vec<u64>, c: &Cert, cv: &Vec<Option<bool>>, p: &Plan
 fn block_next(s: &mut Vec<u64>, c: &Cert, cv: &Vec<Option<bool>>, p: &Plan, b0: u64, b1: u64)
     requires
         old(s)@.len() == cv.len() * p.wn,
-        1 <= p.wn <= 64,
+        1 <= p.wn <= 128,
         c.inputs.len() <= 62,
         forall|k: int| #![trigger c.inputs@[k]] 0 <= k < c.inputs.len() ==> (c.inputs@[k] as int) < cv.len(),
         gates_pre(*c, cv.len() as nat),
@@ -4210,7 +4372,7 @@ fn block_next(s: &mut Vec<u64>, c: &Cert, cv: &Vec<Option<bool>>, p: &Plan, b0: 
             n == c.inputs.len(),
             nv1 == cv@.len(),
             wn == p.wn,
-            1 <= wn <= 64,
+            1 <= wn <= 128,
             n <= 62,
             d == b0 ^ b1,
             b0 < p.nblocks,
@@ -4282,7 +4444,7 @@ fn block_next(s: &mut Vec<u64>, c: &Cert, cv: &Vec<Option<bool>>, p: &Plan, b0: 
                 ng == c.gates.len(),
                 nv1 == cv@.len(),
                 wn == p.wn,
-                1 <= wn <= 64,
+                1 <= wn <= 128,
                 d == b0 ^ b1,
                 b0 < p.nblocks,
                 b1 < p.nblocks,
@@ -4559,6 +4721,21 @@ fn sweep_blocks(
         j += 1;
     }
     let g: bool = p.inc && (1u64 << j) == len;
+    // two rows of words for the test clauses
+    let mut afr: Vec<u64> = Vec::new();
+    let mut fmr: Vec<u64> = Vec::new();
+    let mut u: usize = 0;
+    while u < wn
+        invariant
+            u <= wn,
+            afr@.len() == u,
+            fmr@.len() == u,
+        decreases wn - u,
+    {
+        afr.push(0);
+        fmr.push(0);
+        u += 1;
+    }
     // the block the words hold, after the first
     let mut prev: u64 = lo;
     let mut li: u64 = 0;
@@ -4582,7 +4759,7 @@ fn sweep_blocks(
             n < 6 ==> valid == !(0xffff_ffff_ffff_ffffu64 << (1u64 << (n as u64))),
             sweep_pre(f@, cv@, *c),
             s@.len() == nv1 * wn,
-            1 <= wn <= 64,
+            1 <= wn <= 128,
             gates_pre(*c, nv1 as nat),
             plans_ok(p.ms@, p.kinds@, *c),
             dirty_ok(p.dirty@, *c, nv1 as nat),
@@ -4590,6 +4767,8 @@ fn sweep_blocks(
             nblocks == p.nblocks,
             p.inc ==> inc_ok(cv@, *c, p.def@, p.inpos@, p.bdep@, wn as nat, nblocks),
             lists_ok(p.lists@, *c, p.bdep@),
+            afr@.len() == wn,
+            fmr@.len() == wn,
             li > 0 ==> prev < nblocks && holds_gates(s@, cv@, *c, wn as nat, nv1 as nat, prev, ng as nat),
             forall|l: u64| l < li ==> #[trigger] visit_covered(f@, cv@, *c, wn as nat, lo, g, l),
         decreases len - li,
@@ -4633,7 +4812,7 @@ fn sweep_blocks(
                         f@[c.tests@[q] - 1]@[kk] as int,
                     ) < nv1 by {}
         }
-        if !block_tests(f, c, cv, s, wn, nv1, bi, nblocks, valid) {
+        if !block_tests(f, c, cv, s, wn, nv1, bi, nblocks, valid, &mut afr, &mut fmr) {
             return false;
         }
         proof {

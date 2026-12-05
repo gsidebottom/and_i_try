@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mutation tests of the sweep's proof: the threads, the sweep from block
-to block, the lists of gates for its steps, and the loops for AND and XOR
-gates.
+to block, the lists of gates for its steps, the loops for AND and XOR
+gates, and the test clauses a row at a time.
 
     python3 mutants.py
 
@@ -9,21 +9,26 @@ Each mutant is a copy of verus/src with one place of esim.rs changed.  After
 a change of the first list some input pattern is no longer swept, a
 thread's record says more than the thread did, a block's words are kept
 where the block before had other values, a step's list leaves out a gate
-that depends on the bit that changed, or the loop for a kind of gate
-computes another function than the gate's table: Verus must report an error
+that depends on the bit that changed, the loop for a kind of gate
+computes another function than the gate's table, or the test clauses mark
+a pattern that no false test clause covers: Verus must report an error
 on each, and a mutant that verifies means the theorem does not depend on
 the line.  The changes of the second list make a failed thread go
 unnoticed, or make the sweep evaluate every gate at every block, or take
 the blocks in the order of their numbers, or test every gate at every
 step, or put a gate in a list that need not be there, or evaluate every
-gate from its algebraic normal form.  They must still verify: a chunk that
+gate from its algebraic normal form, or test only some of the test
+clauses.  They must still verify: a chunk that
 no record has is swept by the thread that joins the records, so the answer
 does not rest on the flags the threads pass, and the sweep from block to
 block, its order, its lists and the loops for AND and XOR gates are ways to
-do less work, not things the theorem needs.  verus/ itself is not written to.  Needs the Verus
+do less work, not things the theorem needs, and a test clause left out can
+only make the checker reject.  verus/ itself is not written to.  Needs the Verus
 release verus/build.sh names; set VERUS to its binary if it is not at the
 path below, and ESIM_SRC to a copy of verus/src to test that copy instead.
-7 s a mutant.
+7 s a mutant.  After a mutant fails in one function, Verus may also report
+that `lemma_mix_input` or a loop of `inc_plan`, later in the file, went over
+its resource limit; on the source as it is they verify.
 """
 import os, pathlib, shutil, subprocess, sys, tempfile
 
@@ -122,6 +127,22 @@ MUTANTS = [
     ('the loop for an XOR of three leaves out the third argument',
      "            let r = x ^ y ^ z ^ gm[0];\n",
      "            let r = x ^ y ^ gm[0];\n"),
+    # the test clauses a row at a time
+    ('a positive literal of a test clause is read as negative',
+     "            let neg: u64 = if m > 0 {\n                ones\n            } else {\n                0\n            };\n",
+     "            let neg: u64 = if m > 0 {\n                0\n            } else {\n                ones\n            };\n"),
+    ('the last literal of a test clause is left out',
+     "        while k < c.len()\n            invariant\n                k <= c.len(),\n                1 <= ci <= f.len(),\n                c@ == f@[ci - 1]@,\n                s@.len() == nv1 * wn,\n                1 <= wn <= 128,\n                fm@.len() == wn,\n",
+     "        while k + 1 < c.len()\n            invariant\n                k <= c.len(),\n                1 <= ci <= f.len(),\n                c@ == f@[ci - 1]@,\n                s@.len() == nv1 * wn,\n                1 <= wn <= 128,\n                fm@.len() == wn,\n"),
+    ('a literal is read from the row of another variable',
+     "            let base = x * wn;\n",
+     "            let base = 0 * wn;\n"),
+    ('the last word of the row is left out of a literal',
+     "            while t < wn\n                invariant\n                    t <= wn,\n                    fm@.len() == wn,\n                    f0.len() == wn,\n",
+     "            while t + 1 < wn\n                invariant\n                    t <= wn,\n                    fm@.len() == wn,\n                    f0.len() == wn,\n"),
+    ('the rows of the test clauses start with every bit set',
+     "        af.set(t, 0);\n",
+     "        af.set(t, ones);\n"),
 ]
 # changes that leave the theorem true: Verus must still verify them
 HARMLESS = [
@@ -149,6 +170,9 @@ HARMLESS = [
     ('every gate from its algebraic normal form',
      "    let form = form_exec(kind, &gm);\n",
      "    let form: u8 = 0;\n"),
+    ('only the first half of the test clauses are tested',
+     "    while q < tests.len()\n        invariant\n            q <= tests.len(),\n            s@.len() == nv1 * wn,\n",
+     "    while q < tests.len() / 2\n        invariant\n            q <= tests.len(),\n            s@.len() == nv1 * wn,\n"),
 ]
 
 

@@ -1,0 +1,23 @@
+--- a/verus/src/esim.rs
++++ b/verus/src/esim.rs
+@@ -3427,7 +3427,7 @@
+         lw > 6 ==> nv1 <= 0x1000,
+ {
+     let lmax: usize = if nv1 <= 0x1000 {
+-        7
++        8
+     } else if nv1 <= 0x4_0000 {
+         6
+     } else if nv1 <= 0x40_0000 {
+@@ -3592,8 +3592,10 @@
+         32
+     } else if lw == 6 {
+         64
+-    } else {
++    } else if lw == 7 {
+         128
++    } else {
++        256
+     };
+     proof {
+         lemma2_to64();

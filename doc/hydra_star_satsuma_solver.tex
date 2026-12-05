@@ -235,13 +235,23 @@ linmod finds the encoding of the 2026 \texttt{linear-equations} family.
 The encoding has two parts:
 
 \begin{itemize}
-\item A variable with $p$ values is $p$ Boolean variables. An
-  at-least-one clause says that one of them is true.
+\item A variable with $p$ values is $p$ Boolean variables, one for each
+  value. An at-least-one clause says that one of them is true. Pairwise
+  at-most-one clauses, such as $(\lnot x_1 \lor \lnot x_2)$, say that a
+  maximum of one of them is true. Thus exactly one of the $p$ variables
+  is true. This is the \emph{one-hot encoding} of the variable.
 \item An equation is a set of all-negative clauses, one clause for each
   tuple of values that does not satisfy the equation.
 \end{itemize}
 
-\noindent The tactic does these steps:
+\noindent The SAT literature calls this encoding of a constraint problem
+the \emph{direct encoding} (Walsh, ``SAT v CSP'', CP 2000). The 12
+instances of the family have 400 variables with $p = 3$ values each. Each
+variable has its at-least-one clause and its three at-most-one clauses.
+linmod does not need the at-most-one clauses to find a model or a
+refutation. Only the VeriPB proof uses them.
+
+The tactic does these steps:
 
 \begin{enumerate}[itemsep=2pt,topsep=3pt]
 \item It reads the variables from the positive clauses.
@@ -257,8 +267,8 @@ The encoding has two parts:
 \noindent A consistent system of equations gives a model. A system that
 is not consistent gives multipliers. With these multipliers, the sum of
 the equations is $0 = c$ with $c \ne 0$. The tactic writes this
-refutation as a VeriPB proof if the formula has the at-most-one clauses.
-If not, the tactic writes a LINP certificate.
+refutation as a VeriPB proof if the formula has the at-most-one clauses
+of each variable. If not, the tactic writes a LINP certificate.
 
 The condition of linmod on the profile has three parts: no clause has
 mixed polarity, no clause is a unit clause, and all the positive clauses

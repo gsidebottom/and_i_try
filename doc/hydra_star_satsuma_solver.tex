@@ -176,11 +176,13 @@ took the most time, because each checker does a full sweep
 The companion note \path{doc/hydra_satsuma_solver.pdf} describes \hcs.
 That solver has four tactics that use the structure of a formula: the
 Cook prover, the factoring stage, the XOR stage and the circuit stage.
-These tactics run before satsuma-iter+kissat.
+These tactics run before satsuma-iter+kissat. This solver breaks the
+symmetries of the formula with satsuma~\cite{anders2024,anders2026}, and
+then it runs kissat~\cite{biere2024}.
 
 The companion note also gives the results of \hcs{} on the \emph{scored
-2026 list}. This list is the 400 instances that the 2026 main track used
-for its scores. On this list, \hcs{} solved 292 instances and \sats{}
+2026 list}. This list is the 400 instances that the 2026 main
+track~\cite{satcomp2026} used for its scores. On this list, \hcs{} solved 292 instances and \sats{}
 solved 289.
 
 This note describes the parts that \hs{} adds:
@@ -264,7 +266,8 @@ the \emph{direct encoding}~\cite{walsh2000}. The 12
 instances of the family have 400 variables with $p = 3$ values each. Each
 variable has its at-least-one clause and its three at-most-one clauses.
 linmod does not need the at-most-one clauses to find a model or a
-refutation. Its VeriPB proof does not need them either.
+refutation. Its VeriPB proof~\cite{bogaerts2023,gocht2021} does not need
+them either.
 
 An example is the instance \texttt{6.sanitized} of the family. We call
 its 400 variables $y_1$ to $y_{400}$ and its 1{,}200 Boolean variables
@@ -1505,8 +1508,10 @@ gives. The header of the certificate is \texttt{esim 2 8 4 1 4 1}. Clause
 \end{figure}
 
 \paragraph{The five checks of a checker.}
-ESIM has two checkers. One checker is a Lean program. The other checker
-is a Rust program verified with Verus (\S\ref{sec:certificates}). The
+ESIM has two checkers. One checker is a Lean
+program~\cite{demoura2021}. The other checker is a Rust
+program~\cite{rust} verified with Verus~\cite{lattuada2023}
+(\S\ref{sec:certificates}). The
 command for the Lean checker is
 \texttt{esim\_check FORMULA.cnf CERTIFICATE}. The Rust checker has the
 same arguments and the name \texttt{esim\_check\_rs}. The two checkers do
@@ -1816,7 +1821,7 @@ tactic & UNSAT certificate & checkers & accepted in 2026 \\
 \midrule
 Cook prover & VeriPB & \texttt{veripb} & yes \\
 XOR stage & VeriPB, parity proofs & \texttt{veripb} & yes \\
-circuit stage & DRAT & \texttt{drat-trim}, \texttt{gratgen}+\texttt{gratchk} & yes \\
+circuit stage & DRAT & \texttt{drat-trim}~\cite{wetzler2014}, \texttt{gratgen}+\texttt{gratchk}~\cite{lammich2017} & yes \\
 linmod & VeriPB & \texttt{veripb} & yes \\
 linmod & LINP & \texttt{linp\_check}, \texttt{linp\_check\_rs} & no \\
 sim & ESIM & \texttt{esim\_check}, \texttt{esim\_check\_rs} & no \\
@@ -2016,7 +2021,8 @@ parts:
   gate that is not in a list does not depend on the outer input of that
   list. Thus a step can keep the words of such a gate.
 \item The Gray code gives every block of a chunk: each number below $2^j$
-  is the code of a number below $2^j$. Z3, the solver that Verus calls,
+  is the code of a number below $2^j$. Z3~\cite{demoura2008}, the solver
+  that Verus calls,
   proves this for 64-bit words with its theory of bit vectors.
 \end{itemize}
 
@@ -2240,7 +2246,7 @@ Their times are from less than 0.01\,s to 258\,s:
 
 \begin{itemize}
 \item \texttt{linear-equations}: linmod solved all 12, each in less than
-  0.05\,s. In 2026, only LymphoSAT solved them.
+  0.05\,s. In 2026, only LymphoSAT~\cite{lymphosat} solved them.
 \item \texttt{xor-shifting}: sim solved all 11, with 32 inputs, in 0.4 to
   37\,s. In 2026, kissat-sup of the experimental track solved all 11, in
   192 to 1{,}581\,s. Entrants of the main track solved two.
@@ -2544,10 +2550,54 @@ cost of the solve does.
 \item For the competition, the material to send to the organizers is the
   ESIM format with its two checkers and their soundness proofs. linmod
   writes each refutation as a VeriPB proof, and the 2026 main track
-  accepts VeriPB proofs. Thus the competition does not need LINP.
+  accepts VeriPB proofs~\cite{satcomp2026}. Thus the competition does not
+  need LINP.
 \end{itemize}
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
+\raggedright
+
+\bibitem{anders2024}
+M.~Anders, S.~Brenner, and G.~Rattan.
+satsuma: Structure-based symmetry breaking in SAT.
+In \emph{27th International Conference on Theory and Applications of
+Satisfiability Testing, SAT 2024}, volume 305 of \emph{LIPIcs}, pages
+4:1--4:23, 2024.
+\url{https://doi.org/10.4230/LIPIcs.SAT.2024.4}.
+Source code: \url{https://github.com/markusa4/satsuma}
+
+\bibitem{anders2026}
+M.~Anders, C.~Codel, and M.~J.~H. Heule.
+Simplify, order, break, repeat.
+In A.~Ignatiev and S.~Szeider, editors, \emph{29th International
+Conference on Theory and Applications of Satisfiability Testing, SAT
+2026}, volume 377 of \emph{LIPIcs}, pages 4:1--4:19, 2026.
+\url{https://doi.org/10.4230/LIPIcs.SAT.2026.4}.
+Software: \url{https://doi.org/10.5281/zenodo.20185023}.
+The competition entry satsuma-iter+kissat:
+\url{https://satcompetition.github.io/2026/downloads/solvers/anders.tar.xz}
+
+\bibitem{biere2024}
+A.~Biere, T.~Faller, K.~Fazekas, M.~Fleury, N.~Froleyks, and F.~Pollitt.
+CaDiCaL, Gimsatul, IsaSAT and Kissat entering the SAT Competition 2024.
+In M.~Heule, M.~Iser, M.~J\"arvisalo, and M.~Suda, editors,
+\emph{Proceedings of SAT Competition 2024: Solver, Benchmark and Proof
+Checker Descriptions}, volume B-2024-1 of \emph{Department of Computer
+Science Report Series B}, pages 8--10. University of Helsinki, 2024.
+\url{https://cca.informatik.uni-freiburg.de/papers/BiereFallerFazekasFleuryFroleyksPollitt-SAT-Competition-2024-solvers.pdf}.
+Source code: \url{https://github.com/arminbiere/kissat}
+
+\bibitem{satcomp2026}
+SAT Competition 2026.
+\url{https://satcompetition.github.io/2026/}.
+Certificates and checkers:
+\url{https://satcompetition.github.io/2026/output.html}.
+Results for each instance:
+\url{https://satcompetition.github.io/2026/downloads/scores.csv}.
+Descriptions of the solvers and benchmarks: K.~Fazekas, M.~J.~H. Heule,
+and A.~Iser, editors, \emph{Proceedings of SAT Competition 2026: Solver
+and Benchmark Descriptions}, 2026.
+\url{https://doi.org/10.34726/12919}
 
 \bibitem{walsh2000}
 T.~Walsh.
@@ -2556,6 +2606,22 @@ In R.~Dechter, editor, \emph{Principles and Practice of Constraint
 Programming, CP 2000}, volume 1894 of \emph{Lecture Notes in Computer
 Science}, pages 441--456. Springer, 2000.
 \url{https://doi.org/10.1007/3-540-45349-0_32}
+
+\bibitem{bogaerts2023}
+B.~Bogaerts, S.~Gocht, C.~McCreesh, and J.~Nordstr\"om.
+Certified dominance and symmetry breaking for combinatorial
+optimisation.
+\emph{Journal of Artificial Intelligence Research}, 77:1539--1589, 2023.
+\url{https://doi.org/10.1613/jair.1.14296}.
+VeriPB: \url{https://gitlab.com/MIAOresearch/software/VeriPB} and
+\url{https://veripb.org}
+
+\bibitem{gocht2021}
+S.~Gocht and J.~Nordstr\"om.
+Certifying parity reasoning efficiently using pseudo-Boolean proofs.
+In \emph{Proceedings of the 35th AAAI Conference on Artificial
+Intelligence, AAAI 2021}, pages 3768--3777, 2021.
+\url{https://doi.org/10.1609/aaai.v35i5.16494}
 
 \bibitem{tseitin1968}
 G.~S. Tseitin.
@@ -2588,6 +2654,64 @@ Verification, CAV 2010}, volume 6174 of \emph{Lecture Notes in Computer
 Science}, pages 24--40. Springer, 2010.
 \url{https://doi.org/10.1007/978-3-642-14295-6_5}.
 Source code: \url{https://github.com/berkeley-abc/abc}
+
+\bibitem{demoura2021}
+L.~de Moura and S.~Ullrich.
+The Lean 4 theorem prover and programming language.
+In \emph{Automated Deduction, CADE 28}, volume 12699 of \emph{Lecture
+Notes in Computer Science}, pages 625--635. Springer, 2021.
+\url{https://doi.org/10.1007/978-3-030-79876-5_37}.
+Lean: \url{https://lean-lang.org}
+
+\bibitem{rust}
+The Rust programming language.
+\url{https://www.rust-lang.org}
+
+\bibitem{lattuada2023}
+A.~Lattuada, T.~Hance, C.~Cho, M.~Brun, I.~Subasinghe, Y.~Zhou,
+J.~Howell, B.~Parno, and C.~Hawblitzel.
+Verus: Verifying Rust programs using linear ghost types.
+\emph{Proceedings of the ACM on Programming Languages}, 7(OOPSLA1),
+article 85, 2023.
+\url{https://doi.org/10.1145/3586037}.
+Verus: \url{https://github.com/verus-lang/verus}
+
+\bibitem{wetzler2014}
+N.~Wetzler, M.~J.~H. Heule, and W.~A. Hunt~Jr.
+DRAT-trim: Efficient checking and trimming using expressive clausal
+proofs.
+In \emph{Theory and Applications of Satisfiability Testing, SAT 2014},
+volume 8561 of \emph{Lecture Notes in Computer Science}, pages 422--429.
+Springer, 2014.
+\url{https://doi.org/10.1007/978-3-319-09284-3_31}.
+drat-trim: \url{https://github.com/marijnheule/drat-trim}
+
+\bibitem{lammich2017}
+P.~Lammich.
+Efficient verified (UN)SAT certificate checking.
+In \emph{Automated Deduction, CADE 26}, volume 10395 of \emph{Lecture
+Notes in Computer Science}, pages 237--254. Springer, 2017.
+\url{https://doi.org/10.1007/978-3-319-63046-5_15}.
+GRAT in SAT Competition 2026:
+\url{https://satcompetition.github.io/2026/downloads/checkers/grat.pdf}
+
+\bibitem{demoura2008}
+L.~de Moura and N.~Bj{\o}rner.
+Z3: An efficient SMT solver.
+In C.~R. Ramakrishnan and J.~Rehof, editors, \emph{Tools and Algorithms
+for the Construction and Analysis of Systems, TACAS 2008}, volume 4963
+of \emph{Lecture Notes in Computer Science}, pages 337--340. Springer,
+2008.
+\url{https://doi.org/10.1007/978-3-540-78800-3_24}.
+Z3: \url{https://github.com/Z3Prover/z3}
+
+\bibitem{lymphosat}
+LymphoSAT.
+Two entries in the AI sub-track of the main track of SAT Competition
+2026~\cite{satcomp2026}: \texttt{green\_lymphosat} and
+\texttt{green\_lymphosat-verified}.
+Solver sources:
+\url{https://satcompetition.github.io/2026/downloads/solvers/green.tar.xz}
 
 \end{thebibliography}
 

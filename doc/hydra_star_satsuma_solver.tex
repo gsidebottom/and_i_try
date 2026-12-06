@@ -313,7 +313,8 @@ equations again from the clauses, with these steps:
   permit. These tuples must be exactly the solutions of linear equations
   modulo $p$. To make sure of this, the tactic calculates the span of
   the differences between the tuples and counts the tuples.
-\item It does an elimination over GF($p$).
+\item It solves the equations by Gaussian elimination over
+  GF($p$)~\cite[p.~79]{knuth2025}.
 \end{enumerate}
 
 \noindent For~(\ref{eq:lineq}), step 2 puts the 54 clauses of $y_{62}$,

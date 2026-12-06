@@ -348,9 +348,13 @@ have the same prime length.
 \label{sec:sim}
 
 A CNF formula that encodes a circuit has a variable for each wire. The
-clauses of each gate make the output of the gate a function of its
-arguments. Thus one value for each input of the circuit gives one value
-for every other variable. A circuit with $n$ inputs has $2^n$ assignments
+wires into a gate are its \emph{arguments}, and a wire that is the output
+of no gate is an \emph{input} of the circuit. The clauses of each gate
+make the output of the gate a function of its arguments, as in the
+Tseitin encoding (Tseitin, ``On the Complexity of Derivation in
+Propositional Calculus'', 1968, reprinted in Automation of Reasoning~2,
+Springer 1983). Thus one value for each input of the circuit gives one
+value for every other variable. A circuit with $n$ inputs has $2^n$ assignments
 of the inputs, and each assignment is an input \emph{pattern}. A test of
 all the patterns gives the answer for the formula.
 
@@ -376,6 +380,15 @@ variable under 64 patterns. The bit table of a gate comes from the bit
 tables of its arguments, one word at a time. For an AND gate, word $j$ of
 the table is the AND of word $j$ of the tables of its two arguments. Thus
 one machine operation gives the value of the AND gate under 64 patterns.
+
+A bit table is the truth table of a variable as a function of the inputs.
+The calculation of truth tables with operations on words is a standard
+method (Knuth, ``The Art of Computer Programming'', Volume~4A, \S7.1.2,
+2011). Tools that check if two circuits are equal simulate them on a
+sample of the patterns, to find gates that can be equal. A SAT solver
+then checks each pair of these gates (Mishchenko et al., ``Improvements
+to Combinational Equivalence Checking'', ICCAD 2006). sim simulates all
+the patterns, and thus its result is the answer for the formula.
 
 The tactic does three steps:
 
@@ -1014,9 +1027,13 @@ values change inside a word, and the bit table of each of them repeats one
 constant word. For inputs 0 to 5, these words are \texttt{AAAA\ldots},
 \texttt{CCCC\ldots}, \texttt{F0F0\ldots}, \texttt{FF00\ldots},
 \texttt{FFFF0000\ldots} and \texttt{FFFFFFFF00000000}, like the words
-\texttt{AA}, \texttt{CC} and \texttt{F0} of the example. Each other input
-is a higher bit of the number. Its value does not change inside a word,
-and each of its words is all zeros or all ones.
+\texttt{AA}, \texttt{CC} and \texttt{F0} of the example. The logic
+synthesis system ABC uses the same six words for its variables 0 to 5, in
+the file \path{src/misc/util/utilTruth.h} (Brayton and Mishchenko, ``ABC:
+An Academic Industrial-Strength Verification Tool'', CAV 2010).
+
+Every input from input 6 on is a higher bit of the number. Its value does
+not change inside a word, and each of its words is all zeros or all ones.
 
 An XOR gate or an AND/OR gate is a maximum of four machine operations on
 full words. A table gate is a tree of selections between two words: 7
@@ -1077,7 +1094,8 @@ block, it evaluates only the gates that depend on that input.
 
 The outer inputs have numbers from 0, and the blocks have numbers from 0.
 In block $b$, the value of outer input $c$ is bit $c$ of
-$b \oplus \lfloor b/2 \rfloor$, the Gray code of $b$. Blocks $b - 1$ and
+$b \oplus \lfloor b/2 \rfloor$, the Gray code of $b$ (Knuth, ``The Art of
+Computer Programming'', Volume~4A, \S7.2.1.1, 2011). Blocks $b - 1$ and
 $b$ are then different in one outer input. The number of that input is
 the number of zero bits at the low end of $b$ (Figure~\ref{fig:gray},
 left). Outer input 0 changes at every second block, and outer input 1

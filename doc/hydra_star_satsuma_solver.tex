@@ -208,10 +208,13 @@ The tactics run in this order: linmod, sim, then the four tactics of
 \item If a tactic finds a model, the run stops with the answer SAT.
 \item If linmod, the Cook prover, the XOR stage or the circuit stage
   finds a refutation, the run stops with the certificate of that tactic.
+  If the solver cannot write the file of the proof, the tactic gives no
+  answer. Then the later tactics run.
 \item If sim finds a refutation, the solver \emph{holds} the refutation,
   and the later tactics run. If none of them gives an answer, the solver
   gives the answer UNSAT with the ESIM certificate. It does not send the
-  formula to the engine.
+  formula to the engine. But if the solver cannot write the file of the
+  certificate, it gives no answer and sends the formula to the engine.
 \item If no tactic gives an answer, the solver sends the formula to
   satsuma-iter+kissat without a change. This report calls such an
   instance a \emph{hand-off}.
@@ -231,6 +234,7 @@ this option for a competition that does not accept the ESIM format.
 \label{sec:tactics}
 
 \subsection{linmod}
+\label{sec:linmod}
 
 linmod finds the encoding of the 2026 \texttt{linear-equations} family.
 The encoding has two parts:
@@ -250,7 +254,7 @@ the \emph{direct encoding} (Walsh, ``SAT v CSP'', CP 2000). The 12
 instances of the family have 400 variables with $p = 3$ values each. Each
 variable has its at-least-one clause and its three at-most-one clauses.
 linmod does not need the at-most-one clauses to find a model or a
-refutation. Only the VeriPB proof uses them.
+refutation. Its VeriPB proof does not need them either.
 
 The tactic does these steps:
 
@@ -268,8 +272,23 @@ The tactic does these steps:
 \noindent A consistent system of equations gives a model. A system that
 is not consistent gives multipliers. With these multipliers, the sum of
 the equations is $0 = c$ with $c \ne 0$. The tactic writes this
-refutation as a VeriPB proof if the formula has the at-most-one clauses
-of each variable. If not, the tactic writes a LINP certificate.
+refutation as a VeriPB proof. With the option
+\texttt{--linmod-proof linp}, it writes a LINP certificate instead. If
+the solver cannot write the file of the proof, linmod gives no answer,
+and the next tactics and the engine run.
+
+The VeriPB proof does a case analysis on the tuples of values of each
+equation. For a tuple that satisfies the equation, unit propagation must
+make the other values of each variable false. The at-most-one clauses can
+do this, but the proof does not need them. The clauses that forbid the
+tuples that do not satisfy the equation also do it.
+
+Consider the tuple in which one variable has a different value. If $p$ is
+prime and the coefficient of the variable is not 0, the new tuple does
+not satisfy the equation. Thus a clause of the formula forbids it. Unit
+propagation with this clause makes the different value false. A variable
+with the coefficient 0 does not change the sum of the equation. VeriPB
+accepts the proofs for 400 random systems without at-most-one clauses.
 
 The condition of linmod on the profile has three parts: no clause has
 mixed polarity, no clause is a unit clause, and all the positive clauses
@@ -2222,11 +2241,15 @@ give $-938.6$, and the hand-offs give $+0.8$.
 \label{sec:rules}
 
 The 2026 main track accepts VeriPB, DPR and GRAT proofs. It does not
-accept LINP or ESIM. Every linmod answer in this run is SAT. Thus the
-rules change only the 27 refutations of sim. With the option
-\texttt{--no-sim-unsat}, sim sweeps and finds no pattern, and the formula
-goes to the engine. The result is then the result of \sats{} with the
-time of the sweep added.
+accept LINP or ESIM. linmod writes each refutation as a VeriPB proof,
+also when the formula does not have the at-most-one clauses
+(\S\ref{sec:linmod}). It writes LINP only when the command asks for it.
+Thus linmod needs no option for these rules.
+
+Every linmod answer in this run is SAT. Thus the rules change only the
+27 refutations of sim. With the option \texttt{--no-sim-unsat}, sim
+sweeps and finds no pattern, and the formula goes to the engine. The
+result is then the result of \sats{} with the time of the sweep added.
 
 The solver still solves 23 of the 27 instances, in 17 to 3{,}260\,s. The
 other four are timeouts: they are the four instances with no verified

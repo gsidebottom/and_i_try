@@ -106,9 +106,10 @@ pub enum Outcome {
 pub struct Options<'a> {
     /// Where an UNSAT certificate goes.
     pub proof: Option<&'a Path>,
-    /// Write linmod's refutations as VeriPB proofs where that is possible
-    /// (the variables' at-most-one clauses are in the formula), LINP
-    /// otherwise.  False: always LINP.
+    /// Write linmod's refutations as VeriPB proofs where
+    /// [`linmod_pbp::supported`] allows it, LINP otherwise.  It allows every
+    /// refutation of linmod: the moduli are prime and the scopes small.
+    /// False: always LINP.
     pub linmod_pbp: bool,
     /// Let the sim tactic answer UNSAT, with an ESIM certificate, when it
     /// has tried every input pattern.  False: it reports and gives no verdict.
@@ -129,6 +130,8 @@ pub fn model_satisfies(model: &[bool], clauses: &[Vec<i32>]) -> bool {
 /// Run the tactics of this module that are switched on and that the profile
 /// admits, cheapest first.  A SAT outcome has been checked against every
 /// clause; an UNSAT outcome has a certificate our own checker accepted.
+/// With a proof asked for, linmod answers UNSAT only once its certificate is
+/// in the file; where it cannot be written, linmod gives no verdict.
 pub fn run_new_tactics(nvars: usize, clauses: &[Vec<i32>], profile: &Profile, tactics: &Tactics,
                        opt: &Options, log: &mut dyn FnMut(&str)) -> Outcome {
     if tactics.linmod {
@@ -168,7 +171,15 @@ pub fn run_new_tactics(nvars: usize, clauses: &[Vec<i32>], profile: &Profile, ta
                     }
                     let note = format!("linmod: {} variables modulo {}, {} equations: inconsistent; the refutation sums {} equations ({:.1}ms)",
                                        stats.vars, stats.p, stats.equations, cert.eqs.len(), t.elapsed().as_secs_f64() * 1e3);
-                    return Outcome::Unsat { tactic: "linmod", proof_format: format, proof_written: written, note };
+                    match (written, opt.proof) {
+                        // a proof was asked for and is not in the file: no verdict, and the
+                        // later tactics and the engine run, as after the XOR stage
+                        (false, Some(path)) => {
+                            let _ = std::fs::remove_file(path);
+                            log(&format!("{}, but no proof could be written; no verdict", note));
+                        }
+                        _ => return Outcome::Unsat { tactic: "linmod", proof_format: format, proof_written: written, note },
+                    }
                 }
                 linmod::Linmod::NotApplicable(why) => {
                     log(&format!("linmod: does not apply ({}, {:.1}ms)", why, t.elapsed().as_secs_f64() * 1e3));

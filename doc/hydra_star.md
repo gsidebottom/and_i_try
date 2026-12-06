@@ -48,8 +48,26 @@ a refutation, and `none` when an UNSAT answer has no certificate.
 | `--sim` | a circuit with few inputs | exhaustive simulation, 64 patterns a word | model | ESIM |
 
 The first four are the stages of `hydra_circuit_satsuma`. They run from
-`sat`'s pipeline and are unchanged apart from their switches. The last two
-are in `src/hydra_star/` and run first.
+`sat`'s pipeline and are unchanged apart from their switches and one change
+of 5 December, which `hydra_circuit_satsuma` has too. With a proof asked
+for, the Cook prover, the XOR stage and the circuit stage answer UNSAT only
+once the whole proof is in the file. Where the file cannot be created or
+written, they remove it and give no verdict, and the formula goes on to the
+later tactics and the engine. Until then:
+
+- The Cook prover ended the run with no answer where the file could not be
+  created. The circuit stage did so where it could not create its work
+  files, and answered UNSAT, with a warning, where it could not copy its
+  certificate to the file.
+- Where the last bytes could not be written, all three answered UNSAT with
+  a short or empty file. The writers of the Cook prover and the XOR stage
+  did not flush. CaDiCaL's proof writer, whose file is most of the circuit
+  stage's certificate, checks neither its writes nor its `fclose`: on a
+  full disk the stage's probe copied an empty certificate. The C++ shim in
+  `src/cadical/` now opens and closes that file itself and reports a failed
+  write (`Solver::close_proof`).
+
+The last two are in `src/hydra_star/` and run first.
 
 ### Detection: one pass
 
@@ -89,9 +107,14 @@ multipliers that sum the equations to `0 = c` with c not 0. The solver checks
 that refutation itself before it answers, and writes it as a VeriPB proof,
 or as a LINP certificate with `--linmod-proof linp`.
 
-At-most-one clauses may be present and are not needed for either answer. The
-VeriPB proof needs them; where they are missing the solver says so and writes
-LINP.
+At-most-one clauses may be present and are not needed for either answer, nor
+for the VeriPB proof (below). linmod writes LINP only with
+`--linmod-proof linp`; until 5 December it wrote LINP where they were missing.
+With a proof asked for, linmod answers UNSAT only once its certificate is in
+the file. Where the file cannot be created or written, it removes the file,
+gives no verdict, and the formula goes on to the later tactics and the
+engine, as after the XOR stage; until 5 December it answered UNSAT with
+`proof-format=none`.
 
 ### sim
 
@@ -153,7 +176,11 @@ ESIM certificate of that: what it took for constants, inputs, gates and
 constraints, each tied to clauses of the formula. The solver does not answer
 at once. It holds the certificate while the tactics whose proofs the
 competition accepts try, and answers UNSAT with it where they decline,
-instead of handing the formula to the engine. `--no-sim-unsat` switches the
+instead of handing the formula to the engine. With a proof asked for, it
+answers only once the certificate is in the file. Where the file cannot be
+created or written, it removes the file, gives no verdict, and the formula
+goes on to the engine, as after linmod and the XOR stage; until 5 December
+it answered UNSAT with `proof-format=none`. `--no-sim-unsat` switches the
 answer off.
 
 The default is one thread, because the competition counts CPU time.
@@ -700,6 +727,63 @@ A certificate is linear in the size of the clauses it cites. On an
 inconsistent chain of 2,000 variables modulo 3 the refutation sums 409
 equations, the certificate is 39 KB, and the checker takes 0.04 s.
 
+#### LINP against VeriPB: the cost of a check
+
+On 5 December the two certificates of the same refutations were checked
+side by side: `tools/prototypes/linp_vs_pbp/linp_vs_pbp.py`, results in
+`runs_2026-12-05.jsonl` beside it. The systems are random and inconsistent,
+in the one-hot encoding with one clause per violating tuple; the first
+three have the at-most-one clauses as well. For scale: the 12
+linear-equations instances of the scored 2026 list each have 1,200 Boolean
+variables and 21,040 clauses (400 variables modulo 3, 360 equations of four
+terms, rank 360), and all 12 are satisfiable. The first system below has
+24,280 clauses (420 equations on 400 variables); the largest has 1,271,500.
+
+veripb 3.0.2 checked the VeriPB proof; the Rust checker verified with Verus
+(`linp_check_rs.ait-c31ecb8`) and the Lean checker (`linp_check.ait-f9c61a9`)
+checked the LINP certificate. Each check ran three times, the checkers
+interleaved, under `/usr/bin/time -l` on the efficiency cores of an Apple M4
+Pro (`taskpolicy -b`). The table gives the least CPU time and instructions
+retired and the largest peak memory footprint. All three checkers verified
+every certificate in every round.
+
+| system | equations in the refutation | VeriPB / LINP | CPU s, veripb / Rust / Lean | instructions, millions | peak memory, MB |
+|---|---|---|---|---|---|
+| p = 3, 4 terms, at-most-one clauses, 400 variables | 228 | 997 / 82 KB | 0.26 / 0.01 / 0.16 | 751 / 93 / 1,005 | 30.3 / 3.1 / 7.9 |
+| the same, 1,000 variables | 566 | 2,558 / 214 KB | 0.79 / 0.03 / 0.42 | 1,850 / 213 / 2,627 | 73.0 / 5.9 / 17.3 |
+| the same, 2,000 variables | 1,163 | 5,377 / 459 KB | 1.72 / 0.07 / 0.96 | 3,800 / 426 / 5,380 | 138.2 / 12.0 / 34.2 |
+| p = 3, 4 terms, 2,000 variables | 1,196 | 5,533 / 464 KB | 1.99 / 0.09 / 1.17 | 3,800 / 411 / 5,271 | 137.8 / 11.7 / 33.6 |
+| p = 5, 3 terms, 2,000 variables | 969 | 3,752 / 690 KB | 1.94 / 0.10 / 1.73 | 3,217 / 474 / 7,508 | 175.0 / 17.5 / 53.3 |
+| p = 7, 3 terms, 2,000 variables | 1,077 | 7,175 / 2,238 KB | 4.91 / 0.28 / 4.75 | 7,955 / 1,347 / 22,829 | 430.3 / 47.5 / 146.6 |
+| p = 11, 3 terms, 1,000 variables | 583 | 8,324 / 5,078 KB | 10.07 / 0.53 / 8.72 | 14,091 / 2,714 / 46,776 | 753.0 / 94.3 / 305.7 |
+| p = 11, 2 terms, 2,000 variables | 39 | 99 / 30 KB | 0.68 / 0.06 / 0.94 | 1,069 / 396 / 5,373 | 164.0 / 16.0 / 42.2 |
+
+- The Rust checker takes 11 to 26 times less CPU time than veripb (its
+  0.01 s on the first system is at the resolution of the timer), 2.7 to
+  9.2 times fewer instructions and 8 to 12 times less memory. The smallest
+  ratios are on the last system: its refutation is small, so reading the
+  formula is most of the work.
+- The Lean checker takes 2.5 to 4.2 times less memory than veripb but no
+  less time: 0.5 to 1.4 times veripb's CPU time and 1.3 to 5.0 times its
+  instructions.
+- LINP is 12 times smaller than the VeriPB proof modulo 3, 5.4 times modulo
+  5, 3.2 times modulo 7 and 1.6 times modulo 11 with three terms. For an
+  equation of k terms LINP has a hint for each of the (p - 1) p^(k-1)
+  violating tuples; the VeriPB proof has about 2.5 p^(k-1) lines of
+  reverse unit propagation, each longer.
+- Most of veripb's memory is the formula. A least-squares fit over the eight
+  systems gives 520 bytes a clause plus 9.4 bytes a byte of proof plus
+  25 MB. In all veripb uses 590 to 1,250 bytes a clause, the Rust checker 70
+  to 130 and the Lean checker 180 to 330. By the fit, deleting the case
+  trees' constraints in the proof would save at most the proof's share,
+  about 40% of the memory modulo 3 and 10% modulo 11.
+- linmod's elimination, not a checker, set the largest size: a system of
+  5,000 variables with four terms an equation took linmod over 8 minutes,
+  and it was dropped from the run.
+
+The 2026 main track accepts VeriPB and not LINP, so the solver writes VeriPB
+by default and LINP with `--linmod-proof linp`.
+
 ### The checker and its proof
 
 `proof/Linp/Basic.lean` is the checker, about 70 lines of definitions over
@@ -766,21 +850,61 @@ place where that copy was looser than the Lean checker: it took `0` and
 
 ### VeriPB proofs for linmod
 
-`src/hydra_star/linmod_pbp.rs` writes the refutation as a VeriPB proof when
-the variables' at-most-one clauses are in the formula. It follows Gocht and
-Nordström's parity proofs with p in place of 2. For an equation with integer
-form S it introduces by reification the unary digits of (S - b) / p and a
-literal z that says `S - p * digits = b`, derives the unit clause z by cases
-over the tuples with one reverse-unit-propagation step a case, and closes by
-summing the multiplied equalities and dividing by p.
+`src/hydra_star/linmod_pbp.rs` writes the refutation as a VeriPB proof. It
+follows Gocht and Nordström's parity proofs with p in place of 2. For an
+equation with integer form S it introduces by reification the unary digits
+of (S - b) / p and a literal z that says `S - p * digits = b`, derives the
+unit clause z by cases over the tuples with one reverse-unit-propagation
+step a case, and closes by summing the multiplied equalities and dividing by
+p.
+
+A case is a tuple of values. For a tuple that satisfies the equation, unit
+propagation must make every other value of each term false, so that S is
+fixed. The at-most-one clauses do that, and modulo a prime the clauses that
+forbid the violating tuples do it too. Take a term with coefficient c and
+value a, and another value a'. The tuple with a' in place of a changes the
+sum by `c (a' - a)`, which is not 0 modulo a prime p when c is not 0. So
+that tuple violates the equation, and the clause that forbids it (the LINP
+certificate's hint for it) is unit under the tuple's other values and makes
+a' false. A term with coefficient 0 has no literal in S. The proof thus
+needs no at-most-one clause for a prime modulus. `linmod_pbp::supported`
+asks for them only for a composite one, where `c (a' - a)` can be 0 with a'
+not a; linmod's moduli are the primes from 3 to 251. Until 5 December
+`supported` asked for them for every modulus, and the solver wrote LINP
+where one was missing.
 
 VeriPB 3.0.2 verifies the solver's proofs on every inconsistent system
-tried: moduli 3, 5 and 7, up to 2,000 variables and 409 equations in the
-refutation. For that largest one the proof is 457 KB and takes 0.84 s to
-check, against 39 KB and 0.04 s for the LINP certificate.
+tried with the at-most-one clauses in the formula: moduli 3, 5 and 7, up to
+2,000 variables and 409 equations in the refutation. For that largest one
+the proof is 457 KB and takes 0.84 s to check, against 39 KB and 0.04 s for
+the LINP certificate. The LINP section above compares the two on eight more
+systems, with their memory.
+
+Without the at-most-one clauses, tested on 5 December with VeriPB 3.0.2:
+
+- Proofs that first add the missing at-most-one clauses, each by
+  redundance-based strengthening, `red +1 ~x1 +1 ~x2 >= 1 : x2 -> 0 ;`,
+  verify on 14 systems without at-most-one clauses: moduli 3, 5 and 7, 2
+  to 2,000 variables, scopes shared by two equations, four terms, a scope
+  with no tuple left. The same proofs with those steps replaced by a copy
+  of the first clause verify as well, so the steps are not needed.
+- `cargo test --release --test star_2026_rules -- --ignored --nocapture`:
+  400 random inconsistent systems without at-most-one clauses, 100 each
+  modulo 3, 5, 7 and 11, on 4 to 10 variables. A scope of k = 2 to 4
+  variables carries 1 to k - 1 equations, and in one scope out of four a
+  variable has coefficient 0 in all of them. VeriPB verifies all 400 proofs,
+  19 MB in all; the test takes 18 s under `taskpolicy -b`. Of the
+  refutations, 297 have leaves for tuples that satisfy an equation, 192,485
+  such leaves in all; 193 have an equation of 2 terms, 213 of 3 and 182 of
+  4; 296 an equation with a coefficient 0; 152 two equations on one scope;
+  285 a variable with coefficient 0 in every equation of its scope. The
+  other 103 are one equation on a scope with no tuple left. An earlier
+  generator, with one to three equations on any scope, gave 400 of 400 as
+  well. The regular run checks 24 such systems.
 
 `tools/prototypes/linp2pbp.py` is the same construction as a standalone
-translator from a LINP certificate to a VeriPB proof.
+translator from a LINP certificate to a VeriPB proof. It still requires the
+at-most-one clauses.
 
 ### ESIM
 
@@ -1782,6 +1906,7 @@ the four other DIMACS readers of this repository, with a test.
 | `tools/gbd/star_scan.py` | tactics-only scan of a benchmark list with independent checks |
 | `tools/gbd/run_benchmark.py`, `duo.py` | the benchmark harness and the paired scheduler: they know the backend `hydra_star_satsuma` and check `linp` and `esim` proofs with the Lean checkers |
 | `tools/prototypes/linp2pbp.py` | LINP to VeriPB |
+| `tools/prototypes/linp_vs_pbp/` | the cost of checking LINP against VeriPB, and the run of 5 December |
 
 ## Next
 

@@ -2,8 +2,9 @@
 //!
 //! LINP ([`super::linp`]) is the tactic's own certificate.  This module
 //! writes the same refutation as a VeriPB proof, a format the SAT
-//! Competition accepts, for formulas whose field variables are exactly-one
-//! by their own clauses (the at-most-one clauses are present).
+//! Competition accepts.  For a prime modulus the proof needs no at-most-one
+//! clause of the field variables (step 3); for a composite one it needs all
+//! of them in the formula.
 //!
 //! The construction is cutting planes with reification, after Gocht and
 //! Nordstrom's parity proofs with p in place of 2.  For an equation
@@ -24,13 +25,24 @@
 //!    one that satisfies it, unit propagation fixes S, the `h_t`, `zG`, `zL`
 //!    and `z`.  Every node of the case tree is a reverse-unit-propagation
 //!    step on a clause.
+//!
+//!    S is fixed because unit propagation makes every other value of each
+//!    term false.  Take a term with coefficient c and value a in the tuple,
+//!    and another value a'.  If `c (a' - a)` is not 0 modulo p, the tuple
+//!    with a' in place of a violates the equation.  The clause of the
+//!    formula that forbids it then makes a' false, because the tuple's other
+//!    values are true (or it is false, a conflict that ends the step too).
+//!    For a prime p that holds for every term with c not 0, and a term with
+//!    c = 0 has no literal in S.  For a composite p, `c (a' - a)` can be 0
+//!    with a' not a, and the at-most-one clauses make a' false instead.
 //! 4. From `z`: `S - p sum h_t = b`, as two inequalities.
 //! 5. The multiplied equalities sum to `p (...) = B` with B not divisible by
 //!    p.  Dividing the `>=` half by p rounds up; p times it plus the `<=`
 //!    half is `0 >= 1`.
 //!
-//! The reference implementation is `tools/prototypes/linp2pbp.py`; both were
-//! validated against VeriPB 3.0.2.
+//! The reference implementation is `tools/prototypes/linp2pbp.py`, which
+//! requires the at-most-one clauses for every modulus; both were validated
+//! against VeriPB 3.0.2.
 
 use std::collections::HashSet;
 use std::io::{self, Write};
@@ -86,13 +98,16 @@ fn axioms(terms: &[(u64, String)]) -> String {
 /// Largest case tree [`emit`] writes for one equation.
 const MAX_TUPLES: u64 = 1 << 20;
 
-/// `Ok(())` when [`emit`] can write a proof for `cert`: every field variable
-/// is exactly-one by the formula's clauses, and the case trees are small.
+/// `Ok(())` when [`emit`] can write a proof for `cert`, a certificate that
+/// [`super::linp::check`] accepts: the case trees are small, and for a
+/// composite modulus every field variable is exactly-one by the formula's
+/// clauses.  A prime modulus needs no at-most-one clause (step 3).
 pub fn supported(clauses: &[Vec<i32>], cert: &Certificate) -> Result<(), String> {
     let p = cert.p as usize;
     if p < 2 {
         return Err("modulus below 2".into());
     }
+    let prime = super::linmod::is_prime(p);
     let mut need: HashSet<(i32, i32)> = HashSet::new();
     for v in &cert.vars {
         if v.lits.len() != p || v.lits.iter().any(|&l| l == 0 || l == i32::MIN) {
@@ -104,6 +119,9 @@ pub fn supported(clauses: &[Vec<i32>], cert: &Certificate) -> Result<(), String>
                 return Err("a complementary pair is exactly-one only modulo 2".into());
             }
             continue;
+        }
+        if prime {
+            continue; // step 3 needs no at-most-one clause
         }
         for i in 0..p {
             for j in i + 1..p {
@@ -346,10 +364,32 @@ mod tests {
         assert!(s.contains("x7") && !s.contains("x0 "));
     }
 
+    /// Modulo a prime no at-most-one clause is needed; modulo a composite
+    /// number all of them are.  `tests/star_2026_rules.rs` runs VeriPB on
+    /// proofs for formulas without them.
     #[test]
-    fn needs_the_at_most_one_clauses() {
+    fn needs_the_at_most_one_clauses_only_for_a_composite_modulus() {
         let (cls, cert) = small();
-        let fewer: Vec<Vec<i32>> = cls.iter().filter(|c| **c != vec![-1, -2]).cloned().collect();
-        assert!(supported(&fewer, &cert).is_err());
+        // without the six at-most-one clauses, two literals of one field variable each
+        let one_var = |c: &Vec<i32>| c.len() == 2 && (c[0].abs() - 1) / 3 == (c[1].abs() - 1) / 3;
+        let none: Vec<Vec<i32>> = cls.iter().filter(|c| !one_var(c)).cloned().collect();
+        assert_eq!(cls.len() - none.len(), 6);
+        assert_eq!(supported(&none, &cert), Ok(()));
+        // modulo 4, two field variables with every at-most-one clause; supported
+        // does not check the equations' hints, so there are none here
+        let mut cls4: Vec<Vec<i32>> = vec![vec![1, 2, 3, 4], vec![5, 6, 7, 8]];
+        for x in [0, 4] {
+            for a in 1..=4 {
+                for b in a + 1..=4 {
+                    cls4.push(vec![-(x + a), -(x + b)]);
+                }
+            }
+        }
+        let vars = vec![FieldVar { alo: 1, lits: vec![1, 2, 3, 4] }, FieldVar { alo: 2, lits: vec![5, 6, 7, 8] }];
+        let eqs = vec![Equation { mult: 1, rhs: 1, terms: vec![(0, 2), (1, 2)], hints: vec![] }];
+        let cert4 = Certificate { p: 4, vars, eqs };
+        assert_eq!(supported(&cls4, &cert4), Ok(()));
+        cls4.pop();
+        assert!(supported(&cls4, &cert4).is_err());
     }
 }

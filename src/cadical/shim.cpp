@@ -18,6 +18,7 @@
 #undef private
 
 #include <cstddef>
+#include <cstdio>
 #include <unordered_set>
 #include <vector>
 
@@ -87,7 +88,19 @@ struct MemTracer : public CaDiCaL::Tracer {
   }
 };
 
+// The proof file of `c3_trace_file`, opened and closed here.  A wrapper
+// deleted with the file still open closes it after the solver is gone,
+// since it is the first member.
+struct ProofFile {
+  FILE *file = 0;
+  ~ProofFile () {
+    if (file)
+      fclose (file);
+  }
+};
+
 struct Wrapper {
+  ProofFile proof;
   CaDiCaL::Solver solver;
   Hooks hooks;
   MemTracer *tracer = 0; // owned by the solver once connected
@@ -195,12 +208,38 @@ const int *c3_trace_data (void *s, size_t *len) {
 }
 
 // The clausal proof to a file, in CaDiCaL's own writer (binary DRAT unless
-// the option `binary` says otherwise); only while configuring.
+// the option `binary` says otherwise); only while configuring.  This file
+// opens and closes the file, not CaDiCaL: its writer does not check its
+// writes or its fclose, and a proof cut short by a full disk must be seen.
 int c3_trace_file (void *s, const char *path) {
-  return self (s)->solver.trace_proof (path) ? 1 : 0;
+  Wrapper *w = self (s);
+  if (w->proof.file)
+    return 0;
+  FILE *f = fopen (path, "w");
+  if (!f)
+    return 0;
+  if (!w->solver.trace_proof (f, path)) {
+    fclose (f);
+    return 0;
+  }
+  w->proof.file = f;
+  return 1;
 }
 
-void c3_trace_file_close (void *s) { self (s)->solver.close_proof_trace (); }
+// Close the proof file: 1 when every byte of the proof reached it.  The
+// error flag of the stream keeps a failed write of CaDiCaL's.
+int c3_trace_file_close (void *s) {
+  Wrapper *w = self (s);
+  w->solver.close_proof_trace ();
+  FILE *f = w->proof.file;
+  if (!f)
+    return 0;
+  w->proof.file = 0;
+  int ok = fflush (f) == 0;
+  ok &= !ferror (f);
+  ok &= fclose (f) == 0;
+  return ok;
+}
 
 // Forget the events read so far (the solver goes on recording).
 void c3_trace_clear (void *s) {

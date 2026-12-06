@@ -415,13 +415,20 @@ one machine operation gives the value of the AND gate under 64 patterns.
 
 A bit table is the truth table of a variable as a function of the inputs.
 The calculation of truth tables with operations on words is a standard
-method~\cite[\S7.1.2]{knuth2011}. Most tools that check if two circuits
-are equal simulate them on a sample of the patterns, to find gates that
-can be equal. A SAT solver then checks each pair of these
-gates~\cite{mishchenko2006}. Two recent equivalence checkers simulate all
-the patterns, on GPUs, as a proof of equivalence~\cite{liu2025,zhang2025}.
-sim also simulates all the patterns, and thus its result is the answer
-for the formula.
+method~\cite[\S7.1.2]{knuth2011}.
+
+Most tools that check if two circuits are equal use \emph{SAT
+sweeping}~\cite{mishchenko2006}. They simulate the circuits on a sample
+of the patterns, to find gates that can be equal. A SAT solver then
+checks each pair of these gates, and the tool merges the gates that are
+equal. Liu and Young keep the sweeping, but they prove the pairs by
+exhaustive simulation on GPUs, not by SAT~\cite{liu2025}. FastLEC
+simulates the two circuits on all the patterns, also on
+GPUs~\cite{zhang2025}.
+
+The sweep of sim is not SAT sweeping. It is one pass of simulation over
+all the input patterns, and it does not merge gates. As in FastLEC, its
+result is the answer for the whole formula.
 
 The tactic does three steps:
 

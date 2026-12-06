@@ -634,26 +634,29 @@ during the GPU rounds.
 The GPU figure includes the GPU's start: 0.03 to 0.04 s to open the Metal
 device, then the kernel's generation and first compile. "Kernel" is the
 generation and the compile only. "On the GPU" is the command buffers' time
-on the GPU. The script, the records of every run and the checker's log are in
+on the GPU. "Cached kernel" is one run immediately after the circuit's third
+GPU run, with the same salt, so macOS gives the compiled kernel from its
+cache. The two ratios use the GPU figure with the first compile. The
+script, the records of every run and the checker's log are in
 `tools/prototypes/simab/gpu_2026-12-06/`; `table.py` there makes this table
 from the records.
 
-| sweep | inputs | answer | CPU s, 1 thread | CPU s, 10 threads | GPU s | of which kernel | of which on the GPU | 1 thread over GPU | 10 threads over GPU |
-|---|---|---|---|---|---|---|---|---|---|
-| mdp-36-10-unsat | 36 | UNSAT | 242 | 31.2 | 2.71 | 0.29 | 2.34 | 89 | 11.5 |
-| mdp-32-14-unsat | 33 | UNSAT | 24.0 | 2.96 | 0.42 | 0.23 | 0.13 | 58 | 7.1 |
-| mdp-32-12-unsat | 32 | UNSAT | 12.9 | 1.59 | 0.35 | 0.23 | 0.07 | 37 | 4.5 |
-| bwodm_28_5 | 32 | UNSAT | 11.1 | 1.35 | 0.52 | 0.33 | 0.15 | 21 | 2.6 |
-| bwmdm_28_2 | 32 | UNSAT | 11.1 | 1.37 | 0.54 | 0.35 | 0.15 | 21 | 2.6 |
-| bdmdm_28_1 | 32 | UNSAT | 12.6 | 1.59 | 0.54 | 0.35 | 0.16 | 23 | 2.9 |
-| sbdp4_136_2 | 33 | UNSAT | 10.0 | 1.17 | 0.54 | 0.28 | 0.22 | 18 | 2.2 |
-| xorshift_r15_175 | 32 | SAT | 35.4 | 4.50 | 0.92 | 0.42 | 0.46 | 38 | 4.9 |
-| xorshift_r15_113 | 32 | SAT | 31.2 | 4.10 | 1.07 | 0.42 | 0.61 | 29 | 3.8 |
-| simon-r20-0 | 32 | SAT | 25.2 | 3.28 | 0.49 | 0.28 | 0.17 | 52 | 6.7 |
-| mdp-32-11-sat | 32 | SAT | 5.87 | 0.76 | 0.34 | 0.24 | 0.04 | 17 | 2.3 |
-| par32-4 | 32 | SAT | 7.00 | 0.85 | 0.39 | 0.32 | 0.03 | 18 | 2.2 |
-| quad_res_r30_m35 | 36 | UNSAT | over the limit | 165 | 9.02 | 1.05 | 7.89 | | 18.3 |
-| quad_res_r33_m36 | 37 | UNSAT | over the limit | 346 | 38.6 | 1.27 | 37.2 | | 9.0 |
+| sweep | inputs | answer | CPU s, 1 thread | CPU s, 10 threads | GPU s | of which kernel | of which on the GPU | GPU s, cached kernel | 1 thread over GPU | 10 threads over GPU |
+|---|---|---|---|---|---|---|---|---|---|---|
+| mdp-36-10-unsat | 36 | UNSAT | 242 | 31.2 | 2.71 | 0.29 | 2.34 | 2.42 | 89 | 11.5 |
+| mdp-32-14-unsat | 33 | UNSAT | 24.0 | 2.97 | 0.42 | 0.23 | 0.13 | 0.18 | 58 | 7.1 |
+| mdp-32-12-unsat | 32 | UNSAT | 12.9 | 1.60 | 0.35 | 0.23 | 0.07 | 0.11 | 36 | 4.5 |
+| bwodm_28_5 | 32 | UNSAT | 11.1 | 1.35 | 0.52 | 0.33 | 0.15 | 0.18 | 21 | 2.6 |
+| bwmdm_28_2 | 32 | UNSAT | 11.1 | 1.37 | 0.54 | 0.35 | 0.15 | 0.18 | 21 | 2.6 |
+| bdmdm_28_1 | 32 | UNSAT | 12.6 | 1.59 | 0.54 | 0.35 | 0.16 | 0.18 | 23 | 2.9 |
+| sbdp4_136_2 | 33 | UNSAT | 10.0 | 1.17 | 0.54 | 0.28 | 0.22 | 0.25 | 18 | 2.2 |
+| xorshift_r15_175 | 32 | SAT | 35.4 | 4.50 | 0.92 | 0.42 | 0.46 | 0.49 | 39 | 4.9 |
+| xorshift_r15_113 | 32 | SAT | 31.2 | 4.10 | 1.07 | 0.42 | 0.61 | 0.64 | 29 | 3.8 |
+| simon-r20-0 | 32 | SAT | 25.2 | 3.28 | 0.49 | 0.28 | 0.17 | 0.20 | 52 | 6.7 |
+| mdp-32-11-sat | 32 | SAT | 5.87 | 0.76 | 0.34 | 0.24 | 0.04 | 0.10 | 17 | 2.3 |
+| par32-4 | 32 | SAT | 7.01 | 0.85 | 0.39 | 0.32 | 0.03 | 0.06 | 18 | 2.2 |
+| quad_res_r30_m35 | 36 | UNSAT | over the limit | 165 | 9.02 | 1.05 | 7.89 | 7.99 | | 18.3 |
+| quad_res_r33_m36 | 37 | UNSAT | over the limit | 346 | 38.6 | 1.27 | 37.2 | 37.3 | | 9.0 |
 
 - The answers agree. Each refutation's certificates are the same byte
   for byte: 11 for each of the seven (three rounds of each configuration,
@@ -662,7 +665,8 @@ from the records.
   against every clause.
 - A refutation of 32 or 33 inputs takes 0.35 to 0.54 s on the GPU, 18
   to 58 times less than on one thread and 2.2 to 7.1 times less than on
-  ten. The kernel is 52% to 66% of that time.
+  ten. The kernel is 52% to 65% of that time. With the kernel cached, it
+  takes 0.11 to 0.25 s.
 - The longer the sweep, the larger the gain. `mdp-36-10-unsat` takes
   2.7 s in place of 242 s on one thread and 31 s on ten.
 - A satisfiable circuit's time depends on where its model is in the order

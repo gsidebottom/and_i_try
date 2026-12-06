@@ -1939,8 +1939,10 @@ the four other DIMACS readers of this repository, with a test.
    with sorting networks.
 6. A proof that the DIMACS reader returns only clauses of the file, to take
    it out of the trusted part.
-7. LINP and ESIM for the competition: each format's description, checker,
-   soundness proof and examples, for the organizers.
+7. ESIM for the competition: the format's description, its two checkers,
+   their soundness proofs and examples, for the organizers. LINP is not
+   needed there since 5 December (967517b): linmod writes a VeriPB proof
+   for every refutation, and LINP only with `--linmod-proof linp`.
 
 Verus is installed on this machine since 29 November, and the Rust
 checkers in `verus/` are verified with it. Aeneas and Charon are not

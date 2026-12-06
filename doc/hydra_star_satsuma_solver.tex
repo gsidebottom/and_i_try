@@ -322,6 +322,14 @@ tuples that the group permits. Their differences span a space of
 dimension 3, and $3^3 = 27$. Thus the 27 tuples are exactly the solutions
 of one equation, which is~(\ref{eq:lineq}).
 
+The property that step 3 tests has a simple algebraic
+form~\cite[exercise~392]{knuth2025}. A set of tuples is the solution set
+of linear equations modulo~$p$ if and only if the set is \emph{closed}
+under $(x - y + z) \bmod p$. That is, for any three tuples $x$, $y$ and
+$z$ of the set, the tuple with the values $(x_i - y_i + z_i) \bmod p$ is
+also in the set. For a prime $p$, the span and the count of step 3 are an
+equivalent test.
+
 A consistent system of equations gives a model. A system that
 is not consistent gives multipliers. With these multipliers, the sum of
 the equations is $0 = c$ with $c \ne 0$. The tactic writes this

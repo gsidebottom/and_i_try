@@ -249,14 +249,54 @@ The encoding has two parts:
   tuple of values that does not satisfy the equation.
 \end{itemize}
 
-\noindent The SAT literature calls this encoding of a constraint problem
+\noindent The clauses of an equation do not give its coefficients. Each
+clause forbids one tuple of values. A model of the formula gives one
+value to each variable. The variables of an equation then have a tuple of
+values, and no clause forbids this tuple. Thus the tuple satisfies the
+equation.
+
+The SAT literature calls this encoding of a constraint problem
 the \emph{direct encoding} (Walsh, ``SAT v CSP'', CP 2000). The 12
 instances of the family have 400 variables with $p = 3$ values each. Each
 variable has its at-least-one clause and its three at-most-one clauses.
 linmod does not need the at-most-one clauses to find a model or a
 refutation. Its VeriPB proof does not need them either.
 
-The tactic does these steps:
+An example is the instance \texttt{6.sanitized} of the family. We call
+its 400 variables $y_1$ to $y_{400}$ and its 1{,}200 Boolean variables
+$x_1$ to $x_{1200}$. The at-least-one clause of $y_j$ is
+$(x_{3j-2} \lor x_{3j-1} \lor x_{3j})$. linmod numbers the values of
+$y_j$ in the order of these Boolean variables. Thus $x_{3j-2}$ is true
+when $y_j = 0$, $x_{3j-1}$ when $y_j = 1$, and $x_{3j}$ when $y_j = 2$.
+One equation of the instance is
+\begin{equation}
+  y_{62} + y_{87} + y_{225} + y_{339} \equiv 2 \pmod{3}.
+  \label{eq:lineq}
+\end{equation}
+
+\noindent The four variables of~(\ref{eq:lineq}) have $3^4 = 81$ tuples
+of values. Of these tuples, 27 satisfy~(\ref{eq:lineq}) and 54 do not.
+Thus the instance has 54 clauses for this equation, each with four
+negative literals. One of these clauses is
+\begin{equation}
+  \lnot x_{184} \lor \lnot x_{259} \lor \lnot x_{673} \lor \lnot x_{1015}.
+  \label{eq:lineq-clause}
+\end{equation}
+
+\noindent The four Boolean variables of~(\ref{eq:lineq-clause}) are true
+when $y_{62}$, $y_{87}$, $y_{225}$ and $y_{339}$ are 0. Thus the clause
+forbids the tuple $(0, 0, 0, 0)$. The sum of this tuple is 0, not 2.
+
+In general, an equation on $k$ variables gives $(p-1)\,p^{k-1}$ clauses.
+Each additional variable multiplies this number by $p$. The 360 equations
+of \texttt{6.sanitized} have $k = 4$ and thus 54 clauses each, 19{,}440
+clauses in total. With 400 at-least-one clauses and 1{,}200 at-most-one
+clauses, the instance has 21{,}040 clauses.
+
+The clauses do not show that the constraints are linear. A CDCL solver
+has no rule that adds two equations. \sats{} solves none of the 12
+instances of the family (\S\ref{sec:results}). linmod finds the
+equations again from the clauses, with these steps:
 
 \begin{enumerate}[itemsep=2pt,topsep=3pt]
 \item It reads the variables from the positive clauses.
@@ -269,7 +309,13 @@ The tactic does these steps:
 \item It does an elimination over GF($p$).
 \end{enumerate}
 
-\noindent A consistent system of equations gives a model. A system that
+\noindent For~(\ref{eq:lineq}), step 2 puts the 54 clauses of $y_{62}$,
+$y_{87}$, $y_{225}$ and $y_{339}$ into one group. Step 3 finds the 27
+tuples that the group permits. Their differences span a space of
+dimension 3, and $3^3 = 27$. Thus the 27 tuples are exactly the solutions
+of one equation, which is~(\ref{eq:lineq}).
+
+A consistent system of equations gives a model. A system that
 is not consistent gives multipliers. With these multipliers, the sum of
 the equations is $0 = c$ with $c \ne 0$. The tactic writes this
 refutation as a VeriPB proof. With the option

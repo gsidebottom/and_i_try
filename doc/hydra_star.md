@@ -50,15 +50,24 @@ a refutation, and `none` when an UNSAT answer has no certificate.
 The first four are the stages of `hydra_circuit_satsuma`. They run from
 `sat`'s pipeline and are unchanged apart from their switches and one change
 of 5 December, which `hydra_circuit_satsuma` has too. With a proof asked
-for, the Cook prover and the XOR stage answer UNSAT only once the whole
-proof is in the file. Where the file cannot be created or written, they
-remove it and give no verdict, and the formula goes on to the later tactics
-and the engine. Until then, the Cook prover ended the run with no answer
-where the file could not be created. Where the last bytes could not be
-written, both answered UNSAT with a short or empty file: their writers did
-not flush. The circuit stage still answers UNSAT, with a warning, when its
-certificate cannot be written. The last two are in `src/hydra_star/` and
-run first.
+for, the Cook prover, the XOR stage and the circuit stage answer UNSAT only
+once the whole proof is in the file. Where the file cannot be created or
+written, they remove it and give no verdict, and the formula goes on to the
+later tactics and the engine. Until then:
+
+- The Cook prover ended the run with no answer where the file could not be
+  created. The circuit stage did so where it could not create its work
+  files, and answered UNSAT, with a warning, where it could not copy its
+  certificate to the file.
+- Where the last bytes could not be written, all three answered UNSAT with
+  a short or empty file. The writers of the Cook prover and the XOR stage
+  did not flush. CaDiCaL's proof writer, whose file is most of the circuit
+  stage's certificate, checks neither its writes nor its `fclose`: on a
+  full disk the stage's probe copied an empty certificate. The C++ shim in
+  `src/cadical/` now opens and closes that file itself and reports a failed
+  write (`Solver::close_proof`).
+
+The last two are in `src/hydra_star/` and run first.
 
 ### Detection: one pass
 

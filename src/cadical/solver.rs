@@ -130,7 +130,7 @@ unsafe extern "C" {
     fn c3_trace_data(s: *mut c_void, len: *mut usize) -> *const c_int;
     fn c3_trace_clear(s: *mut c_void);
     fn c3_trace_file(s: *mut c_void, path: *const c_char) -> c_int;
-    fn c3_trace_file_close(s: *mut c_void);
+    fn c3_trace_file_close(s: *mut c_void) -> c_int;
     fn c3_trace_rat(s: *mut c_void) -> c_int;
     fn c3_connect(
         s: *mut c_void,
@@ -485,7 +485,9 @@ impl<C: Callbacks> Solver<C> {
 
     /// Write the clausal proof to a file (binary DRAT, CaDiCaL's own
     /// writer).  Only before the first clause; answers `false` afterwards
-    /// or when the file cannot be written.
+    /// or when the file cannot be created.  The path is a plain file: a
+    /// name ending in `.xz`, `.bz2`, `.gz` or `.7z` gets no compression,
+    /// which CaDiCaL's own opening of a path would give it.
     pub fn trace_proof_to(&mut self, path: &str) -> bool {
         if !self.configuring {
             return false;
@@ -494,9 +496,11 @@ impl<C: Callbacks> Solver<C> {
         unsafe { c3_trace_file(self.ptr, c.as_ptr()) != 0 }
     }
 
-    /// Flush and close the proof file.
-    pub fn close_proof(&mut self) {
-        unsafe { c3_trace_file_close(self.ptr) };
+    /// Flush and close the proof file.  `true` when every byte of the proof
+    /// reached the file; `false` after a failed write, as on a full disk,
+    /// which CaDiCaL's writer does not report.
+    pub fn close_proof(&mut self) -> bool {
+        unsafe { c3_trace_file_close(self.ptr) != 0 }
     }
 
     /// Forget the events read so far; the recording goes on.
@@ -545,7 +549,7 @@ mod tests {
         for h in 0..3 { for p in 0..4 { for q in p + 1..4 { s.add_clause([-var(p, h), -var(q, h)]); } } }
         assert!(!s.trace_proof_to("/nonexistent/late"), "only before the first clause");
         assert_eq!(s.solve(), Some(false));
-        s.close_proof();
+        assert!(s.close_proof(), "every byte of the proof reached the file");
         let bytes = std::fs::read(&path).unwrap();
         let _ = std::fs::remove_file(&path);
         assert!(!bytes.is_empty() && (bytes[0] == b'a' || bytes[0] == b'd'), "a binary DRAT proof starts with 'a' or 'd'");

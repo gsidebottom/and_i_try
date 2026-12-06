@@ -23,7 +23,11 @@ circuit stage between the two, from `and_i_try::circuit`:
 
 An UNSAT is certified after the verdict: drat-trim on the prefix followed by
 the solver's proof, against the formula the stage saw (`drat-trim VERIFIED
-UNSAT`, in a budget of its own: `--circuit-verify-secs`).  A SAT model is
+UNSAT`, in a budget of its own: `--circuit-verify-secs`).  With `--proof
+FILE` the certificate is copied to FILE before the answer.  Where the stage
+cannot write it in full, the solver's proof file included, it removes FILE
+and gives no verdict, and the run goes on to the fall-through (since 5
+December 2026; before, it answered UNSAT with a warning).  A SAT model is
 extended through the dropped definitions (CaDiCaL), checked against the
 formula, and printed over the original variables.  `sat -b hydra_circuit`
 is the same stage with hydra's CaDiCaL as the fall-through (no Docker).

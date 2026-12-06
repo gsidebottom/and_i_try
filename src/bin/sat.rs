@@ -3587,8 +3587,11 @@ fn parse_args(star_exe: bool) -> Result<Args, String> {
 /// stage saw (`drat-trim VERIFIED UNSAT`; on a GE residual the certificate
 /// covers the residual only).  SAT: the model extended through the dropped
 /// definitions, checked against the formula, printed over the original
-/// variables.  True when a verdict (or the stage's own timeout) was
-/// printed; false when the stage does not apply and the run goes on.
+/// variables.  With a proof asked for, an UNSAT answer needs the whole
+/// certificate in that file first: where the stage cannot write its
+/// files or the certificate, it gives no verdict.  True when a verdict (or
+/// the stage's own timeout) was printed; false when the stage does not
+/// apply or gives no verdict, and the run goes on.
 fn circuit_stage(args: &Args, bk: &str, nvars: usize, clauses: &[Vec<i32>], forced: Option<&Vec<Option<bool>>>,
                  t0: Instant, verdict_done: &std::sync::Arc<std::sync::atomic::AtomicBool>) -> bool {
     use and_i_try::circuit as ck;
@@ -3621,22 +3624,32 @@ fn circuit_stage(args: &Args, bk: &str, nvars: usize, clauses: &[Vec<i32>], forc
         if args.timeout_secs == 0 { None } else { Some(args.timeout_secs.saturating_sub(t0.elapsed().as_secs()).saturating_sub(margin).max(1) as f32) }
     };
     let dir = std::path::PathBuf::from(format!("/tmp/pbcircuit-{}", std::process::id()));
-    if let Err(e) = std::fs::create_dir_all(&dir) { eprintln!("c ERROR: circuit stage: work dir: {}", e); std::process::exit(2); }
+    // Without the files of its certificate the stage gives no verdict, and
+    // the run goes on to the engine.
+    let no_certificate = || eprintln!("c {}: circuit stage: no certificate can be written; no verdict", bk);
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        eprintln!("c ERROR: circuit stage: work dir: {}", e);
+        no_certificate();
+        return false;
+    }
     let cleanup = |dir: &std::path::Path| { let _ = std::fs::remove_dir_all(dir); };
     let cert_path = dir.join("certificate.drat");
 
     // The verdict and its certificate.  `prefix` is the passes' derivation
-    // (text DRAT), `solver_proof` CaDiCaL's file; the certificate is the two
-    // in one binary file, checked by drat-trim against the formula the stage
-    // saw, after the verdict.
-    let finish_unsat = |prefix: &[u8], solver_proof: &std::path::Path, what: &str| {
+    // (text DRAT), `solver_proof` CaDiCaL's file, and `traced` true when all
+    // of that file was written; the certificate is the two in one binary
+    // file, checked by drat-trim against the formula the stage saw, after
+    // the verdict.  With a proof asked for, the certificate is in that file
+    // before the answer.  Where it cannot be written or copied there, the
+    // stage removes the file and gives no verdict, and the run goes on to
+    // the engine, as after the XOR stage: the closure answers false.  The
+    // time of the answer is the time of the solver's verdict, as before.
+    let finish_unsat = |prefix: &[u8], solver_proof: &std::path::Path, traced: bool, what: &str| -> bool {
         let el_ms = t0.elapsed().as_secs_f64() * 1000.0;
-        eprintln!("c {}: prover=circuit-cadical", bk);
-        eprintln!("c {}: proof-format=drat", bk);
-        eprintln!("c UNSAT in {:.1}ms", el_ms);
-        verdict_done.store(true, std::sync::atomic::Ordering::Relaxed);
-        eprintln!("c {}: circuit stage decided ({}) UNSAT", bk, what);
         let written = (|| -> std::io::Result<()> {
+            if !traced {
+                return Err(std::io::Error::other("the solver's proof is not all in its file"));
+            }
             let mut f = std::io::BufWriter::new(std::fs::File::create(&cert_path)?);
             f.write_all(&ck::binary_drat(prefix))?;
             let mut g = std::fs::File::open(solver_proof)?;
@@ -3644,7 +3657,26 @@ fn circuit_stage(args: &Args, bk: &str, nvars: usize, clauses: &[Vec<i32>], forc
             f.flush()
         })();
         let _ = std::fs::remove_file(solver_proof);
+        if let Some(p) = args.proof.as_ref() {
+            let copied = match &written {
+                Ok(()) => std::fs::copy(&cert_path, p).map(|_| ()),
+                Err(e) => Err(std::io::Error::new(e.kind(), e.to_string())),
+            };
+            if let Err(e) = copied {
+                let _ = std::fs::remove_file(p);
+                eprintln!("c ERROR: circuit stage: the certificate cannot be written to {}: {}", p.display(), e);
+                eprintln!("c {}: circuit stage: unsatisfiable ({}), but no proof could be written; no verdict", bk, what);
+                cleanup(&dir);
+                return false;
+            }
+        }
+        eprintln!("c {}: prover=circuit-cadical", bk);
+        eprintln!("c {}: proof-format=drat", bk);
+        eprintln!("c UNSAT in {:.1}ms", el_ms);
+        verdict_done.store(true, std::sync::atomic::Ordering::Relaxed);
+        eprintln!("c {}: circuit stage decided ({}) UNSAT", bk, what);
         if let Err(e) = written {
+            // no proof asked for: the answer stands, unchecked
             eprintln!("c {}: WARNING the certificate could not be written ({}) -- UNSAT sound-if-cadical-correct but UNCERTIFIED", bk, e);
         } else if forced.is_some() {
             eprintln!("c {}: UNSAT of GE residual (sound; the DRAT certificate covers the residual only -- uncertified for the original)", bk);
@@ -3701,13 +3733,11 @@ fn circuit_stage(args: &Args, bk: &str, nvars: usize, clauses: &[Vec<i32>], forc
             let _ = std::fs::remove_file(&cnf_path);
         }
         if let Some(p) = args.proof.as_ref() {
-            match std::fs::copy(&cert_path, p) {
-                Ok(_) => eprintln!("c {}: DRAT certificate copied to {} (binary DRAT -- check with drat-trim against the input formula)", bk, p.display()),
-                Err(e) => eprintln!("c {}: certificate copy failed: {}", bk, e),
-            }
+            eprintln!("c {}: DRAT certificate copied to {} (binary DRAT -- check with drat-trim against the input formula)", bk, p.display());
         }
         cleanup(&dir);
         println!("s UNSATISFIABLE");
+        true
     };
     let finish_sat = |sign: &[bool], what: &str| {
         // the model against the formula the stage saw: a wrong one is a bug, never an answer
@@ -3745,17 +3775,22 @@ fn circuit_stage(args: &Args, bk: &str, nvars: usize, clauses: &[Vec<i32>], forc
     let probe_proof = dir.join("probe.drat");
     {
         let mut s: Solver<Timeout> = Solver::new();
-        if !s.trace_proof_to(probe_proof.to_str().unwrap()) { eprintln!("c ERROR: circuit stage: cannot write {}", probe_proof.display()); cleanup(&dir); std::process::exit(2); }
+        if !s.trace_proof_to(probe_proof.to_str().unwrap()) {
+            eprintln!("c ERROR: circuit stage: cannot write {}", probe_proof.display());
+            cleanup(&dir);
+            no_certificate();
+            return false;
+        }
         s.limit("conflicts", args.circuit_probe_conflicts.max(1));
         if let Some(secs) = remaining(2) { s.set_callbacks(Some(Timeout::new(secs))); }
         s.reserve(nvars as i32);
         for c in clauses { s.add_clause(c.iter().copied()); }
         let v = s.solve();
-        s.close_proof();
+        let traced = s.close_proof();
         eprintln!("c {}: circuit stage: probe of the original, {} conflicts: {} ({:.1}s)", bk, s.conflicts(),
                   match v { Some(false) => "UNSAT", Some(true) => "SAT", None => "undecided" }, t_c.elapsed().as_secs_f64());
         match v {
-            Some(false) => { finish_unsat(&[], &probe_proof, "probe"); return true; }
+            Some(false) => return finish_unsat(&[], &probe_proof, traced, "probe"),
             Some(true) => {
                 let mut sign = vec![true; nvars + 1];
                 for v in 1..=nvars { sign[v] = s.value(v as i32).unwrap_or(true); }
@@ -3780,7 +3815,12 @@ fn circuit_stage(args: &Args, bk: &str, nvars: usize, clauses: &[Vec<i32>], forc
     let chain = ck::chain(cnf, &passes, "circuit", &params, t_c, &mut log);
     let solver_proof = dir.join("solver.drat");
     let mut s: Solver<Timeout> = Solver::new();
-    if !s.trace_proof_to(solver_proof.to_str().unwrap()) { eprintln!("c ERROR: circuit stage: cannot write {}", solver_proof.display()); cleanup(&dir); std::process::exit(2); }
+    if !s.trace_proof_to(solver_proof.to_str().unwrap()) {
+        eprintln!("c ERROR: circuit stage: cannot write {}", solver_proof.display());
+        cleanup(&dir);
+        no_certificate();
+        return false;
+    }
     let budget = remaining(2);
     if let Some(secs) = budget { s.set_callbacks(Some(Timeout::new(secs))); }
     s.reserve(chain.cnf.nv as i32);
@@ -3788,10 +3828,10 @@ fn circuit_stage(args: &Args, bk: &str, nvars: usize, clauses: &[Vec<i32>], forc
     eprintln!("c {}: circuit stage: {} -> cadical-3.0.1 on {} variables, {} clauses{}", bk, passes.join(", "), chain.cnf.nv, chain.cnf.len(),
               budget.map(|b| format!(" (budget {:.0}s)", b)).unwrap_or_default());
     let v = s.solve();
-    s.close_proof();
+    let traced = s.close_proof();
     eprintln!("c {}: circuit stage: cadical: {} conflicts, {} decisions, {} propagations", bk, s.conflicts(), s.decisions(), s.propagations());
     match v {
-        Some(false) => finish_unsat(&chain.proof.buf, &solver_proof, &format!("{} + cadical", passes.join(", "))),
+        Some(false) => return finish_unsat(&chain.proof.buf, &solver_proof, traced, &format!("{} + cadical", passes.join(", "))),
         Some(true) => {
             // the model over what the passes left, extended through what they dropped
             // only what the passes left mentions is fixed: the solver gives every
@@ -4428,8 +4468,9 @@ fn run(star_exe: bool) {
         };
 
         // The circuit stage (hydra_circuit*): where it applies it takes the
-        // rest of the budget and decides; where it does not, the run goes on
-        // as hydra_satsuma's or hydra's.  It sees the original formula, not
+        // rest of the budget and decides; where it does not, or where it
+        // cannot write its certificate, the run goes on as hydra_satsuma's
+        // or hydra's.  It sees the original formula, not
         // the GE residual: its certificate is then one of the original, and a
         // GE-forced unit is nothing to the stage's own root simplification
         // and the solver behind it.

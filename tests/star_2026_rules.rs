@@ -6,10 +6,11 @@
 //!   does not need them (`and_i_try::hydra_star::linmod_pbp`, step 3).
 //!   VeriPB checks the proofs when it is installed.  linmod writes LINP only
 //!   on request (`--linmod-proof linp`).
-//! - With a proof asked for, the Cook prover, linmod and sim answer UNSAT
-//!   only with the whole certificate in the file.  Where the file cannot be
-//!   created (a missing directory) or written (no space), the formula goes
-//!   on to the engine.  The XOR stage's test is in `xor_stage_handoff.rs`.
+//! - With a proof asked for, the Cook prover, the circuit stage, linmod and
+//!   sim answer UNSAT only with the whole certificate in the file.  Where
+//!   the file cannot be created (a missing directory) or written (no space),
+//!   the formula goes on to the engine.  The XOR stage's test is in
+//!   `xor_stage_handoff.rs`.
 //! - With `--no-sim-unsat`, a circuit that sim refutes goes on to the
 //!   engine.  Every run of the solver here stops there
 //!   (`--stop-at-fallthrough`), so no engine runs.
@@ -525,5 +526,77 @@ fn cook_unsat_needs_its_whole_proof_when_one_is_asked_for() {
     // no proof asked for: the prover answers
     let (out, err) = star(&cnf, &["--cook"]);
     assert!(out.contains("s UNSATISFIABLE") && err.contains("prover=cook"), "{out}\n{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Seed 42 of `tools/selftest_cnf2aig.py`: multiplexers on four inputs,
+/// nested in pairs, against the same functions on the products of inputs;
+/// a miter of three outputs, unsatisfiable.  The circuit stage applies with
+/// its thresholds lowered (`CIRCUIT`), and its probe refutes the formula.
+/// With one conflict for the probe, the passes and CaDiCaL refute it.
+const MUX_MITER: &str = "p cnf 15 47\n\
+    2 -1 4 0\n2 1 -4 0\n-2 -3 4 0\n-2 3 -4 0\n-1 3 5 0\n-1 4 5 0\n3 4 5 0\n1 -3 -5 0\n1 -4 -5 0\n\
+    -3 -4 -5 0\n-6 2 0\n-6 3 0\n-6 1 0\n6 -2 -3 -1 0\n2 -1 7 0\n2 1 -7 0\n-2 -3 7 0\n-2 3 -7 0\n\
+    8 3 0\n8 7 0\n-8 -3 -7 0\n-9 -3 0\n-9 -7 0\n9 3 7 0\n-1 -8 10 0\n-1 8 -10 0\n1 -9 10 0\n\
+    1 9 -10 0\n-11 3 0\n-11 1 0\n11 -3 -1 0\n-12 2 0\n-12 11 0\n12 -2 -11 0\n-13 5 10 0\n\
+    -13 -5 -10 0\n13 -5 10 0\n13 5 -10 0\n-14 4 7 0\n-14 -4 -7 0\n14 -4 7 0\n14 4 -7 0\n\
+    -15 6 12 0\n-15 -6 -12 0\n15 -6 12 0\n15 6 -12 0\n13 14 15 0\n";
+
+/// The circuit stage alone, with the thresholds of `tools/circuit/stage_test.py`.
+const CIRCUIT: [&str; 7] = ["--circuit", "--circuit-min-products", "1", "--circuit-min-share", "1", "--circuit-min-sharing", "1"];
+
+/// With a proof asked for, the circuit stage answers UNSAT only once the
+/// whole certificate is in the file: the passes' prefix and CaDiCaL's proof,
+/// which the stage writes in a work directory and then copies there.
+/// Where the copy fails (a missing directory) or a write fails (no space;
+/// here CaDiCaL's own proof file is cut short first), the stage gives no
+/// verdict and the formula goes on to the engine.  Until 5 December it
+/// answered UNSAT in both cases, with a warning, and with no space it left
+/// an empty proof file.  Both ways to the answer are tested: the probe and
+/// the passes.  Without a proof asked for, the stage answers.
+#[test]
+fn circuit_unsat_needs_its_whole_certificate_when_one_is_asked_for() {
+    let dir = scratch("circuit");
+    let proof = dir.join("miter.drat");
+    let missing = dir.join("missing").join("miter.drat");
+    for (way, probe) in [("probe", "20000"), ("factor, cuts + cadical", "1")] {
+        let args = |path: Option<&Path>| -> Vec<String> {
+            let mut a: Vec<String> = CIRCUIT.iter().map(|s| s.to_string()).collect();
+            a.extend(["--circuit-probe-conflicts".to_string(), probe.to_string()]);
+            if let Some(p) = path {
+                a.extend(["--proof".to_string(), p.to_str().unwrap().to_string()]);
+            }
+            a
+        };
+        let run = |path: Option<&Path>, no_space: bool| {
+            let a = args(path);
+            let a: Vec<&str> = a.iter().map(|s| s.as_str()).collect();
+            if no_space { star_without_space(MUX_MITER, &a) } else { star(MUX_MITER, &a) }
+        };
+
+        // the certificate is written: UNSAT, by the way under test
+        let (out, err) = run(Some(&proof), false);
+        assert!(out.contains("s UNSATISFIABLE"), "{way}: {out}\n{err}");
+        assert!(err.contains(&format!("circuit stage decided ({way}) UNSAT")), "{way}: {err}");
+        assert!(err.contains("prover=circuit-cadical") && err.contains("proof-format=drat"), "{way}: {err}");
+        assert!(std::fs::metadata(&proof).map(|m| m.len() > 0).unwrap_or(false), "{way}: the certificate is in the file");
+
+        // a missing directory, and no space: no verdict, and the run reaches the engine
+        for (what, cause, (out, err)) in [
+            ("missing directory", "No such file or directory", run(Some(&missing), false)),
+            ("no space", "the solver's proof is not all in its file", run(Some(&proof), true)),
+        ] {
+            assert!(out.contains("s UNKNOWN") && !out.contains("s UNSATISFIABLE"), "{way}, {what}: {out}\n{err}");
+            assert!(err.contains("the certificate cannot be written to") && err.contains(cause), "{way}, {what}: {err}");
+            assert!(err.contains(&format!("circuit stage: unsatisfiable ({way}), but no proof could be written; no verdict")), "{way}, {what}: {err}");
+            assert!(err.contains("engine hand-off at") && err.contains("fall-through: stopping before the engine"), "{way}, {what}: {err}");
+            assert!(!err.contains("prover=") && !err.contains("proof-format="), "{way}, {what}: {err}");
+        }
+        assert!(!proof.exists() && !missing.exists(), "{way}: the stage leaves no part of a certificate");
+
+        // no proof asked for: the stage answers
+        let (out, err) = run(None, false);
+        assert!(out.contains("s UNSATISFIABLE") && err.contains("prover=circuit-cadical"), "{way}: {out}\n{err}");
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }

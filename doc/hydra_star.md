@@ -672,10 +672,13 @@ from the records.
 - A satisfiable circuit's time depends on where its model is in the order
   of the sweep. The GPU met the five models after 28% to 78% of the
   patterns, the CPU after 19% to 99%.
-- For three small sweeps the CPU is faster, and the rule above keeps them
-  there: `lightsout_sat_24_unbounded_direct_corner_0_unsat` 0.29 s on one
-  thread against 0.39 s, `mp1-klieber2017s-0490-024-t12` 0.23 s against
-  2.8 s, `gus-md5-08` 0.18 s against 11.0 s.
+- For three small sweeps the CPU is faster than the GPU with a first
+  compile, and the rule above keeps them there:
+  `lightsout_sat_24_unbounded_direct_corner_0_unsat` 0.29 s on one thread
+  against 0.39 s, `mp1-klieber2017s-0490-024-t12` 0.23 s against 2.8 s,
+  `gus-md5-08` 0.18 s against 11.0 s. With the kernel cached, the GPU takes
+  0.05 s, 0.08 s and 0.43 s, so it is faster on the first two. The rule
+  always estimates a first compile, as for a new instance.
 
 ##### The two quad_res circuits
 

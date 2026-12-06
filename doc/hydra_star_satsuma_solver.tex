@@ -113,22 +113,56 @@ older tactics of this solver and its engine, satsuma-iter+kissat.
 
 \section*{Abstract}
 
+\hs{} is a SAT solver. It is \hcs{} with two new tactics. A tactic is a
+method for one type of formula, and the tactics run before the engine,
+the general solver satsuma-iter+kissat. \emph{linmod} finds linear
+equations modulo a prime in the clauses and solves them by Gaussian
+elimination. \emph{sim} finds a circuit with few inputs in the clauses
+and simulates it on every input pattern.
+
+linmod writes VeriPB proofs. sim writes its refutations in a new
+certificate format, ESIM. ESIM has two checkers, and each checker has a
+proof of soundness. One checker is a Lean program, and the other is a
+Rust program verified with Verus.
+
+The test was the 400 instances that the SAT Competition 2026 main track
+used for its scores, with a time limit of 5000\,s. The solver solved 321
+of them, and the 2026 winner, satsuma-iter+kissat, solved 289. The
+tactics answered 77 instances, and all 77 answers passed every check.
+The 2026 rules do not accept ESIM. Under these rules, the solver solves
+317 instances.
+
+\section{Introduction}
+\label{sec:intro}
+
 \hs{} is a SAT solver. It is \hcs{} with two new tactics. A \emph{tactic}
 is a method that solves one type of formula. The tactics run before the
-\emph{engine}, which is the general solver satsuma-iter+kissat. Each
-tactic has a switch. The two new tactics are:
+\emph{engine}, which is the general solver satsuma-iter+kissat. The engine
+breaks the symmetries of the formula with
+satsuma~\cite{anders2024,anders2026}, and then it runs
+kissat~\cite{biere2024}. Each tactic has a switch.
+
+The companion note \path{doc/hydra_satsuma_solver.pdf} describes \hcs.
+That solver has four tactics that use the structure of a formula: the
+Cook prover, the factoring stage, the XOR stage and the circuit stage.
+The companion note also gives the results of \hcs{} on the \emph{scored
+2026 list}. This list is the 400 instances that the 2026 main
+track~\cite{satcomp2026} used for its scores. On this list, \hcs{} solved
+292 instances, and the engine alone, \sats{}, solved 289.
+
+The two new tactics are:
 
 \begin{itemize}
 \item \emph{linmod} finds linear equations modulo a prime in the clauses.
   It solves the equations by Gaussian elimination.
-\item \emph{sim} finds a circuit with a maximum of 40 inputs in the
-  clauses. Each variable of the circuit is a function of the input
-  \emph{pattern}, which gives a value $x_i$ to each input $i$. The
-  \emph{bit table} of a variable gives this function by lookup. Bit $P$ of
-  the table is the value of the variable under the pattern with the number
-  $P = \sum_i x_i 2^i$. sim packs each bit table into 64-bit machine words.
-  It calculates the bit tables of all the variables, and this calculation
-  is a \emph{sweep}.
+\item \emph{sim} finds a circuit with few inputs in the clauses. Each
+  variable of the circuit is a function of the input \emph{pattern}, which
+  gives a value $x_i$ to each input $i$. The \emph{bit table} of a
+  variable gives this function by lookup. Bit $P$ of the table is the
+  value of the variable under the pattern with the number
+  $P = \sum_i x_i 2^i$. sim packs each bit table into 64-bit machine
+  words. It calculates the bit tables of all the variables, and this
+  calculation is a \emph{sweep}.
 \end{itemize}
 
 When a tactic finds a model, the solver makes sure that the model
@@ -140,9 +174,8 @@ LINP for linmod and ESIM for sim. Each new format has two checkers. One
 checker is a Lean program with a soundness proof in Lean. The other
 checker is a Rust program verified with Verus.
 
-The test was a run on the 400 instances that the SAT Competition 2026
-main track used for its scores. The time limit was 5000\,s. The results
-were:
+The test of \hs{} was a run on the scored 2026 list, with a time limit of
+5000\,s. The results were:
 
 \begin{itemize}
 \item The tactics gave the answer for 77 instances. In our run,
@@ -170,20 +203,6 @@ competition for models, VeriPB and DRAT, and the Lean and Rust checkers
 for LINP and ESIM. All 77 answers passed every check. The 27 ESIM checks
 took the most time, because each checker does a full sweep
 (\S\ref{sec:certs}).
-
-\section{Scope}
-
-The companion note \path{doc/hydra_satsuma_solver.pdf} describes \hcs.
-That solver has four tactics that use the structure of a formula: the
-Cook prover, the factoring stage, the XOR stage and the circuit stage.
-These tactics run before satsuma-iter+kissat. This solver breaks the
-symmetries of the formula with satsuma~\cite{anders2024,anders2026}, and
-then it runs kissat~\cite{biere2024}.
-
-The companion note also gives the results of \hcs{} on the \emph{scored
-2026 list}. This list is the 400 instances that the 2026 main
-track~\cite{satcomp2026} used for its scores. On this list, \hcs{} solved 292 instances and \sats{}
-solved 289.
 
 This note describes the parts that \hs{} adds:
 

@@ -396,11 +396,13 @@ one machine operation gives the value of the AND gate under 64 patterns.
 
 A bit table is the truth table of a variable as a function of the inputs.
 The calculation of truth tables with operations on words is a standard
-method~\cite[\S7.1.2]{knuth2011}. Tools that check if two circuits are
-equal simulate them on a
-sample of the patterns, to find gates that can be equal. A SAT solver
-then checks each pair of these gates~\cite{mishchenko2006}. sim simulates all
-the patterns, and thus its result is the answer for the formula.
+method~\cite[\S7.1.2]{knuth2011}. Most tools that check if two circuits
+are equal simulate them on a sample of the patterns, to find gates that
+can be equal. A SAT solver then checks each pair of these
+gates~\cite{mishchenko2006}. Two recent equivalence checkers simulate all
+the patterns, on GPUs, as a proof of equivalence~\cite{liu2025,zhang2025}.
+sim also simulates all the patterns, and thus its result is the answer
+for the formula.
 
 The tactic does three steps:
 
@@ -2678,6 +2680,19 @@ Improvements to combinational equivalence checking.
 In \emph{Proceedings of the IEEE/ACM International Conference on
 Computer-Aided Design, ICCAD 2006}, pages 836--843, 2006.
 \url{https://doi.org/10.1109/ICCAD.2006.320087}
+
+\bibitem{liu2025}
+T.~Liu and E.~F.~Y. Young.
+Simulation-based parallel sweeping: A new perspective on combinational
+equivalence checking.
+In \emph{62nd ACM/IEEE Design Automation Conference, DAC 2025}, 2025.
+Authors' copy: \url{https://tefantasy.github.io/docs/dac25_gpu_cec.pdf}
+
+\bibitem{zhang2025}
+X.~Zhang, F.~Ye, Z.~Chen, and S.~Cai.
+FastLEC: Parallel datapath equivalence checking with hybrid engines.
+arXiv:2512.06627, 2025.
+\url{https://arxiv.org/abs/2512.06627}
 
 \bibitem{brand1993}
 D.~Brand.

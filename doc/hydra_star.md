@@ -626,12 +626,15 @@ for the GPU), on the six slowest refutations of the full run of
 plan, sweep and certificate, without reading the formula. It is the
 median of three rounds, which interleave the CPU runs; the GPU rounds
 came after them. The rounds agree within 5%, and within 16% for
-`mdp-36-10-unsat` on ten threads. "Kernel" is the device, the generation
-and the first compile; "on the GPU" is the command buffers' time on the
-GPU. Apple M4 Pro: ten performance cores, a GPU of 20 cores. Load average
-3 to 12 during the runs, mostly the runs themselves; macOS's
-`mediaanalysisd` and XProtect took about 2.5 cores during the GPU rounds.
-The script, the records of every run and the checker's log are in
+`mdp-36-10-unsat` on ten threads. Apple M4 Pro: ten performance cores, a
+GPU of 20 cores. Load average 3 to 12 during the runs, mostly the runs
+themselves; macOS's `mediaanalysisd` and XProtect took about 2.5 cores
+during the GPU rounds.
+
+The GPU figure includes the GPU's start: 0.03 to 0.04 s to open the Metal
+device, then the kernel's generation and first compile. "Kernel" is the
+generation and the compile only. "On the GPU" is the command buffers' time
+on the GPU. The script, the records of every run and the checker's log are in
 `tools/prototypes/simab/gpu_2026-12-06/`; `table.py` there makes this table
 from the records.
 

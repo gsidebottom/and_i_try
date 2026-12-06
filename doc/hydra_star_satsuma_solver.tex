@@ -419,28 +419,36 @@ time. This subsection first shows the tactic on a formula of 20 clauses.
 Then it describes each step in full.
 
 \paragraph{A worked example.}
-Figure~\ref{fig:miter} shows two circuits with the inputs $a$, $b$ and
-$c$. Their outputs are $x = (a \land b) \lor (a \land c)$ and
-$y = a \land (b \lor c)$. The gate $d = x \oplus y$ is 1 on the patterns
-where the two outputs are different. A unit clause says that $d = 1$.
+The example comes from the verification of circuits. A designer has a
+circuit $A$ that is known to be correct. An optimization changes $A$
+into a smaller or faster circuit $B$. The designer must then show that
+$B$ calculates the same function as $A$. A formula that asks this
+question is an \emph{equivalence check}.
 
-A formula of this type is a \emph{miter}. A miter has three parts:
+The usual form of an equivalence check is a
+\emph{miter}~\cite{brand1993}. A miter has three parts:
 
 \begin{itemize}
-\item two circuits with the same inputs;
-\item a gate that compares the outputs of the two circuits;
-\item a clause that says that the outputs are different.
+\item the circuits $A$ and $B$, with the same inputs;
+\item an XOR gate for each output of $A$ and the matching output of $B$;
+\item a clause that says that at least one of these XOR gates is 1.
 \end{itemize}
 
-\noindent The models of a miter are the input patterns on which the two
-circuits give different outputs. The two circuits of the example
-calculate the same function. Thus this miter has no model: it is
-unsatisfiable.
+\noindent The models of a miter are the input patterns on which $A$ and
+$B$ give different outputs. If the miter is unsatisfiable, $B$ calculates
+the same function as $A$. If the miter is satisfiable, each model gives
+an input pattern on which $B$ fails. This pattern is a test case that
+shows a bug in $B$.
 
-An \emph{equivalence check} is a formula that asks if two circuits
-calculate the same function. A miter is an equivalence check. In the run
-of \S\ref{sec:results}, sim refuted 27 instances, and 21 of them are
-equivalence checks. They come from four benchmark families:
+Figure~\ref{fig:miter} shows a small miter with the inputs $a$, $b$ and
+$c$. Circuit $A$ calculates $x = (a \land b) \lor (a \land c)$ with three
+gates. Circuit $B$ calculates $y = a \land (b \lor c)$ with two gates.
+The gate $d = x \oplus y$ is 1 on the patterns where the two outputs are
+different. A unit clause says that $d = 1$. The two circuits calculate
+the same function, thus this miter is unsatisfiable.
+
+In the run of \S\ref{sec:results}, sim refuted 27 instances, and 21 of
+them are equivalence checks. They come from four benchmark families:
 
 \begin{itemize}
 \item 12 from \texttt{multiplier-circuit-miters};
@@ -506,8 +514,8 @@ $d = x \oplus y$ & $(\lnot d \lor x \lor y)$, $(d \lor \lnot x \lor y)$,
 $d$ is true & $(d)$ & 20 \\
 \bottomrule
 \end{tabular}}
-\caption{The example \texttt{miter}. The top part shows two circuits for
-one function and an XOR of their outputs. The numbers in circles give the
+\caption{The example \texttt{miter}. The top part shows the circuits $A$
+and $B$, with the outputs $x$ and $y$, and their XOR $d$. The numbers in circles give the
 order in which peeling removes the gates. The evaluation of the gates
 uses the opposite order. The bottom part gives the 20 clauses of the CNF
 formula. The variables $a$, $b$, $c$, $p$, $q$, $x$, $r$, $y$, $d$ are
@@ -606,11 +614,11 @@ column. The right column explains each line.
 \end{center}
 
 \emph{A satisfiable variant.} The example \texttt{miter\_bug} has a bug
-in the second circuit. The gate of $r$ is $r = b \land c$, where the
-correct gate is $b \lor c$. The last three rows of the table of words
-above give the words that change. The word of $d$ is now \texttt{28}, in
-which bits 3 and 5 are 1. Thus the circuits are different on those two
-patterns.
+in circuit $B$. The gate of $r$ is $r = b \land c$, where the correct
+gate is $b \lor c$. The last three rows of the table of words above give
+the words that change. The word of $d$ is now \texttt{28}, in which bits
+3 and 5 are 1. Thus $B$ fails on these two patterns, and each of them is
+a test case for the bug.
 
 The sweep uses the lower pattern, pattern 3, which is $a = 1$, $b = 1$,
 $c = 0$. The tactic evaluates the six gates on this pattern one more
@@ -2670,6 +2678,13 @@ Improvements to combinational equivalence checking.
 In \emph{Proceedings of the IEEE/ACM International Conference on
 Computer-Aided Design, ICCAD 2006}, pages 836--843, 2006.
 \url{https://doi.org/10.1109/ICCAD.2006.320087}
+
+\bibitem{brand1993}
+D.~Brand.
+Verification of large synthesized designs.
+In \emph{Proceedings of the IEEE/ACM International Conference on
+Computer-Aided Design, ICCAD 1993}, pages 534--537, 1993.
+\url{https://doi.org/10.1109/ICCAD.1993.580110}
 
 \bibitem{brayton2010}
 R.~Brayton and A.~Mishchenko.

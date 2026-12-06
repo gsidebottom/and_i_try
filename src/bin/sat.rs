@@ -3936,8 +3936,11 @@ fn run(star_exe: bool) {
                     }
                 };
                 let mut w = io::BufWriter::new(f);
-                if let Err(e) = emit_proof(s, clauses.len(), &mut w) {
+                // The last bytes reach the file at the flush: its error is a
+                // failed proof too, and no part of a proof stays behind.
+                if let Err(e) = emit_proof(s, clauses.len(), &mut w).and_then(|_| w.flush()) {
                     eprintln!("c ERROR: cook-pbp emission failed: {}", e);
+                    let _ = std::fs::remove_file(out);
                     std::process::exit(1);
                 }
                 let emit_ms = t_emit.elapsed().as_secs_f64() * 1000.0;
@@ -4096,30 +4099,50 @@ fn run(star_exe: bool) {
             CnfShape::Unknown
         };
         if !matches!(shape, CnfShape::Unknown) {
-            eprintln!("c {}: prover=cook", bk);
-            eprintln!("c {}: proof-format=pbp", bk);
             eprintln!("c {}: Cook shape {} in {:.1}ms -> PB proof",
                       bk, shape.describe(), t0.elapsed().as_secs_f64() * 1000.0);
-            if let Some(out) = args.proof.as_ref() {
-                match std::fs::File::create(out) {
-                    Ok(f) => {
-                        let mut w = io::BufWriter::new(f);
-                        if let Err(e) = emit_proof(&shape, clauses.len(), &mut w) {
-                            eprintln!("c ERROR: cook-pbp emission failed: {}", e);
-                            std::process::exit(1);
+            // With a proof asked for, the answer needs the whole proof in the
+            // file: the writer's last bytes reach it only at the flush.  Where
+            // the file cannot be created or written, the prover removes it and
+            // gives no verdict, and the formula goes on to the later stages
+            // and the engine, as after the XOR stage.
+            let answer = match args.proof.as_ref() {
+                None => true,
+                Some(out) => {
+                    let written = match std::fs::File::create(out) {
+                        Ok(f) => {
+                            let mut w = io::BufWriter::new(f);
+                            match emit_proof(&shape, clauses.len(), &mut w).and_then(|_| w.flush()) {
+                                Ok(()) => true,
+                                Err(e) => {
+                                    eprintln!("c ERROR: cook-pbp emission failed: {}", e);
+                                    false
+                                }
+                            }
                         }
-                        eprintln!("c {}: wrote VeriPB proof {}", bk, out.display());
+                        Err(e) => {
+                            eprintln!("c ERROR: cannot create proof {}: {}", out.display(), e);
+                            false
+                        }
+                    };
+                    if !written {
+                        let _ = std::fs::remove_file(out);
                     }
-                    Err(e) => {
-                        eprintln!("c ERROR: cannot create proof {}: {}", out.display(), e);
-                        std::process::exit(2);
-                    }
+                    written
                 }
+            };
+            if answer {
+                eprintln!("c {}: prover=cook", bk);
+                eprintln!("c {}: proof-format=pbp", bk);
+                if let Some(out) = args.proof.as_ref() {
+                    eprintln!("c {}: wrote VeriPB proof {}", bk, out.display());
+                }
+                // Standard timing line so run_benchmark's parser records the time.
+                eprintln!("c UNSAT in {:.1}ms", t0.elapsed().as_secs_f64() * 1000.0);
+                println!("s UNSATISFIABLE");
+                return;
             }
-            // Standard timing line so run_benchmark's parser records the time.
-            eprintln!("c UNSAT in {:.1}ms", t0.elapsed().as_secs_f64() * 1000.0);
-            println!("s UNSATISFIABLE");
-            return;
+            eprintln!("c {}: cook: unsatisfiable, but no proof could be written; no verdict", bk);
         }
         // Factoring stage (`and_i_try::factoring`): a multiplier circuit with its
         // product pinned to N is solved numerically — recognise the circuit,
@@ -4171,9 +4194,10 @@ fn run(star_exe: bool) {
             match solve_xor_system(nvars, &clauses, 50_000_000, args.proof.is_none()) {
                 XorGaussResult::Unsat { by_bcp } => {
                     // hydra_star and hydra_circuit_satsuma with a proof asked
-                    // for: an UNSAT answer needs its certificate.  Where the
-                    // proof writer declines, the stage gives no verdict and
-                    // the formula goes on to the engine, which can certify
+                    // for: an UNSAT answer needs its certificate, all of it in
+                    // the file.  Where the proof writer declines, or the file
+                    // cannot be created or written, the stage gives no verdict
+                    // and the formula goes on to the engine, which can certify
                     // its own.  The other backends answer without one.
                     let needs_proof = args.proof.is_some()
                         && (args.star.is_some() || matches!(args.backend, BackendChoice::HydraCircuitSatsuma));
@@ -4205,7 +4229,8 @@ fn run(star_exe: bool) {
                                     .and_then(|_| writeln!(w, "rup >= 1 ;"))
                                     .and_then(|_| writeln!(w, "output NONE;"))
                                     .and_then(|_| writeln!(w, "conclusion UNSAT : -1;"))
-                                    .and_then(|_| writeln!(w, "end pseudo-Boolean proof;"));
+                                    .and_then(|_| writeln!(w, "end pseudo-Boolean proof;"))
+                                    .and_then(|_| w.flush());
                                 if ok.is_ok() {
                                     certified = true;
                                     eprintln!("c {}: proof-format=pbp", bk);
@@ -4221,13 +4246,17 @@ fn run(star_exe: bool) {
                             match std::fs::File::create(out) {
                                 Ok(f) => {
                                     let mut w = io::BufWriter::new(f);
-                                    if emit_parity_proof(&pr, clauses.len(), nvars, &mut w).is_ok() {
-                                        certified = true;
-                                        eprintln!("c {}: proof-format=pbp", bk);
-                                        eprintln!("c {}: wrote GN21 parity proof {} ({} XORs in \
-                                                   refutation, {:.1}ms)",
-                                                  bk, out.display(), pr.subset.len(),
-                                                  t_p.elapsed().as_secs_f64() * 1000.0);
+                                    // the last bytes reach the file at the flush
+                                    match emit_parity_proof(&pr, clauses.len(), nvars, &mut w).and_then(|_| w.flush()) {
+                                        Ok(()) => {
+                                            certified = true;
+                                            eprintln!("c {}: proof-format=pbp", bk);
+                                            eprintln!("c {}: wrote GN21 parity proof {} ({} XORs in \
+                                                       refutation, {:.1}ms)",
+                                                      bk, out.display(), pr.subset.len(),
+                                                      t_p.elapsed().as_secs_f64() * 1000.0);
+                                        }
+                                        Err(e) => eprintln!("c ERROR: parity proof emission failed: {}", e),
                                     }
                                 }
                                 Err(e) => {

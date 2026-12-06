@@ -6,9 +6,10 @@
 //!   does not need them (`and_i_try::hydra_star::linmod_pbp`, step 3).
 //!   VeriPB checks the proofs when it is installed.  linmod writes LINP only
 //!   on request (`--linmod-proof linp`).
-//! - With a proof asked for, linmod and sim answer UNSAT only with their
-//!   certificate in the file; where it cannot be written, the formula goes
-//!   on to the engine.
+//! - With a proof asked for, the Cook prover, linmod and sim answer UNSAT
+//!   only with the whole certificate in the file.  Where the file cannot be
+//!   created (a missing directory) or written (no space), the formula goes
+//!   on to the engine.  The XOR stage's test is in `xor_stage_handoff.rs`.
 //! - With `--no-sim-unsat`, a circuit that sim refutes goes on to the
 //!   engine.  Every run of the solver here stops there
 //!   (`--stop-at-fallthrough`), so no engine runs.
@@ -24,17 +25,45 @@ use and_i_try::hydra_star::{linmod, linmod_pbp, model_satisfies};
 
 /// stdout and stderr of `hydra_star_satsuma ARGS` on `cnf`.
 fn star(cnf: &str, args: &[&str]) -> (String, String) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_hydra_star_satsuma"))
-        .args(["-t", "60", "--stop-at-fallthrough"])
+    run_star(cnf, args, false)
+}
+
+/// The same with no space for files: every write to a regular file fails.
+fn star_without_space(cnf: &str, args: &[&str]) -> (String, String) {
+    run_star(cnf, args, true)
+}
+
+fn run_star(cnf: &str, args: &[&str], no_space: bool) -> (String, String) {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_hydra_star_satsuma"));
+    cmd.args(["-t", "60", "--stop-at-fallthrough"])
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
+        .stderr(Stdio::piped());
+    if no_space {
+        without_space(&mut cmd);
+    }
+    let mut child = cmd.spawn().unwrap();
     child.stdin.take().unwrap().write_all(cnf.as_bytes()).unwrap();
     let out = child.wait_with_output().unwrap();
     (String::from_utf8_lossy(&out.stdout).into_owned(), String::from_utf8_lossy(&out.stderr).into_owned())
+}
+
+/// Makes every write of `cmd`'s process to a regular file fail, as on a full
+/// disk.  The limit on the size of a file is 0, and SIGXFSZ, which would end
+/// the process at the first write over the limit, is ignored, so the write
+/// fails with EFBIG.  A file can still be created, and pipes still work.
+fn without_space(cmd: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    // SAFETY: between fork and exec the closure makes two system calls and
+    // allocates nothing.
+    unsafe {
+        cmd.pre_exec(|| {
+            libc::signal(libc::SIGXFSZ, libc::SIG_IGN);
+            let zero = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+            if libc::setrlimit(libc::RLIMIT_FSIZE, &zero) == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+        });
+    }
 }
 
 /// `veripb` on the PATH or in ~/.cargo/bin, where tools/gbd/check_certs.py
@@ -147,8 +176,9 @@ fn linmod_refutes_without_at_most_one_clauses_with_a_veripb_proof() {
 
 /// With a proof asked for, linmod answers UNSAT only with its certificate.
 /// Where the proof file cannot be created, here because its directory is
-/// missing, linmod gives no verdict and the formula goes on to the engine.
-/// Without a proof asked for, linmod answers.
+/// missing, or written, here because there is no space, linmod gives no
+/// verdict and the formula goes on to the engine.  Without a proof asked
+/// for, linmod answers.
 #[test]
 fn linmod_unsat_needs_its_certificate_when_a_proof_is_asked_for() {
     let dir = scratch("linmod-no-proof");
@@ -162,6 +192,14 @@ fn linmod_unsat_needs_its_certificate_when_a_proof_is_asked_for() {
     assert!(err.contains("cannot create the proof file") && err.contains("no proof could be written; no verdict"), "{err}");
     assert!(err.contains("engine hand-off at") && err.contains("fall-through: stopping before the engine"), "{err}");
     assert!(!err.contains("prover=linmod") && !err.contains("proof-format="), "{err}");
+
+    // no space: the file is created and gets no byte; the same
+    let proof = dir.join("p.pbp");
+    let (out, err) = star_without_space(&cnf, &["--linmod", "--proof", proof.to_str().unwrap()]);
+    assert!(out.contains("s UNKNOWN") && !out.contains("s UNSATISFIABLE"), "{name}: {out}\n{err}");
+    assert!(err.contains("no proof could be written; no verdict") && err.contains("engine hand-off at"), "{err}");
+    assert!(!err.contains("prover=linmod") && !err.contains("proof-format="), "{err}");
+    assert!(!proof.exists(), "linmod leaves no part of a proof");
 
     // no proof asked for: linmod answers
     let (out, err) = star(&cnf, &["--linmod"]);
@@ -398,8 +436,9 @@ fn no_sim_unsat_hands_a_refuted_circuit_to_the_engine() {
 
 /// With a proof asked for, sim answers UNSAT only with its ESIM certificate.
 /// Where the proof file cannot be created, here because its directory is
-/// missing, sim gives no verdict at the hand-off and the formula goes on to
-/// the engine.  Without a proof asked for, sim answers.
+/// missing, or written, here because there is no space, sim gives no verdict
+/// at the hand-off and the formula goes on to the engine.  Without a proof
+/// asked for, sim answers.
 #[test]
 fn sim_unsat_needs_its_certificate_when_a_proof_is_asked_for() {
     let dir = scratch("sim-no-proof");
@@ -415,9 +454,76 @@ fn sim_unsat_needs_its_certificate_when_a_proof_is_asked_for() {
     assert!(!err.contains("prover=sim") && !err.contains("proof-format="), "{err}");
     assert!(!missing.exists());
 
+    // no space: the file is created and gets no byte; the same
+    let proof = dir.join("miter.esim");
+    let (out, err) = star_without_space(&cnf, &["--sim", "--proof", proof.to_str().unwrap()]);
+    assert!(out.contains("s UNKNOWN") && !out.contains("s UNSATISFIABLE"), "{out}\n{err}");
+    assert!(err.contains("sim: unsatisfiable, but no proof could be written; no verdict") && err.contains("engine hand-off at"), "{err}");
+    assert!(!err.contains("prover=sim") && !err.contains("proof-format="), "{err}");
+    assert!(!proof.exists(), "sim leaves no part of a proof");
+
     // no proof asked for: sim answers
     let (out, err) = star(&cnf, &["--sim"]);
     assert!(out.contains("s UNSATISFIABLE"), "{out}\n{err}");
     assert!(err.contains("prover=sim") && err.contains("proof-format=none"), "{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The pigeonhole formula of n pigeons and n - 1 holes: each pigeon in a
+/// hole, and no hole with two pigeons.  The Cook prover refutes it.
+fn pigeonhole(n: usize) -> String {
+    let m = n - 1;
+    let v = |i: usize, j: usize| (i * m + j + 1) as i32;
+    let mut cls: Vec<Vec<i32>> = (0..n).map(|i| (0..m).map(|j| v(i, j)).collect()).collect();
+    for j in 0..m {
+        for i in 0..n {
+            for k in i + 1..n {
+                cls.push(vec![-v(i, j), -v(k, j)]);
+            }
+        }
+    }
+    dimacs(n * m, &cls)
+}
+
+/// With a proof asked for, the Cook prover answers UNSAT only with the whole
+/// proof in the file.  Where the file cannot be created (a missing directory)
+/// or written (no space), the prover gives no verdict and the formula goes on
+/// to the engine.  Until 5 December the run then ended with exit code 2 and
+/// no answer, or, with no space, answered UNSAT with an empty proof file.
+/// Without a proof asked for, the prover answers.
+#[test]
+fn cook_unsat_needs_its_whole_proof_when_one_is_asked_for() {
+    let dir = scratch("cook");
+    let cnf = pigeonhole(4);
+    let proof = dir.join("php.pbp");
+
+    // the proof is written: UNSAT, and VeriPB accepts the proof where it is installed
+    let (out, err) = star(&cnf, &["--cook", "--proof", proof.to_str().unwrap()]);
+    assert!(out.contains("s UNSATISFIABLE"), "{out}\n{err}");
+    assert!(err.contains("prover=cook") && err.contains("proof-format=pbp"), "{err}");
+    if let Some(veripb) = veripb() {
+        let cnf_path = dir.join("php.cnf");
+        std::fs::write(&cnf_path, &cnf).unwrap();
+        let (ok, said) = verified(&veripb, &cnf_path, &proof);
+        assert!(ok, "{said}");
+    }
+
+    // a missing directory, and no space: no verdict, and the run reaches the engine
+    let missing = dir.join("missing").join("php.pbp");
+    for (what, cause, (out, err)) in [
+        ("missing directory", "cannot create proof", star(&cnf, &["--cook", "--proof", missing.to_str().unwrap()])),
+        ("no space", "cook-pbp emission failed", star_without_space(&cnf, &["--cook", "--proof", proof.to_str().unwrap()])),
+    ] {
+        assert!(out.contains("s UNKNOWN") && !out.contains("s UNSATISFIABLE"), "{what}: {out}\n{err}");
+        assert!(err.contains(cause), "{what}: {err}");
+        assert!(err.contains("cook: unsatisfiable, but no proof could be written; no verdict"), "{what}: {err}");
+        assert!(err.contains("engine hand-off at") && err.contains("fall-through: stopping before the engine"), "{what}: {err}");
+        assert!(!err.contains("prover=cook") && !err.contains("proof-format="), "{what}: {err}");
+    }
+    assert!(!proof.exists() && !missing.exists(), "the prover leaves no part of a proof");
+
+    // no proof asked for: the prover answers
+    let (out, err) = star(&cnf, &["--cook"]);
+    assert!(out.contains("s UNSATISFIABLE") && err.contains("prover=cook"), "{out}\n{err}");
     let _ = std::fs::remove_dir_all(&dir);
 }

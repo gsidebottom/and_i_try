@@ -48,8 +48,17 @@ a refutation, and `none` when an UNSAT answer has no certificate.
 | `--sim` | a circuit with few inputs | exhaustive simulation, 64 patterns a word | model | ESIM |
 
 The first four are the stages of `hydra_circuit_satsuma`. They run from
-`sat`'s pipeline and are unchanged apart from their switches. The last two
-are in `src/hydra_star/` and run first.
+`sat`'s pipeline and are unchanged apart from their switches and one change
+of 5 December, which `hydra_circuit_satsuma` has too. With a proof asked
+for, the Cook prover and the XOR stage answer UNSAT only once the whole
+proof is in the file. Where the file cannot be created or written, they
+remove it and give no verdict, and the formula goes on to the later tactics
+and the engine. Until then, the Cook prover ended the run with no answer
+where the file could not be created. Where the last bytes could not be
+written, both answered UNSAT with a short or empty file: their writers did
+not flush. The circuit stage still answers UNSAT, with a warning, when its
+certificate cannot be written. The last two are in `src/hydra_star/` and
+run first.
 
 ### Detection: one pass
 

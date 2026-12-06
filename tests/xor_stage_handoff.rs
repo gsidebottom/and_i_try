@@ -1,7 +1,8 @@
 //! hydra_circuit_satsuma's XOR stage, with a proof asked for, answers UNSAT
-//! only with its certificate.  Where the proof writer declines, here because
-//! the proof file cannot be created, the formula goes on to the engine; the
-//! run stops there (--stop-at-fallthrough), so no engine runs.
+//! only with its whole certificate in the file.  Where the proof writer
+//! declines, here because the proof file cannot be created or written, the
+//! formula goes on to the engine; the run stops there (--stop-at-fallthrough),
+//! so no engine runs.
 
 use std::io::Write;
 use std::path::Path;
@@ -12,12 +13,41 @@ use std::process::{Command, Stdio};
 const CNF: &str = "p cnf 3 8\n1 2 3 0\n1 -2 -3 0\n-1 2 -3 0\n-1 -2 3 0\n\
                    -1 -2 -3 0\n-1 2 3 0\n1 -2 3 0\n1 2 -3 0\n";
 
+/// Makes every write of `cmd`'s process to a regular file fail, as on a full
+/// disk.  The limit on the size of a file is 0, and SIGXFSZ, which would end
+/// the process at the first write over the limit, is ignored, so the write
+/// fails with EFBIG.  A file can still be created, and pipes still work.
+fn without_space(cmd: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    // SAFETY: between fork and exec the closure makes two system calls and
+    // allocates nothing.
+    unsafe {
+        cmd.pre_exec(|| {
+            libc::signal(libc::SIGXFSZ, libc::SIG_IGN);
+            let zero = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+            if libc::setrlimit(libc::RLIMIT_FSIZE, &zero) == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+        });
+    }
+}
+
 /// stdout and stderr of `sat -b hydra_circuit_satsuma` on CNF.
 fn sat(proof: Option<&Path>) -> (String, String) {
+    run(proof, false)
+}
+
+/// The same with no space for files.
+fn sat_without_space(proof: &Path) -> (String, String) {
+    run(Some(proof), true)
+}
+
+fn run(proof: Option<&Path>, no_space: bool) -> (String, String) {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_sat"));
     cmd.args(["-b", "hydra_circuit_satsuma", "-t", "60", "--stop-at-fallthrough"]);
     if let Some(p) = proof {
         cmd.arg("--proof").arg(p);
+    }
+    if no_space {
+        without_space(&mut cmd);
     }
     let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     child.stdin.take().unwrap().write_all(CNF.as_bytes()).unwrap();
@@ -37,12 +67,21 @@ fn xor_unsat_needs_its_certificate_when_a_proof_is_asked_for() {
     assert!(err.contains("prover=xor") && err.contains("proof-format=pbp"), "{err}");
     assert!(std::fs::metadata(&proof).map(|m| m.len() > 0).unwrap_or(false));
 
-    // It cannot: no verdict, and the formula goes on to the engine.
-    let (out, err) = sat(Some(&dir.join("missing").join("p.pbp")));
-    assert!(out.contains("s UNKNOWN") && !out.contains("s UNSATISFIABLE"), "{out}\n{err}");
-    assert!(err.contains("no proof could be written; no verdict"), "{err}");
-    assert!(err.contains("fall-through: stopping before the engine"), "{err}");
-    assert!(!err.contains("prover=xor") && !err.contains("proof-format=none"), "{err}");
+    // It cannot, because the directory is missing or because there is no
+    // space: no verdict, and the formula goes on to the engine.  Without
+    // space the file is created and gets no byte; until 5 December the stage
+    // then answered UNSAT with proof-format=pbp and an empty file.
+    let missing = dir.join("missing").join("p.pbp");
+    for (what, cause, (out, err)) in [
+        ("missing directory", "cannot create proof", sat(Some(&missing))),
+        ("no space", "parity proof emission failed", sat_without_space(&proof)),
+    ] {
+        assert!(out.contains("s UNKNOWN") && !out.contains("s UNSATISFIABLE"), "{what}: {out}\n{err}");
+        assert!(err.contains(cause) && err.contains("no proof could be written; no verdict"), "{what}: {err}");
+        assert!(err.contains("fall-through: stopping before the engine"), "{what}: {err}");
+        assert!(!err.contains("prover=xor") && !err.contains("proof-format="), "{what}: {err}");
+    }
+    assert!(!proof.exists(), "the stage leaves no part of a proof");
 
     // No proof asked for: the stage answers.
     let (out, err) = sat(None);

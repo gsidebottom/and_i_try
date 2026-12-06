@@ -207,6 +207,8 @@ The tactics run in this order: linmod, sim, then the four tactics of
 \item If a tactic finds a model, the run stops with the answer SAT.
 \item If linmod, the Cook prover, the XOR stage or the circuit stage
   finds a refutation, the run stops with the certificate of that tactic.
+  linmod, the Cook prover and the XOR stage give no answer if the solver
+  cannot write the file of the proof. Then the later tactics run.
 \item If sim finds a refutation, the solver \emph{holds} the refutation,
   and the later tactics run. If none of them gives an answer, the solver
   gives the answer UNSAT with the ESIM certificate. It does not send the

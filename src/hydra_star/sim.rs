@@ -53,11 +53,31 @@
 //! verified with Verus) verify the justifications and re-run the sweep; the
 //! solver runs the Verus one's tests that need no sweep before it holds a
 //! certificate ([`EsimCert::check_static`]).
+//!
+//! On macOS the sweep can run on the GPU instead ([`SimOptions::gpu`], the
+//! solver's `--sim-gpu`; `sim_gpu.rs`).  Everything else is the same: the
+//! model is evaluated again here and checked by the caller, and an
+//! exhausted GPU sweep has the same certificate as a CPU sweep.
 
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
+
+#[cfg(target_os = "macos")]
+#[path = "sim_gpu.rs"]
+mod gpu;
+
+/// Which kernel sweeps on the GPU (`sim_gpu.rs`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GpuKernel {
+    /// One kernel for every circuit: it reads the steps and checks from
+    /// buffers and keeps the signals' values in device memory.
+    Interpreted,
+    /// A kernel generated for the circuit and compiled when the sweep
+    /// starts: each step a line of code, the values in registers.
+    Compiled,
+}
 
 #[derive(Clone, Debug)]
 pub struct SimOptions {
@@ -79,11 +99,24 @@ pub struct SimOptions {
     /// is most of the sweep, whatever the block takes.
     pub row_log2: usize,
     pub block_bytes: usize,
+    /// Sweep on the GPU with this kernel (macOS only) in place of the CPU
+    /// threads.  Where the GPU sweep cannot run, the CPU sweeps if the
+    /// sweep is within `max_work`, and [`SimStats::gpu`] says why.
+    pub gpu: Option<GpuKernel>,
+    /// The most word operations a GPU sweep may cost.  The GPU evaluates
+    /// every step and check on every word, so its count is
+    /// [`SimStats::full_work`], in words of 64 patterns.
+    pub max_gpu_work: f64,
+    /// With `gpu`: the GPU sweeps only where that is estimated to be faster
+    /// than the CPU's sweep.  False: the GPU sweeps whatever the work.  See
+    /// [`gpu_is_faster`].
+    pub gpu_only_if_faster: bool,
 }
 
 impl Default for SimOptions {
     fn default() -> Self {
-        SimOptions { max_inputs: 40, max_work: 1.0e12, threads: 1, deadline: None, row_log2: 7, block_bytes: 4 << 20 }
+        SimOptions { max_inputs: 40, max_work: 1.0e12, threads: 1, deadline: None, row_log2: 7, block_bytes: 4 << 20, gpu: None,
+                     max_gpu_work: 1.0e14, gpu_only_if_faster: true }
     }
 }
 
@@ -110,6 +143,9 @@ pub struct SimStats {
     /// Words in a row: a signal's values on the patterns of a block.
     pub row_words: usize,
     pub seconds: f64,
+    /// With [`SimOptions::gpu`]: the device, the kernel and its times, or
+    /// why the sweep ran on the CPU.
+    pub gpu: Option<String>,
 }
 
 pub enum Sim {
@@ -940,6 +976,21 @@ impl Sweep {
     }
 }
 
+/// Whether the GPU's sweep is estimated to end before the CPU's: the CPU's
+/// time from `work`, its word operations, at 4e9 a second a thread; the
+/// GPU's from its start, 0.05 s and 0.15 ms a step or check to generate and
+/// compile the kernel.  The GPU's sweep itself is left out: it is 7 to 100
+/// times faster than one thread where the start matters at all.  Measured on
+/// an Apple M4 Pro on 6 December (`doc/hydra_star.md`): the kernel of
+/// 3,051 steps and checks started in 0.35 s, of 30,491 in 2.7 s and of
+/// 69,510 in 10.8 s, where one thread swept those circuits in 11.1 s,
+/// 0.23 s and 0.18 s.
+fn gpu_is_faster(work: f64, threads: usize, steps_and_checks: usize) -> (bool, f64, f64) {
+    let cpu = work / (4.0e9 * threads.max(1) as f64);
+    let gpu = 0.05 + 1.5e-4 * steps_and_checks as f64;
+    (gpu < cpu, cpu, gpu)
+}
+
 /// A thread's rows: every signal's values on the patterns of the block it is at.
 struct SweepState<'a> {
     sw: &'a Sweep,
@@ -1463,8 +1514,22 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
     stats.full_work = full_work;
     stats.work = sweep.work(threads);
     stats.row_words = w;
-    if stats.work > opt.max_work {
-        return Sim::NotApplicable(format!("{:.3e} word operations, too many for the work limit of {:.3e}", stats.work, opt.max_work));
+    // the GPU's sweep is every step and check on every word, within a limit of its own
+    let (faster, cpu_s, gpu_s) = gpu_is_faster(stats.work, threads, sweep.steps.len() + sweep.checks.len());
+    let kernel = opt.gpu.filter(|_| full_work <= opt.max_gpu_work && (faster || !opt.gpu_only_if_faster));
+    if kernel.is_none() && stats.work > opt.max_work {
+        return Sim::NotApplicable(match opt.gpu {
+            None => format!("{:.3e} word operations, too many for the work limit of {:.3e}", stats.work, opt.max_work),
+            Some(_) => format!("{:.3e} word operations, and {:.3e} on the GPU, too many for the work limits of {:.3e} and {:.3e}",
+                               stats.work, full_work, opt.max_work, opt.max_gpu_work),
+        });
+    }
+    if opt.gpu.is_some() && kernel.is_none() {
+        stats.gpu = Some(if full_work > opt.max_gpu_work {
+            format!("{:.3e} word operations on the GPU, over its work limit of {:.3e}; the CPU sweeps", full_work, opt.max_gpu_work)
+        } else {
+            format!("the CPU's sweep, about {:.2}s, is shorter than the GPU's start, about {:.2}s; the CPU sweeps", cpu_s, gpu_s)
+        });
     }
     let nchunks = sweep.chunks();
     let found = AtomicBool::new(false);
@@ -1472,6 +1537,32 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
     let answer = AtomicU64::new(0);
     let next = AtomicU64::new(0);
     let tested = AtomicU64::new(0);
+    // the GPU's sweep where it is asked for: (a pattern that passes, out of time, patterns tested, note)
+    #[cfg(target_os = "macos")]
+    let on_gpu = kernel.map(|k| gpu::sweep(&sweep, k, opt.deadline, false, gpu::DISPATCH_WORDS).map(|g| (g.found, g.timed_out, g.tested, g.note)));
+    #[cfg(not(target_os = "macos"))]
+    let on_gpu = kernel.map(|_| Err::<(Option<u64>, bool, f64, String), String>("no GPU sweep on this platform".into()));
+    let on_gpu = match on_gpu {
+        Some(Ok((pat, out_of_time, patterns, note))) => {
+            if let Some(p) = pat {
+                answer.store(p, Ordering::Relaxed);
+                found.store(true, Ordering::Relaxed);
+            }
+            timed_out.store(out_of_time, Ordering::Relaxed);
+            stats.gpu = Some(note);
+            Some(patterns)
+        }
+        Some(Err(why)) => {
+            if stats.work > opt.max_work {
+                return Sim::NotApplicable(format!("no GPU sweep ({}), and {:.3e} word operations, too many for the work limit of {:.3e}",
+                                                  why, stats.work, opt.max_work));
+            }
+            stats.gpu = Some(format!("no GPU sweep ({}); the CPU sweeps", why));
+            None
+        }
+        None => None,
+    };
+    if on_gpu.is_none() {
     std::thread::scope(|sc| {
         for _ in 0..threads {
             let sweep = &sweep;
@@ -1519,7 +1610,8 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
             });
         }
     });
-    stats.tested = (tested.load(Ordering::Relaxed) as f64 * (w as f64) * 64.0).min(stats.patterns);
+    }
+    stats.tested = on_gpu.unwrap_or(tested.load(Ordering::Relaxed) as f64 * (w as f64) * 64.0).min(stats.patterns);
     stats.seconds = t0.elapsed().as_secs_f64();
     if !found.load(Ordering::Relaxed) {
         if timed_out.load(Ordering::Relaxed) {
@@ -2251,6 +2343,108 @@ mod tests {
                 Sim::Exhausted { stats: again, .. } => assert!(swept && again.work == stats.work),
                 Sim::NotApplicable(why) => assert!(!swept && why.contains("work limit"), "{why}"),
                 _ => panic!("expected exhaustion or a decline"),
+            }
+        }
+    }
+
+    /// Every pattern of random circuits passes on the GPU, with either
+    /// kernel, exactly where a scalar evaluation passes it, and each input
+    /// pattern is at one place.  Up to 12 inputs, in one dispatch, and in
+    /// dispatches of 4 words.  Without the masks the sweep stops at a
+    /// pattern that passes, or says none does.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_gpu_kernels_pass_the_patterns_that_pass() {
+        let mut rng = Rng(0x2545_F491_4F6C_DD1D);
+        for trial in 0..32 {
+            let n = [0, 1, 4, 5, 6, 7, 9, 12][trial % 8];
+            let (g, c) = (20 + rng.below(60), rng.below(5));
+            let parts = random_parts(&mut rng, n, g, c);
+            let sw = parts.sweep(if n >= 7 { 1 } else { 0 }, 10, usize::MAX);
+            for (kernel, max_words) in [(GpuKernel::Interpreted, gpu::DISPATCH_WORDS), (GpuKernel::Compiled, gpu::DISPATCH_WORDS),
+                                        (GpuKernel::Interpreted, 4), (GpuKernel::Compiled, 4)] {
+                let r = match gpu::sweep(&sw, kernel, None, true, max_words) {
+                    Ok(r) => r,
+                    Err(why) if why == "no Metal device" => {
+                        eprintln!("no Metal device: the GPU is not tested");
+                        return;
+                    }
+                    Err(why) => panic!("trial {trial} {kernel:?}: {why}"),
+                };
+                let lb = r.lane_bits;
+                let mut seen = vec![false; 1 << n];
+                let mut passing = 0;
+                for (w, &m) in r.masks.as_ref().unwrap().iter().enumerate() {
+                    for bit in 0..1u64 << lb {
+                        let p = (w as u64) << lb | bit;
+                        let pass = m >> bit & 1 == 1;
+                        if p >= 1 << n {
+                            assert!(!pass, "a pattern that is not an input pattern passes");
+                            continue;
+                        }
+                        let pat = gpu::caller_pattern(&sw, p);
+                        assert!(!std::mem::replace(&mut seen[pat as usize], true));
+                        assert_eq!(pass, parts.passes(&parts.values(pat)), "trial {trial} {kernel:?} pattern {pat:#x}");
+                        passing += pass as usize;
+                    }
+                }
+                assert!(seen.iter().all(|&b| b));
+                assert!(c > 0 || passing == 1 << n);
+                let first = gpu::sweep(&sw, kernel, None, false, max_words).unwrap();
+                assert!(!first.timed_out && first.masks.is_none());
+                match first.found {
+                    Some(pat) => assert!(parts.passes(&parts.values(pat)), "trial {trial} {kernel:?} pattern {pat:#x}"),
+                    None => assert_eq!(passing, 0, "trial {trial} {kernel:?}"),
+                }
+            }
+        }
+    }
+
+    /// With `gpu_only_if_faster`, a sweep that one thread makes faster than
+    /// the GPU starts is made on the CPU, and the note says so.
+    #[test]
+    fn a_small_sweep_stays_on_the_cpu() {
+        let (nv, cls, want) = planted(0x2AAAA, &[]);
+        match solve(nv, &cls, &SimOptions { gpu: Some(GpuKernel::Compiled), ..SimOptions::default() }) {
+            Sim::Sat { model, stats } => {
+                assert!(model == want);
+                assert!(stats.gpu.as_deref().is_some_and(|g| g.contains("shorter than the GPU's start")), "{:?}", stats.gpu);
+            }
+            _ => panic!("expected SAT"),
+        }
+        assert!(gpu_is_faster(5.7e10, 1, 3051).0 && !gpu_is_faster(2.3e8, 1, 922).0 && !gpu_is_faster(3.7e7, 1, 69510).0);
+    }
+
+    /// Through `solve`: the GPU sweep finds the one model wherever it is, and
+    /// where there is none it gives the CPU sweep's certificate.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_gpu_sweep_finds_the_model_or_gives_the_cpus_certificate() {
+        let on_gpu = |stats: &SimStats| stats.gpu.as_deref().is_some_and(|g| g.starts_with("GPU "));
+        for kernel in [GpuKernel::Interpreted, GpuKernel::Compiled] {
+            let opt = SimOptions { gpu: Some(kernel), gpu_only_if_faster: false, ..SimOptions::default() };
+            for target in [0u32, (1 << 18) - 1, 1 << 17, 0x2AAAA, 0x1_2F85] {
+                let (nv, cls, want) = planted(target, &[]);
+                match solve(nv, &cls, &opt) {
+                    Sim::Sat { model, stats } => {
+                        if stats.gpu.as_deref() == Some("no GPU sweep (no Metal device); the CPU sweeps") {
+                            eprintln!("no Metal device: the GPU is not tested");
+                            return;
+                        }
+                        assert!(on_gpu(&stats), "{:?}", stats.gpu);
+                        assert!(model == want, "{kernel:?} target {target:#x}");
+                    }
+                    _ => panic!("expected SAT"),
+                }
+            }
+            let (nv, cls, _) = planted(0x1_2F85, &[7]);
+            match (solve(nv, &cls, &SimOptions::default()), solve(nv, &cls, &opt)) {
+                (Sim::Exhausted { cert: on_cpu, stats: cpu }, Sim::Exhausted { cert, stats }) => {
+                    assert!(cpu.gpu.is_none() && on_gpu(&stats), "{:?}", stats.gpu);
+                    assert_eq!(stats.tested, stats.patterns);
+                    assert!(cert == on_cpu);
+                }
+                _ => panic!("expected exhaustion"),
             }
         }
     }

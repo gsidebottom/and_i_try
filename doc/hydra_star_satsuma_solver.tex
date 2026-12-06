@@ -122,9 +122,13 @@ tactic has a switch. The two new tactics are:
 \item \emph{linmod} finds linear equations modulo a prime in the clauses.
   It solves the equations by Gaussian elimination.
 \item \emph{sim} finds a circuit with a maximum of 40 inputs in the
-  clauses. It simulates the circuit on every input pattern, 64 patterns
-  for each machine word. This simulation of all the patterns is a
-  \emph{sweep}.
+  clauses. Each variable of the circuit is a function of the input
+  \emph{pattern}, which gives a value $x_i$ to each input $i$. The
+  \emph{bit table} of a variable gives this function by lookup. Bit $N$ of
+  the table is the value of the variable under the pattern with the number
+  $N = \sum_i x_i 2^i$. sim packs each bit table into 64-bit machine words.
+  It calculates the bit tables of all the variables, and this calculation
+  is a \emph{sweep}.
 \end{itemize}
 
 When a tactic finds a model, the solver makes sure that the model
@@ -352,19 +356,42 @@ all the patterns gives the answer for the formula.
 
 To \emph{simulate} the circuit on a pattern is to calculate the output of
 every gate from the input values of the pattern. The name of the tactic,
-sim, is short for simulation. The tactic does three steps:
+sim, is short for simulation.
+
+Under each pattern, each variable has one value. Thus each variable is a
+function from the patterns to the values 0 and 1. A table can give this
+function, with the number of a pattern as the index. The tactic numbers
+the inputs from 0 to $n - 1$. If input $i$ has the value $x_i$ in a
+pattern, the number of the pattern is
+\begin{equation}
+  N = \sum_{i=0}^{n-1} x_i \, 2^i .
+  \label{eq:pattern}
+\end{equation}
+\noindent The \emph{bit table} of a variable has $2^n$ bits, and bit $N$
+is the value of the variable under pattern~$N$.
+
+The tactic packs each bit table into 64-bit machine words. Word $j$ holds
+bits $64j$ to $64j + 63$ of the table, which are the values of the
+variable under 64 patterns. The bit table of a gate comes from the bit
+tables of its arguments, one word at a time. For an AND gate, word $j$ of
+the table is the AND of word $j$ of the tables of its two arguments. Thus
+one machine operation gives the value of the AND gate under 64 patterns.
+
+The tactic does three steps:
 
 \begin{enumerate}[itemsep=2pt,topsep=3pt]
 \item It finds the gates in the clauses.
 \item It finds the inputs.
-\item It simulates the circuit on every pattern, 64 patterns for each
-  machine word.
+\item It calculates the bit table of every variable. This calculation is
+  the \emph{sweep}.
 \end{enumerate}
 
-\noindent The simulation of a circuit on every pattern is
-\emph{exhaustive simulation}. The certificate format ESIM has its name
-from these two words. This subsection first shows the tactic on a formula
-of 20 clauses. Then it describes each step in full.
+\noindent The sweep simulates the circuit on every pattern. This
+simulation is \emph{exhaustive simulation}, and the certificate format
+ESIM has its name from these two words. With 40 inputs, a bit table has
+$2^{40}$ bits. Thus the sweep keeps only a small part of each table at a
+time. This subsection first shows the tactic on a formula of 20 clauses.
+Then it describes each step in full.
 
 \paragraph{A worked example.}
 Figure~\ref{fig:miter} shows two circuits with the inputs $a$, $b$ and
@@ -492,12 +519,11 @@ tactic evaluates the gates in the opposite order. No gate defines $a$,
 $b$ or $c$, thus these variables are the inputs. Clause 20 is not a
 clause of a gate: it is the one constraint.
 
-\emph{Sweep.} Three inputs give 8 patterns. Each pattern has a number:
-$a$ is bit 0 of the number, $b$ is bit 1 and $c$ is bit 2. The tactic
-keeps one machine word for each variable. Bit $i$ of the word is the
-value of the variable under pattern $i$. A gate is then one operation on
-words, which calculates the output of the gate under all 8 patterns at
-the same time:
+\emph{Sweep.} The tactic numbers the inputs $a$, $b$ and $c$ as inputs
+0, 1 and 2. By~(\ref{eq:pattern}), the number of a pattern is
+$a + 2b + 4c$, and each bit table has 8 bits. One machine word holds each
+bit table. The bit table of a gate is then one operation on the words of
+its arguments:
 
 \begin{center}
 \small
@@ -982,14 +1008,15 @@ not include:
 own input pattern.
 
 \paragraph{The sweep.}
-The sweep keeps words of 64 bits for each variable. Bit $i$ of a word is
-the value of the variable under pattern $i$ of 64 patterns. Six inputs
-have the constant words \texttt{AAAA\ldots}, \texttt{CCCC\ldots},
-\texttt{F0F0\ldots}, \texttt{FF00\ldots}, \texttt{FFFF0000\ldots} and
-\texttt{FFFFFFFF00000000}. The bits of these words go through the 64
-combinations of six values. In the example, the words \texttt{AA},
-\texttt{CC}, \texttt{F0} go through 8 combinations in the same way. Each
-other input is all zeros or all ones in a word.
+Word $j$ of a bit table holds the bits $64j$ to $64j + 63$. Inputs 0 to 5
+are bits 0 to 5 of the number of a pattern~(\ref{eq:pattern}). Thus their
+values change inside a word, and the bit table of each of them repeats one
+constant word. For inputs 0 to 5, these words are \texttt{AAAA\ldots},
+\texttt{CCCC\ldots}, \texttt{F0F0\ldots}, \texttt{FF00\ldots},
+\texttt{FFFF0000\ldots} and \texttt{FFFFFFFF00000000}, like the words
+\texttt{AA}, \texttt{CC} and \texttt{F0} of the example. Each other input
+is a higher bit of the number. Its value does not change inside a word,
+and each of its words is all zeros or all ones.
 
 An XOR gate or an AND/OR gate is a maximum of four machine operations on
 full words. A table gate is a tree of selections between two words: 7
@@ -1003,7 +1030,7 @@ $i$ passes. If the mask is not 0, the sweep stops.
   \draw[line width=0.5pt] (0,0) rectangle (6.6,0.6);
   \draw[line width=0.5pt] (6.6,0) rectangle (9.6,0.6);
   \draw[line width=0.5pt] (9.6,0) rectangle (12.6,0.6);
-  \node at (3.3,0.3) {block number};
+  \node at (3.3,0.3) {block};
   \node at (8.1,0.3) {word in the block};
   \node at (11.1,0.3) {bit in the word};
   \node[above, font=\footnotesize] at (0.45,0.6) {bit $n - 1$};
@@ -1024,8 +1051,8 @@ $64 \times 2^\ell$ patterns.}
 Figure~\ref{fig:blocks} shows the layout of the $2^n$ patterns. The low
 six bits of the number of a pattern are its bit position in a word. The
 next $\ell$ bits select a word in a \emph{block} of $2^\ell$ words. The
-remaining bits are the number of the block. The tactic evaluates one
-block at a time. It evaluates a gate as a loop over the $2^\ell$ words of
+remaining bits identify the block. The tactic evaluates one block at a
+time. It evaluates a gate as a loop over the $2^\ell$ words of
 the gate in the block, which are the \emph{row} of the gate.
 
 A row is 128 words, $\ell = 7$, when the circuit has 13 inputs or more.

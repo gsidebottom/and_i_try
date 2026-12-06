@@ -124,9 +124,9 @@ tactic has a switch. The two new tactics are:
 \item \emph{sim} finds a circuit with a maximum of 40 inputs in the
   clauses. Each variable of the circuit is a function of the input
   \emph{pattern}, which gives a value $x_i$ to each input $i$. The
-  \emph{bit table} of a variable gives this function by lookup. Bit $N$ of
+  \emph{bit table} of a variable gives this function by lookup. Bit $P$ of
   the table is the value of the variable under the pattern with the number
-  $N = \sum_i x_i 2^i$. sim packs each bit table into 64-bit machine words.
+  $P = \sum_i x_i 2^i$. sim packs each bit table into 64-bit machine words.
   It calculates the bit tables of all the variables, and this calculation
   is a \emph{sweep}.
 \end{itemize}
@@ -381,11 +381,11 @@ function, with the number of a pattern as the index. The tactic numbers
 the inputs from 0 to $n - 1$. If input $i$ has the value $x_i$ in a
 pattern, the number of the pattern is
 \begin{equation}
-  N = \sum_{i=0}^{n-1} x_i \, 2^i .
+  P = \sum_{i=0}^{n-1} x_i \, 2^i .
   \label{eq:pattern}
 \end{equation}
-\noindent The \emph{bit table} of a variable has $2^n$ bits, and bit $N$
-is the value of the variable under pattern~$N$.
+\noindent The \emph{bit table} of a variable has $2^n$ bits, and bit $P$
+is the value of the variable under pattern~$P$.
 
 The tactic packs each bit table into 64-bit machine words. Word $j$ holds
 bits $64j$ to $64j + 63$ of the table, which are the values of the

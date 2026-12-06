@@ -6,6 +6,9 @@
 //!   does not need them (`and_i_try::hydra_star::linmod_pbp`, step 3).
 //!   VeriPB checks the proofs when it is installed.  linmod writes LINP only
 //!   on request (`--linmod-proof linp`).
+//! - With a proof asked for, linmod and sim answer UNSAT only with their
+//!   certificate in the file; where it cannot be written, the formula goes
+//!   on to the engine.
 //! - With `--no-sim-unsat`, a circuit that sim refutes goes on to the
 //!   engine.  Every run of the solver here stops there
 //!   (`--stop-at-fallthrough`), so no engine runs.
@@ -390,5 +393,31 @@ fn no_sim_unsat_hands_a_refuted_circuit_to_the_engine() {
     assert!(err.contains("no verdict (--no-sim-unsat)"), "{err}");
     assert!(err.contains("engine hand-off at") && err.contains("fall-through: stopping before the engine"), "{err}");
     assert!(!err.contains("prover=sim") && !err.contains("proof-format=esim"), "{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// With a proof asked for, sim answers UNSAT only with its ESIM certificate.
+/// Where the proof file cannot be created, here because its directory is
+/// missing, sim gives no verdict at the hand-off and the formula goes on to
+/// the engine.  Without a proof asked for, sim answers.
+#[test]
+fn sim_unsat_needs_its_certificate_when_a_proof_is_asked_for() {
+    let dir = scratch("sim-no-proof");
+    let miter = Path::new(env!("CARGO_MANIFEST_DIR")).join("doc/hydra_star_satsuma_solver_examples/miter.cnf");
+    let cnf = std::fs::read_to_string(&miter).unwrap();
+
+    // the proof cannot be written: no verdict, and the run reaches the engine
+    let missing = dir.join("missing").join("miter.esim");
+    let (out, err) = star(&cnf, &["--sim", "--proof", missing.to_str().unwrap()]);
+    assert!(out.contains("s UNKNOWN") && !out.contains("s UNSATISFIABLE"), "{out}\n{err}");
+    assert!(err.contains("cannot create proof") && err.contains("sim: unsatisfiable, but no proof could be written; no verdict"), "{err}");
+    assert!(err.contains("engine hand-off at") && err.contains("fall-through: stopping before the engine"), "{err}");
+    assert!(!err.contains("prover=sim") && !err.contains("proof-format="), "{err}");
+    assert!(!missing.exists());
+
+    // no proof asked for: sim answers
+    let (out, err) = star(&cnf, &["--sim"]);
+    assert!(out.contains("s UNSATISFIABLE"), "{out}\n{err}");
+    assert!(err.contains("prover=sim") && err.contains("proof-format=none"), "{err}");
     let _ = std::fs::remove_dir_all(&dir);
 }

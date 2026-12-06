@@ -158,7 +158,11 @@ ESIM certificate of that: what it took for constants, inputs, gates and
 constraints, each tied to clauses of the formula. The solver does not answer
 at once. It holds the certificate while the tactics whose proofs the
 competition accepts try, and answers UNSAT with it where they decline,
-instead of handing the formula to the engine. `--no-sim-unsat` switches the
+instead of handing the formula to the engine. With a proof asked for, it
+answers only once the certificate is in the file. Where the file cannot be
+created or written, it removes the file, gives no verdict, and the formula
+goes on to the engine, as after linmod and the XOR stage; until 5 December
+it answered UNSAT with `proof-format=none`. `--no-sim-unsat` switches the
 answer off.
 
 The default is one thread, because the competition counts CPU time.

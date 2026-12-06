@@ -210,7 +210,8 @@ The tactics run in this order: linmod, sim, then the four tactics of
 \item If sim finds a refutation, the solver \emph{holds} the refutation,
   and the later tactics run. If none of them gives an answer, the solver
   gives the answer UNSAT with the ESIM certificate. It does not send the
-  formula to the engine.
+  formula to the engine. But if the solver cannot write the file of the
+  certificate, it gives no answer and sends the formula to the engine.
 \item If no tactic gives an answer, the solver sends the formula to
   satsuma-iter+kissat without a change. This report calls such an
   instance a \emph{hand-off}.

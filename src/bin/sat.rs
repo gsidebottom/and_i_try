@@ -4429,7 +4429,11 @@ fn run(star_exe: bool) {
             // Everything before this point (parsing, hydra's stages, the
             // circuit stage) is this backend's prefix; the engine starts here.
             if let Some(cert) = star_held.take() {
-                // No other tactic decided the formula: the sim tactic's answer stands.
+                // No other tactic decided the formula: the sim tactic's answer
+                // stands.  With a proof asked for, the answer needs its ESIM
+                // certificate in the file.  Where the file cannot be created
+                // or written, sim gives no verdict and the formula goes on to
+                // the engine, as after linmod and the XOR stage.
                 let mut written = false;
                 if let Some(out) = args.proof.as_ref() {
                     match std::fs::File::create(out) {
@@ -4440,16 +4444,24 @@ fn run(star_exe: bool) {
                         Err(e) => eprintln!("c ERROR: cannot create proof {}: {}", out.display(), e),
                     }
                 }
-                eprintln!("c {}: prover=sim", bk);
-                eprintln!("c {}: proof-format={}", bk, if written { "esim" } else { "none" });
-                if let (true, Some(out)) = (written, args.proof.as_ref()) {
-                    eprintln!("c {}: wrote ESIM certificate {} ({} inputs, {} gates, {} test clauses)",
-                              bk, out.display(), cert.inputs.len(), cert.gates.len(), cert.tests.len());
+                match (written, args.proof.as_ref()) {
+                    (false, Some(out)) => {
+                        let _ = std::fs::remove_file(out);
+                        eprintln!("c {}: sim: unsatisfiable, but no proof could be written; no verdict", bk);
+                    }
+                    _ => {
+                        eprintln!("c {}: prover=sim", bk);
+                        eprintln!("c {}: proof-format={}", bk, if written { "esim" } else { "none" });
+                        if let (true, Some(out)) = (written, args.proof.as_ref()) {
+                            eprintln!("c {}: wrote ESIM certificate {} ({} inputs, {} gates, {} test clauses)",
+                                      bk, out.display(), cert.inputs.len(), cert.gates.len(), cert.tests.len());
+                        }
+                        verdict_done.store(true, std::sync::atomic::Ordering::Relaxed);
+                        eprintln!("c UNSAT in {:.1}ms", t0.elapsed().as_secs_f64() * 1000.0);
+                        println!("s UNSATISFIABLE");
+                        return;
+                    }
                 }
-                verdict_done.store(true, std::sync::atomic::Ordering::Relaxed);
-                eprintln!("c UNSAT in {:.1}ms", t0.elapsed().as_secs_f64() * 1000.0);
-                println!("s UNSATISFIABLE");
-                return;
             }
             eprintln!("c {}: engine hand-off at {:.1}ms", bk, t0.elapsed().as_secs_f64() * 1000.0);
             if args.stop_at_fallthrough {

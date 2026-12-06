@@ -523,6 +523,206 @@ and with a work limit at, above and just below its count. 17 faults put
 into the sweep, the row rule and the work limit one at a time each fail at
 least one test, in a debug and in a release build.
 
+#### The sweep on the GPU
+
+Since 6 December `--sim-gpu` makes the sweep on the Mac's GPU, with
+Apple's Metal, in place of the CPU threads. The flag is off by default,
+and the CPU sweep is unchanged. The SAT Competition has no GPUs, so the
+flag is for runs on this machine. The code is in
+`src/hydra_star/sim_gpu.rs`.
+
+- A GPU thread takes one word of patterns. A few inputs take their
+  patterns inside the word, and the bits of the word's number give the
+  others. The inputs are in the order of the CPU sweep's plan.
+- The words are in plain binary order, not in Gray code. So every thread
+  evaluates every gate and constraint on its word, and the GPU's work is
+  `full_work`, not the work of the sweep from block to block.
+- A pattern that passes goes back to the CPU. The CPU evaluates the
+  circuit on it again, and the solver checks the model against every
+  clause, as after a CPU sweep.
+- When no pattern passes, the solver writes the same ESIM certificate as
+  after a CPU sweep: the certificate does not depend on the sweep. The two
+  checkers are unchanged and run on the CPU.
+- Every command buffer must complete without an error, and every
+  threadgroup counts itself. A sweep that dispatched fewer words, or
+  counted fewer threadgroups, than its patterns need is an error, not an
+  exhaustion. After an error the CPU sweeps, within the CPU's work limit.
+- The code calls the Objective-C runtime from Rust (`objc_msgSend`), so
+  the package has no new dependency. On other systems `--sim-gpu` logs
+  that there is no GPU sweep, and the CPU sweeps.
+
+##### Two kernels
+
+The plan was to try a simple kernel first, then a kernel for each circuit.
+
+- The interpreted kernel is one program for every circuit. It reads the
+  gates and constraints from buffers and keeps every signal's value in
+  device memory, a row for each signal. The threads of a SIMD group read
+  consecutive words. A word is 64 patterns.
+- The compiled kernel is Metal source that the solver generates for the
+  circuit and compiles when the sweep starts. Each gate is a line of code
+  and each signal a local variable, so the values stay in registers. A
+  word is 32 patterns: the GPU's registers and integer operations are 32
+  bits wide.
+
+The traffic to device memory limits the interpreted kernel. On the seven
+refutations below it sweeps at 0.6 to 2.4 times the speed of one CPU
+thread. There the compiled kernel's sweep is 46 to 95 times faster than
+the interpreted kernel's, 81 times at the median. `--sim-gpu` uses the
+compiled kernel. The interpreted kernel stays as the first version and as
+a second evaluation in the tests.
+
+In the compiled kernel the constraints come first. Each constraint comes
+right after the gates it reads, the constraints with the fewest gates
+first. A SIMD group stops after a constraint when none of its patterns
+passes, if a tenth of the gates or more remain. Against the plan's order
+with no stop, in a trial build (two rounds each, which agree within 3% on
+the sweeps of 0.1 s or more):
+
+| sweep | GPU s, the plan's order | GPU s, constraints first | ratio |
+|---|---|---|---|
+| quad_res_r30_m35 | 20.9 | 7.9 | 2.7 |
+| mdp-36-10-unsat | 6.61 | 2.34 | 2.8 |
+| simon-r20-0 | 0.200 | 0.174 | 1.15 |
+| bwmdm_28_2 | 0.166 | 0.150 | 1.1 |
+| mdp-32-14-unsat, mdp-32-12-unsat, par32-4 | 0.026 to 0.126 | 0.024 to 0.128 | 0.9 to 1.1 |
+| xorshift_r15_175 | 0.078 | 0.458 | 0.17 |
+
+The stops alone, in the plan's order, took `quad_res_r30_m35` to 7.1 s
+and did not help `mdp-36-10-unsat`. On `xorshift_r15_175` both forms are
+slower, 6 to 10 times. Its 32 constraints are the output bits, and a
+group's patterns fail them only near the end. It loses 0.4 s of wall time
+there, where `mdp-36-10-unsat` gains 4.3 s and `quad_res_r30_m35` 13 s.
+
+##### Which sweeps go to the GPU
+
+- The GPU's work limit is on `full_work`, in words of 64 patterns:
+  `SimOptions::max_gpu_work`. The solver sets it to 2e10 for each second
+  of the time limit, at most 1e14. The CPU's limit is unchanged. A circuit
+  over the CPU's limit and under the GPU's is swept on the GPU only.
+- A sweep that the CPU's threads make before the GPU starts stays on the
+  CPU. The CPU's time is estimated from the sweep's work at 4e9 word
+  operations a second a thread. The GPU's start is estimated at 0.05 s and 0.15 ms a
+  gate or constraint, to generate and compile the kernel. The note in the
+  log line says which side swept and why.
+- The kernel's generation and compile take 0.22 to 0.42 s on the
+  circuits of 950 to 3,300 gates in the table below, 1.05 and 1.27 s on
+  the `quad_res` circuits of 6,473 and 7,490 gates, 2.7 s on 30,478 gates
+  (`mp1-klieber2017s-0490-024-t12`) and 10.8 s on 69,381
+  (`gus-md5-08`). One thread sweeps those last two in 0.23 s and 0.18 s.
+- macOS keeps compiled kernels in a cache of its own. It keys on the
+  compiled code, not only on the source text. A second sweep of a circuit
+  compiles its kernel in 0.001 to 0.05 s (0.2 s for `gus-md5-08`). The
+  times below are of a first compile, as in the competition, where every
+  instance is new. For that, `HYDRA_SIM_GPU_SALT` puts a hash of its value
+  into the kernel as a constant, and each timed run had a value of its own.
+
+##### Timed on the scored list
+
+The sim tactic alone (`tools/prototypes/simab`, with `SIMAB_GPU=compiled`
+for the GPU), on the six slowest refutations of the full run of
+30 November, `sbdp4_136_2`, five satisfiable circuits and the two
+`quad_res` circuits. The figure is the tactic's wall time: recognition,
+plan, sweep and certificate, without reading the formula. It is the
+median of three rounds, which interleave the CPU runs; the GPU rounds
+came after them. The rounds agree within 5%, and within 16% for
+`mdp-36-10-unsat` on ten threads. "Kernel" is the device, the generation
+and the first compile; "on the GPU" is the command buffers' time on the
+GPU. Apple M4 Pro: ten performance cores, a GPU of 20 cores. Load average
+3 to 12 during the runs, mostly the runs themselves; macOS's
+`mediaanalysisd` and XProtect took about 2.5 cores during the GPU rounds.
+The script, the records of every run and the checker's log are in
+`tools/prototypes/simab/gpu_2026-12-06/`; `table.py` there makes this table
+from the records.
+
+| sweep | inputs | answer | CPU s, 1 thread | CPU s, 10 threads | GPU s | of which kernel | of which on the GPU | 1 thread over GPU | 10 threads over GPU |
+|---|---|---|---|---|---|---|---|---|---|
+| mdp-36-10-unsat | 36 | UNSAT | 242 | 31.2 | 2.71 | 0.29 | 2.34 | 89 | 11.5 |
+| mdp-32-14-unsat | 33 | UNSAT | 24.0 | 2.96 | 0.42 | 0.23 | 0.13 | 58 | 7.1 |
+| mdp-32-12-unsat | 32 | UNSAT | 12.9 | 1.59 | 0.35 | 0.23 | 0.07 | 37 | 4.5 |
+| bwodm_28_5 | 32 | UNSAT | 11.1 | 1.35 | 0.52 | 0.33 | 0.15 | 21 | 2.6 |
+| bwmdm_28_2 | 32 | UNSAT | 11.1 | 1.37 | 0.54 | 0.35 | 0.15 | 21 | 2.6 |
+| bdmdm_28_1 | 32 | UNSAT | 12.6 | 1.59 | 0.54 | 0.35 | 0.16 | 23 | 2.9 |
+| sbdp4_136_2 | 33 | UNSAT | 10.0 | 1.17 | 0.54 | 0.28 | 0.22 | 18 | 2.2 |
+| xorshift_r15_175 | 32 | SAT | 35.4 | 4.50 | 0.92 | 0.42 | 0.46 | 38 | 4.9 |
+| xorshift_r15_113 | 32 | SAT | 31.2 | 4.10 | 1.07 | 0.42 | 0.61 | 29 | 3.8 |
+| simon-r20-0 | 32 | SAT | 25.2 | 3.28 | 0.49 | 0.28 | 0.17 | 52 | 6.7 |
+| mdp-32-11-sat | 32 | SAT | 5.87 | 0.76 | 0.34 | 0.24 | 0.04 | 17 | 2.3 |
+| par32-4 | 32 | SAT | 7.00 | 0.85 | 0.39 | 0.32 | 0.03 | 18 | 2.2 |
+| quad_res_r30_m35 | 36 | UNSAT | over the limit | 165 | 9.02 | 1.05 | 7.89 | | 18.3 |
+| quad_res_r33_m36 | 37 | UNSAT | over the limit | 346 | 38.6 | 1.27 | 37.2 | | 9.0 |
+
+- The answers agree. Each refutation's certificates are the same byte
+  for byte: 11 for each of the seven (three rounds of each configuration,
+  one cached GPU run and one run of the interpreted kernel) and 5 for each
+  `quad_res` circuit (one CPU run, four GPU runs). The models were checked
+  against every clause.
+- A refutation of 32 or 33 inputs takes 0.35 to 0.54 s on the GPU, 18
+  to 58 times less than on one thread and 2.2 to 7.1 times less than on
+  ten. The kernel is 52% to 66% of that time.
+- The longer the sweep, the larger the gain. `mdp-36-10-unsat` takes
+  2.7 s in place of 242 s on one thread and 31 s on ten.
+- A satisfiable circuit's time depends on where its model is in the order
+  of the sweep. The GPU met the five models after 28% to 78% of the
+  patterns, the CPU after 19% to 99%.
+- For three small sweeps the CPU is faster, and the rule above keeps them
+  there: `lightsout_sat_24_unbounded_direct_corner_0_unsat` 0.29 s on one
+  thread against 0.39 s, `mp1-klieber2017s-0490-024-t12` 0.23 s against
+  2.8 s, `gus-md5-08` 0.18 s against 11.0 s.
+
+##### The two quad_res circuits
+
+`quad_res_r30_m35` and `quad_res_r33_m36`, prime testing, are over the
+CPU's work limit on one thread (2.5e12 and 5.8e12 word operations). The
+index of the scored list records their status as unknown. In the full run
+of 30 November both solvers ran out of the 5,000 s on them. The results of
+the 2026 entrants on them were not looked up.
+Ten CPU threads sweep them in 165 s and 346 s, the GPU in 9.0 s and
+38.6 s: no input pattern passes, so both are unsatisfiable. They have 36
+and 37 inputs, 6,473 and 7,490 gates (about a quarter of them table
+gates) and 289 and 304 test clauses.
+
+The Rust checker verified with Verus (`esim_check_rs --threads 0`, built
+from `verus/` at 64c8805) accepts both certificates, `s VERIFIED UNSAT`.
+It takes 134 s and 303 s on the 14 cores, 1,739 s and 3,931 s of CPU:
+1.06 and 1.14 times the CPU of the sweep on ten threads (1,645 s and
+3,448 s). The Lean checker was not run on them. These answers count only
+if ESIM and its checkers are admitted, as for the other sim refutations.
+
+##### Tests
+
+`the_gpu_kernels_pass_the_patterns_that_pass` runs 32 random circuits of
+0 to 12 inputs through both kernels, in one dispatch and in dispatches of
+4 words. It compares every pattern's result with a scalar evaluation and
+checks that each input pattern is at one place. It also runs the sweep
+that stops at the first pattern that passes.
+`the_gpu_sweep_finds_the_model_or_gives_the_cpus_certificate` runs `solve`
+with each kernel on the planted formula of 18 inputs. The GPU finds the
+one model wherever it is, and with no model it gives the CPU's
+certificate byte for byte. `a_small_sweep_stays_on_the_cpu` tests the
+rule. 19 faults put into the GPU module one at a time each fail at least
+one of the first two tests. Examples are a wrong input word, a table read
+in the wrong order, a lost negation, a wrong pattern number, a last
+dispatch left out, a stop when one thread of a group fails, and a gate
+before the gates it reads.
+
+##### Recommendation
+
+- Keep `--sim-gpu` as an opt-in for runs on this Mac: scans of benchmark
+  lists, and circuits over the CPU's work limit. It answers the two
+  `quad_res` circuits, and it takes the slowest refutation of the scored
+  list from 242 s on one thread, or 31 s on ten, to 2.7 s.
+- Keep the CPU sweep on one thread as the default. The competition has no
+  GPU and counts CPU time.
+- The checkers stay on the CPU, so a GPU sweep does not make a check
+  faster. The Rust checker on one thread takes about as long as the CPU
+  sweep on one thread, and many times as long as the GPU sweep.
+- Not done, and the next steps if the flag is used: compile the kernel
+  while the CPU starts the sweep, since the compile is most of the GPU's
+  time on 32-input circuits; a cost for each kind of gate in the GPU's
+  work limit, since a table gate costs several times an XOR there; and a
+  decision on the interpreted kernel, which only the tests use.
+
 ## Results on the scored 2026 list
 
 Tactics only, `tools/gbd/star_scan.py`, the development build, four
@@ -1894,6 +2094,7 @@ the four other DIMACS readers of this repository, with a test.
 | `src/hydra_star/linmod_pbp.rs` | linmod's refutations as VeriPB proofs |
 | `src/parity_pbp.rs` | the XOR stage's VeriPB proofs, now with unit clauses |
 | `src/hydra_star/sim.rs` | the sim tactic and the ESIM certificate it writes |
+| `src/hydra_star/sim_gpu.rs` | the sim tactic's sweep on the GPU (`--sim-gpu`, macOS): the Metal calls and the two kernels |
 | `src/bin/hydra_star_satsuma.rs` | the executable |
 | `proof/SatCert/` | formulas, unsatisfiability and the DIMACS reader, shared by the checkers |
 | `proof/Linp/` | the LINP checker in Lean, its soundness proof, examples |
@@ -1903,6 +2104,7 @@ the four other DIMACS readers of this repository, with a test.
 | `verus/src/bin/` | the command-line checkers `linp_check_rs` and `esim_check_rs` |
 | `verus/build.sh` | verifies the package with `--no-cheating` and builds the binaries into `verus/target/release/` |
 | `tools/prototypes/esim_threads/` | the tests of the Rust ESIM checker's sweep, on threads and from block to block, `recheck.py`, which checks a run's ESIM certificates again one at a time, and the timings of 1 and 2 December |
+| `tools/prototypes/simab/` | the sim tactic alone on a formula, its times and counts; `SIMAB_GPU` sweeps on the GPU; `gpu_2026-12-06/`, the GPU timings of 6 December |
 | `tools/gbd/star_scan.py` | tactics-only scan of a benchmark list with independent checks |
 | `tools/gbd/run_benchmark.py`, `duo.py` | the benchmark harness and the paired scheduler: they know the backend `hydra_star_satsuma` and check `linp` and `esim` proofs with the Lean checkers |
 | `tools/prototypes/linp2pbp.py` | LINP to VeriPB |
@@ -1913,7 +2115,9 @@ the four other DIMACS readers of this repository, with a test.
 1. The sweep's budget. The limit is 10^12 word operations a thread,
    counted as the sweep is made, 3 to 7 minutes on a performance core.
    The two `quad_res` circuits of the scored list, 2.5e12 and 5.8e12, are
-   over it on one thread. How high the limit is remains a choice of
+   over it on one thread. Since 6 December `--sim-gpu` sweeps them on the
+   GPU in 9.0 s and 38.6 s, and both are unsatisfiable (the section on the
+   GPU). How high the limit is remains a choice of
    policy: where the engine has little chance, a sweep that takes most of
    the time limit is still the better bet. A certificate's check by the
    Rust checker takes 0.9 to 1.2 times the solve on one thread
@@ -1943,6 +2147,9 @@ the four other DIMACS readers of this repository, with a test.
    their soundness proofs and examples, for the organizers. LINP is not
    needed there since 5 December (967517b): linmod writes a VeriPB proof
    for every refutation, and LINP only with `--linmod-proof linp`.
+8. The GPU sweep, if `--sim-gpu` is used: compile the kernel while the
+   CPU starts the sweep; a cost for each kind of gate in the GPU's work
+   limit; keep the interpreted kernel for the tests or remove it.
 
 Verus is installed on this machine since 29 November, and the Rust
 checkers in `verus/` are verified with it. Aeneas and Charon are not

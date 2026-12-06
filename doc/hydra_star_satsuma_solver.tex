@@ -415,9 +415,11 @@ The tactic does three steps:
 
 \noindent The sweep simulates the circuit on every pattern. This
 simulation is \emph{exhaustive simulation}, and the certificate format
-ESIM has its name from these two words. With 40 inputs, a bit table has
-$2^{40}$ bits. Thus the sweep keeps only a small part of each table at a
-time. This subsection first shows the tactic on a formula of 20 clauses.
+ESIM has its name from these two words. sim sweeps a circuit only if it
+has a maximum of $n_{\max}$ inputs, the \emph{input limit}, which is 40
+(see \emph{Cost and limits} below). At the input limit, a bit table has
+$2^{40}$ bits, thus the sweep keeps only a part of each table at a time.
+This subsection first shows the tactic on a formula of 20 clauses.
 Then it describes each step in full.
 
 \paragraph{A worked example.}
@@ -649,7 +651,7 @@ patterns for a sweep. The paragraphs below describe the steps in order.
   \node[simnote] (cnf) {clauses};
   \node[simbox, right=5mm of cnf] (read) {read gates};
   \node[simbox, right=6mm of read] (orient) {orient: order,\\inputs, constants,\\constraints};
-  \node[simbox, right=6mm of orient] (fit) {at most 40 inputs,\\within the\\work limit?};
+  \node[simbox, right=6mm of orient] (fit) {at most $n_{\max}$ inputs,\\within the\\work limit?};
   \node[simbox, right=9mm of fit] (sweep) {sweep the\\$2^n$ patterns};
   \node[simnote, anchor=west] (sat) at ($(sweep.east)+(0.8,0.6)$) {a pattern passes:\\model, SAT};
   \node[simnote, anchor=west] (unsat) at ($(sweep.east)+(0.8,-0.6)$) {none passes:\\ESIM, UNSAT};
@@ -674,9 +676,11 @@ The condition of sim on the profile has three parts:
 \begin{itemize}
 \item The formula has a maximum of one million clauses.
 \item One clause or more has three literals.
-\item The formula has sufficient short clauses for gates that define all
-  its variables except 40. A gate uses one clause of three to five
-  literals, or two clauses of two literals.
+\item The short clauses are sufficient for gates that leave a maximum of
+  $n_{\max}$ inputs. A gate defines one variable, and it uses one clause
+  of three to five literals or two clauses of two literals. Thus the
+  clauses can contain a maximum of $c_3 + c_4 + c_5 + c_2/2 + n_{\max}$
+  variables, where $c_k$ is the number of clauses of $k$ literals.
 \end{itemize}
 
 \noindent If the formula has unit clauses, the tactic does not do the
@@ -1322,7 +1326,8 @@ satisfiable formula, the sweep stops at the first block with a model. The
 The tactic applies two limits before a sweep starts:
 
 \begin{itemize}
-\item The circuit can have a maximum of 40 inputs.
+\item The circuit can have a maximum of $n_{\max}$ inputs, the input
+  limit.
 \item The sweep can have a maximum of $10^{12}$ word operations. On one
   thread and for a time limit of $T$ seconds, the limit is
   $\min(2 \times 10^8\,T,\; 10^{12})$.
@@ -1353,10 +1358,21 @@ this circuit, and the sweep took 258\,s in the run.
 
 The two \texttt{quad\_res} circuits of the list have 36 and 37 inputs.
 Their sweeps are $2.5 \times 10^{12}$ and $5.8 \times 10^{12}$ word
-operations, and sim does not sweep them. The limit of 40 inputs is not a
-tuned value. At 40 inputs, the work limit permits 58 gates at a block. On
-this list, the circuits that sim reads have a maximum of 37 inputs or a
-minimum of 50 inputs. A sweep also stops 5\,s before the time limit.
+operations, and sim does not sweep them. A sweep also stops 5\,s before
+the time limit.
+
+The input limit $n_{\max} = 40$ is the value in the first prototype of
+sim, \path{tools/prototypes/xsim.rs}, and we did not tune it. Above 40
+inputs, the work limit leaves room for few gates. At 46 inputs, it
+permits fewer than one gate at a block. The input limit is also a cheaper
+test. sim applies it before it plans the sweep, and the condition on the
+profile applies it before sim reads a gate.
+
+The option \texttt{--sim-max-inputs} sets $n_{\max}$. On this list, the
+circuits that sim reads have a maximum of 37 inputs or a minimum of 50.
+Thus each value of $n_{\max}$ from 37 to 40 gives the same answers. A
+higher value lets sim read more circuits, but the work limit permits few
+gates in them.
 
 \paragraph{Answers.}
 A pattern that passes is a candidate model. The tactic evaluates the
@@ -1718,10 +1734,10 @@ first. The 199 instances divide as follows:
 
 \begin{itemize}
 \item On 54 instances, sim found no gates.
-\item On 90 instances, sim read gates and found more than 40 inputs,
-  from 50 to 244{,}432.
-\item On 2 instances, the circuit had a maximum of 40 inputs and was
-  above the work limit.
+\item On 90 instances, sim read gates and found more than $n_{\max}$
+  inputs, from 50 to 244{,}432.
+\item On 2 instances, the circuit had a maximum of $n_{\max}$ inputs and
+  was above the work limit.
 \item On the other 53 instances, sim did a sweep: 22 sweeps stopped at a
   model, and 31 sweeps were complete.
 \end{itemize}

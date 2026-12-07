@@ -27,6 +27,10 @@
 % 2026-12-03: the Rust ESIM checker got its lists of gates.
 % 2026-12-05: its rows of 128 words and the test clauses a row at a time;
 % sec:certs' check times are of that day's re-check.
+% 2026-12-06: sim's work limit raised to rho*T, rho = 1.25e9 (sec:sim,
+% Cost and limits); the run keeps its older limit, and sec:quadres adds
+% the two quad_res refutations it changes, timed that day
+% (doc/competition/quad_res_work_limit_2026-12-06/).
 \documentclass[10pt]{article}
 \usepackage[margin=2.4cm]{geometry}
 \usepackage{amsmath,amssymb}
@@ -195,6 +199,10 @@ The test of \hs{} was a run on the scored 2026 list, with a time limit of
 \item Four of the answers have no verified answer from a 2026 entrant.
   Three of them are refutations of parity-with-noise formulas. One is
   the refutation of an equivalence check.
+\item After the run, we raised the work limit of sim. Then sim also
+  refutes two \texttt{quad\_res} instances on one thread, which no 2026
+  entrant solved. With these two answers, \hs{} solves 323 instances, and
+  the PAR-2 score is 2252 (\S\ref{sec:quadres}).
 \end{itemize}
 
 After the run, every checker for the format of an answer did a check of
@@ -703,17 +711,28 @@ The condition of sim on the profile has three parts:
 \item The formula has a maximum of one million clauses.
 \item One clause or more has three literals.
 \item The short clauses are sufficient for gates that leave a maximum of
-  $n_{\max}$ inputs. A gate defines one variable, and it uses one clause
-  of three to five literals or two clauses of two literals. Thus the
-  clauses can contain a maximum of $c_3 + c_4 + c_5 + c_2/2 + n_{\max}$
-  variables, where $c_k$ is the number of clauses of $k$ literals.
+  $n_{\max}$ inputs. The next paragraph gives the count for this part.
 \end{itemize}
 
-\noindent If the formula has unit clauses, the tactic does not do the
-count of the third part. The reason is that unit propagation can give a
-value to any number of variables. The tactic then makes an index of the
-clauses of two to four literals by their sets of variables. It reads
-three kinds of gate.
+\noindent A gate defines a maximum of one variable, and it uses two or
+more clauses. Some gates have a clause of three to five literals, and two
+gates do not have such a clause in common. The other gates have only
+clauses of two literals, two or more each, and two of them do not have a
+clause in common. Thus there are a maximum of $c_3 + c_4 + c_5 + c_2/2$
+gates, where $c_k$ is the number of clauses of $k$ literals. A variable
+that no gate defines is an input. Thus the clauses can contain a maximum
+of $c_3 + c_4 + c_5 + c_2/2 + n_{\max}$ variables.
+
+If the formula has unit clauses, the tactic does not make this count, and
+it takes the part on the short clauses as true. The reason is that unit
+propagation can give a value to any number of variables. Such a variable
+is a \emph{constant} (see \emph{Constants and pinned gates} below): it is
+not an input, and no gate defines it. Thus the count can reject a formula
+that sim can sweep.
+
+When the three parts are true, the tactic makes an index of the clauses of
+two to four literals by their sets of variables. It reads three kinds of
+gate.
 
 \begin{itemize}
 \item \emph{XOR.} A complete XOR on $k$ variables is $2^{k-1}$ clauses on
@@ -758,26 +777,35 @@ four clauses:
   (u \lor \lnot w \lor z), \quad (\lnot v \lor \lnot w \lor z).
   \label{eq:tablegate}
 \end{equation}
-Take a set of variables and the clauses that are fully in the set. The
-set is a \emph{table gate} when one of its variables is a function of the
-others. The condition is as follows. Under every assignment of the other
-variables, some clause contains the variable, and every other literal of
-that clause is false. That clause then forces the value of the variable.
-The variable is the output of the gate, and the other variables are its
-arguments.
+The tactic looks for these functions in the clauses that no XOR and no
+AND/OR gate uses. It tries sets of a maximum of five variables. Each set
+is the variables of one of these clauses, or of two or three of these
+clauses with a variable in common. For example, $(\lnot u \lor v \lor
+\lnot z)$ and $(u \lor \lnot w \lor z)$ have $u$ and $z$ in common, and
+they give the set $\{u, v, w, z\}$. The tactic tries the smaller sets
+first.
+
+For each set, the tactic takes the clauses whose variables are all in the
+set, and that no earlier table gate took. The set is a \emph{table gate}
+when one of its variables is a function of the others under these
+clauses. That variable is the output of the gate, and the other variables
+are its arguments. The condition is as follows. Under every assignment of
+the arguments, some clause contains the output, and every other literal of
+that clause is false. That clause then forces the value of the output.
 
 The tactic keeps the function as a truth table, which gives this kind of
 gate its name. The four variables of~(\ref{eq:tablegate}) are a table
 gate in which $z$ is a function of $u$, $v$ and $w$. The table below has
-a row for each assignment of $u$, $v$ and $w$, in the order of
-$u + 2v + 4w$. Each row gives a clause of~(\ref{eq:tablegate}) that
-forces $z$ there, and the value that the clause forces:
+a row for each assignment of $u$, $v$ and $w$. The rows are in the order
+of $P = u + 2v + 4w$, the number of~(\ref{eq:pattern}) with the arguments
+in place of the inputs. Each row gives a clause of~(\ref{eq:tablegate})
+that forces $z$ there, and the value that the clause forces:
 
 \begin{center}
 \small
 \begin{tabular}{cccclc}
 \toprule
-$u + 2v + 4w$ & $u$ & $v$ & $w$ & a clause whose literals on $u$, $v$, $w$ are all false & it forces $z$ to \\
+$P$ & $u$ & $v$ & $w$ & a clause whose literals on $u$, $v$, $w$ are all false & it forces $z$ to \\
 \midrule
 0 & 0 & 0 & 0 & $(w \lor \lnot z)$ & \rotatebox[origin=c]{90}{0} \\
 1 & 1 & 0 & 0 & $(w \lor \lnot z)$ & \rotatebox[origin=c]{90}{0} \\
@@ -792,9 +820,9 @@ $u + 2v + 4w$ & $u$ & $v$ & $w$ & a clause whose literals on $u$, $v$, $w$ are a
 \end{center}
 
 \noindent The \emph{table} of the gate is these eight values of $z$ as
-one number. The value of $z$ in the row $u + 2v + 4w = i$ is bit $i$ of
-the number. Rows $u + 2v + 4w = 4$, 6 and 7 have $z = 1$, thus the number
-is $2^4 + 2^6 + 2^7 = 11010000_2 = 208$. The digits of the last column
+one number. The value of $z$ in row $P$ is bit $P$ of the number. Rows
+4, 6 and 7 have $z = 1$, thus the number is
+$2^4 + 2^6 + 2^7 = 11010000_2 = 208$. The digits of the last column
 are on their sides. Read the column from the bottom row to the top row:
 it is the number in binary, 11010000.
 
@@ -1354,15 +1382,19 @@ The tactic applies two limits before a sweep starts:
 \begin{itemize}
 \item The circuit can have a maximum of $n_{\max}$ inputs, the input
   limit.
-\item The sweep can have a maximum of $10^{12}$ word operations. On one
-  thread and for a time limit of $T$ seconds, the limit is
-  $\min(2 \times 10^8\,T,\; 10^{12})$.
+\item The sweep can have a maximum of $w_{\max}$ word operations, the
+  \emph{work limit}. For a time limit of $T$ seconds and one thread,
+  $w_{\max} = \rho T$, with $\rho = 1.25 \times 10^9$ for each second.
+  For $T = 5{,}000$\,s, $w_{\max} = 6.25 \times 10^{12}$.
 \end{itemize}
 
-\noindent At the rate of the run, $10^{12}$ word operations take 3 to 7
-minutes. The count is the count of the sweep itself: the gates and
-constraints that the sweep evaluates at each block. Thus the limit
-permits this mean number of gates and constraints at a block:
+\noindent The count is the count of the sweep itself: the gates and
+constraints that the sweep evaluates at each block. The rate $\rho$ is
+half of the lowest rate of the complete sweeps above, $2.5 \times 10^9$
+word operations for each second. Thus, at that rate, a sweep at the work
+limit takes half of the time limit. On a machine that is two times slower,
+the sweep also ends in the time limit. The work limit permits this mean
+number of gates and constraints at a block:
 
 \begin{center}
 \small
@@ -1370,34 +1402,44 @@ permits this mean number of gates and constraints at a block:
 \toprule
 inputs & 28 & 30 & 32 & 34 & 36 & 38 & 40 \\
 \midrule
-evaluated at a block, at most & 238{,}418 & 59{,}604 & 14{,}901 & 3{,}725 & 931 & 232 & 58 \\
+evaluated at a block, at most & 1{,}490{,}116 & 372{,}529 & 93{,}132 & 23{,}283 & 5{,}820 & 1{,}455 & 363 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \noindent If a circuit is above one of the two limits, sim does not sweep
-it, and the formula goes to the later tactics. For example,
+it, and the formula goes to the later tactics. A sweep also stops 5\,s
+before the time limit. With more threads, the work limit is larger by the
+same factor. The option \texttt{--sim-max-work} sets $w_{\max}$.
+
+The run of \S\ref{sec:results} had an older work limit,
+$\min(2 \times 10^8\,T,\; 10^{12})$. At the rate of the run, $10^{12}$
+word operations take 3 to 7 minutes. For example,
 \texttt{mdp-36-10-unsat} has 36 inputs and approximately 1{,}200 gates.
-Its sweep is $7.9 \times 10^{11}$ word operations. With every gate at
-every block, the count is $1.3 \times 10^{12}$. Thus one thread can sweep
-this circuit, and the sweep took 258\,s in the run.
+Its sweep is $7.9 \times 10^{11}$ word operations, and it took 258\,s in
+the run. With every gate at every block, the count is
+$1.3 \times 10^{12}$, which is above the older limit.
 
 The two \texttt{quad\_res} circuits of the list have 36 and 37 inputs.
 Their sweeps are $2.5 \times 10^{12}$ and $5.8 \times 10^{12}$ word
-operations, and sim does not sweep them. A sweep also stops 5\,s before
-the time limit.
+operations, which were above the older limit. Thus the run gave them to
+the engine. With the work limit $\rho T$, one thread sweeps them in
+1{,}225\,s and 2{,}733\,s (\S\ref{sec:quadres}). These sweeps do 2.0 and
+$2.1 \times 10^9$ word operations for each second, less than the rate
+that sets $\rho$. About a quarter of their gates are table gates, and a
+table gate takes more processor cycles for each word than an XOR.
 
 The input limit $n_{\max} = 40$ is the value in the first prototype of
 sim, \path{tools/prototypes/xsim.rs}, and we did not tune it. Above 40
-inputs, the work limit leaves room for few gates. At 46 inputs, it
-permits fewer than one gate at a block. The input limit is also a cheaper
-test. sim applies it before it plans the sweep, and the condition on the
+inputs, the work limit leaves room for fewer gates: a mean of 181 at a
+block at 41 inputs, and fewer than one at 49. The input limit is also a
+cheaper test. sim applies it before it plans the sweep, and the condition on the
 profile applies it before sim reads a gate.
 
 The option \texttt{--sim-max-inputs} sets $n_{\max}$. On this list, the
 circuits that sim reads have a maximum of 37 inputs or a minimum of 50.
 Thus each value of $n_{\max}$ from 37 to 40 gives the same answers. A
-higher value lets sim read more circuits, but the work limit permits few
+higher value lets sim read more circuits, but the work limit permits fewer
 gates in them.
 
 \paragraph{Answers.}
@@ -1458,8 +1500,8 @@ gives the function of the gate:
 esim 2 <nv> <inputs> <constants> <gates> <tests> & the header: the format's name and its version number, 2; no variable is above \texttt{<nv>}; then the numbers of inputs, constants, gates and test clauses in the lines that follow \\
 k <literal> <clause> & a constant: the literal is true in every model, forced by the clause \\
 i <variable> ... & inputs: the variables whose patterns are tried \\
-g 4 <table> <out> <a> <b> <c> <d> <clause> ... & a gate by its table on four arguments: \texttt{<out>} is entry $a + 2b + 4c + 8d$ of the table, a number from 0 to 65535; the clauses justify it \\
-g 3 <table> <out> <a> <b> <c> <clause> ... & a gate by its table on three arguments: \texttt{<out>} is entry $a + 2b + 4c$ of the table, from 0 to 255 \\
+g 4 <table> <out> <a> <b> <c> <d> <clause> ... & a gate by its table on four arguments: \texttt{<out>} is bit $P = a + 2b + 4c + 8d$ of the table, a number from 0 to 65535; the clauses justify it \\
+g 3 <table> <out> <a> <b> <c> <clause> ... & a gate by its table on three arguments: \texttt{<out>} is bit $P = a + 2b + 4c$ of the table, from 0 to 255 \\
 g x <k> <out> <a> <b> <clause> ... & an XOR: \texttt{<out>} is $a \oplus b \oplus k$, where $k$ is 0 or 1 \\
 g b <k> <out> <a> <clause> ... & a buffer: \texttt{<out>} is $a \oplus k$, a copy of $a$ or its negation \\
 g a <out> <a> <b> <clause> ... & an AND: \texttt{<out>} is $a \land b$, where all three are literals \\
@@ -1593,28 +1635,29 @@ its exit status is 0. If a check fails, the checker prints
   \texttt{<nv>} or less. The Rust checker accepts a maximum of 62 inputs.
 \item \emph{Gates}, in the order of the \texttt{g} lines. Each argument
   is a constant, an input, or the output of an earlier gate. Take each
-  of the 16 assignments of $a$, $b$, $c$ and $d$. Under each assignment,
-  one of the cited clauses forces the output to the entry of the table.
-  Each literal of that clause is one of these:
+  of the 16 assignments of $a$, $b$, $c$ and $d$, with its number
+  $P = a + 2b + 4c + 8d$. Under each assignment, one of the cited clauses
+  forces the output to bit $P$ of the table. Each literal of that clause
+  is one of these:
   \begin{itemize}
-  \item the literal of the output with the sign of the entry;
+  \item the literal of the output with the sign of bit $P$;
   \item a literal on an argument that the assignment makes false;
   \item a literal that the constants make false.
   \end{itemize}
 \item \emph{Test clauses.} Each variable of a test clause is a constant,
   an input, or the output of a gate.
-\item \emph{The sweep.} For each of the $2^n$ patterns, the checker gives
-  the constants their values. It gives input $j$ the value of bit $j$ of
-  the number of the pattern. It evaluates the gates in their order. Then
+\item \emph{The sweep.} For each of the $2^n$ patterns~$P$, the checker
+  gives the constants their values. It gives input $j$ the value of bit
+  $j$ of~$P$~(\ref{eq:pattern}). It evaluates the gates in their order. Then
   one test clause must have every literal false.
 \end{enumerate}
 
 \noindent An example of check 3 is the line \texttt{g a 4 1 2 1 2 3} of
-\texttt{miter}, $p = a \land b$. Under $a = 1$, $b = 1$, the entry is 1,
-and clause 1, $(p \lor \lnot a \lor \lnot b)$, forces it. The literals
-$\lnot a$ and $\lnot b$ are false, and $p$ is the literal of the output
-with the sign of the entry. Under the other assignments, the entry is 0,
-and clause 2 or clause 3 forces it. The table in the paragraph on table
+\texttt{miter}, $p = a \land b$. Under $a = 1$, $b = 1$, the value of the
+table is 1, and clause 1, $(p \lor \lnot a \lor \lnot b)$, forces it. The
+literals $\lnot a$ and $\lnot b$ are false, and $p$ is the literal of the
+output with the sign of that value. Under the other assignments, the value
+of the table is 0, and clause 2 or clause 3 forces it. The table in the paragraph on table
 gates shows this check for the line
 \texttt{g 3 208 4 1 2 3 1 2 3 4}.
 
@@ -1640,9 +1683,10 @@ possible for a model. The soundness theorems of
 Verus.
 
 \paragraph{Tables and short forms.}
-A table is a number. Bit $e$ of the number is the output of the gate at
-entry $e$. Entry $e = a + 2b + 4c + 8d$ is the assignment in which the
-values of the arguments are the binary digits of $e$.
+A table is a number. Bit $P$ of the number is the output of the gate
+under the assignment with the number $P = a + 2b + 4c + 8d$. This is the
+number of~(\ref{eq:pattern}) with the arguments in place of the inputs, as
+for the table gates of \S\ref{sec:sim}.
 Figure~\ref{fig:table} shows the table of the first gate of
 \texttt{maj}.
 
@@ -1664,16 +1708,16 @@ Figure~\ref{fig:table} shows the table of the first gate of
     \draw[line width=0.4pt] (\col-0.5,-0.75) rectangle (\col+0.5,0.45);
     \node at (\col,-0.15) {\texttt{\t}};
   }
-  \node[left] at (-0.8,5.1) {entry $e$};
+  \node[left] at (-0.8,5.1) {$P$};
   \node[left] at (-0.8,4) {$d$};
   \node[left] at (-0.8,3) {$c$};
   \node[left] at (-0.8,2) {$b$};
   \node[left] at (-0.8,1) {$a$};
-  \node[left] at (-0.8,-0.15) {bit $e$ of the table};
+  \node[left] at (-0.8,-0.15) {bit $P$ of the table};
   \node[right] at (15.7,-0.15) {$= 43136$};
 \end{tikzpicture}
 \caption{The table of \texttt{g 4 43136 5 1 2 3 4}. The function
-$a \land \mathrm{majority}(b, c, d)$ is 1 at the entries 7, 11, 13 and 15,
+$a \land \mathrm{majority}(b, c, d)$ is 1 at $P = 7$, 11, 13 and 15,
 and $2^7 + 2^{11} + 2^{13} + 2^{15} = 43136$.}
 \label{fig:table}
 \end{figure}
@@ -1763,7 +1807,7 @@ first. The 199 instances divide as follows:
 \item On 90 instances, sim read gates and found more than $n_{\max}$
   inputs, from 50 to 244{,}432.
 \item On 2 instances, the circuit had a maximum of $n_{\max}$ inputs and
-  was above the work limit.
+  was above the older work limit.
 \item On the other 53 instances, sim did a sweep: 22 sweeps stopped at a
   model, and 31 sweeps were complete.
 \end{itemize}
@@ -2329,11 +2373,30 @@ Their times are from less than 0.01\,s to 258\,s:
   refutations.
 \end{itemize}
 
-\noindent sim can refute \texttt{mdp-36-10-unsat} because the work limit
-now uses the count of the sweep itself (\S\ref{sec:sim}). With a count of
-every gate at every block, its $2^{36}$ patterns were above the limit on
-one thread. Thus, in the run of 29 November, this instance went to the
-engine.
+\noindent In the run, sim can refute \texttt{mdp-36-10-unsat} because the
+work limit uses the count of the sweep itself (\S\ref{sec:sim}). With a
+count of every gate at every block, its $2^{36}$ patterns were above the
+older limit on one thread. Thus, in the run of 29 November, this instance
+went to the engine.
+
+\subsection{The work limit after the run}
+\label{sec:quadres}
+
+After the run, we raised the work limit of sim to $\rho T$
+(\S\ref{sec:sim}). In the run, only the two \texttt{quad\_res} instances
+had a circuit of a maximum of $n_{\max}$ inputs above the older limit.
+Thus the new limit changes only these two answers. One thread now refutes
+\texttt{quad\_res\_r30\_m35} in 1{,}225\,s and \texttt{quad\_res\_r33\_m36}
+in 2{,}733\,s. \sats{} and all 33 entrants of 2026 ran out of time on
+these two instances. With these two answers in place of the two
+time-outs, \hs{} solves 323 instances, and its PAR-2 score is 2252.2.
+
+We ran the two instances as the run ran the tactics, on one thread each
+and two at a time (\path{doc/competition/quad_res_work_limit_2026-12-06/}).
+The two ESIM certificates are the same byte for byte as the certificates
+of earlier sweeps on the GPU and on ten threads. The Rust checker accepts
+them, and the Lean checker did not check them. Under the 2026 rules, the
+count stays at 317, because the engine runs out of time after the sweep.
 
 \subsection{Faster and slower answers}
 
@@ -2590,7 +2653,8 @@ cost of the solve does.
   time that sim uses to read circuits that it then does not sweep.
 \item If a solver can name a checker for each answer, \hs{} solves 321 of
   the 400 instances, and \sats{} solves 289. Under the 2026 rules, \hs{}
-  solves 317.
+  solves 317. With the work limit of 6 December, \hs{} also refutes the
+  two \texttt{quad\_res} instances on one thread, and it solves 323.
 \item sim runs before the engine. Thus it can lose time on instances that
   the engine solves immediately, as on the two \texttt{simon} instances.
   A short run of the engine before a long sweep can limit this loss.

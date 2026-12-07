@@ -144,9 +144,11 @@ impl Profile {
     /// Necessary for the exhaustive-simulation tactic: a formula small enough
     /// to read gates from, with a clause of three literals, and enough short
     /// clauses to define all but `max_inputs` of its variables.  A gate
-    /// defines one variable and uses a clause of three to five literals or
-    /// two clauses of two, so there are at most `threes + fours + fives +
-    /// twos / 2` gates.
+    /// defines at most one variable and uses two clauses or more.  No two
+    /// gates share a clause of three to five literals, and the gates with
+    /// only clauses of two literals have two or more each and share none
+    /// with each other (an AND gate and an equivalence can share one), so
+    /// there are at most `threes + fours + fives + twos / 2` gates.
     /// Where there are unit clauses the count proves nothing, because unit
     /// propagation can fix any number of variables, and it is skipped.
     pub fn sim_possible(&self, max_inputs: usize) -> bool {

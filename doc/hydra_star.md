@@ -15,7 +15,7 @@ the competition accepts.
 ```
 hydra_star_satsuma [--cook] [--factoring] [--xor] [--circuit] [--linmod] [--sim]
                    [--no-<tactic>] [--all] [--none]
-                   [--sim-threads N] [--sim-max-inputs N]
+                   [--sim-threads N] [--sim-max-inputs N] [--sim-max-work W]
                    [--linmod-proof pbp|linp] [--no-sim-unsat]
                    [--proof FILE] [-t SECONDS] < formula.cnf
 ```
@@ -152,11 +152,15 @@ pattern can be tried.
   substituted, and keeps the reading with fewer inputs, and on a tie the one
   with fewer constraints.
 - Unit clauses and clauses in no gate, of any length, are constraints.
-- The sweep may cost up to 10^12 word operations on one thread at a
-  5000 s limit: 3 to 7 minutes at the rates of the run of 30 November on
-  performance cores. A circuit that needs more is left to the engine. The
-  count is the sweep's own: the gates and constraints it evaluates at each
-  block.
+- The sweep may cost up to 1.25e9 word operations a thread for each second
+  of the time limit, 6.25e12 at 5000 s (`sim::WORK_PER_SECOND`; 5000 s
+  where there is no time limit). That is half the slowest rate of the
+  complete sweeps of the run of 30 November on performance cores, 2.5e9 a
+  second, so a sweep at the limit takes half the time limit there.
+  `--sim-max-work` sets the limit. A circuit that needs more is left to the
+  engine. The count is the sweep's own: the gates and constraints it
+  evaluates at each block. Until 6 December the limit was 2e8 a second, at
+  most 10^12: 3 to 7 minutes (the section on the work limit below).
 - The sweep evaluates 64 patterns a word, in blocks of 128 words for each
   variable. Since 30 November it goes from block to block and evaluates
   only the gates that depend on the input that changed (below).
@@ -222,12 +226,13 @@ inputs are fixed in it. Now:
 
 The work limit counts the same way since that day. It is on the word
 operations of the sweep as it is made, the gates and constraints evaluated
-at each block, and no longer on every gate at every block. It is still
+at each block, and no longer on every gate at every block. It was still
 10^12 a thread at a 5000 s time limit. `mdp-36-10-unsat`, 36 inputs, is
 7.9e11 by the sweep's count and 1.3e12 by the other, so one thread now
 sweeps it. The two `quad_res` circuits of the scored list are 2.5e12 and
-5.8e12 and are still left to the engine. The log line of a circuit over
-the limit gives its count and the limit.
+5.8e12 and were still left to the engine, until the limit went up on 6
+December. The log line of a circuit over the limit gives its count and the
+limit.
 
 On `bwmdm_28_2` each of the 32 inputs has between 815 and 1,772 of the
 3,049 gates depending on it. The 13 with the most are the block's. A block
@@ -682,11 +687,12 @@ from the records.
 
 ##### The two quad_res circuits
 
-`quad_res_r30_m35` and `quad_res_r33_m36`, prime testing, are over the
-CPU's work limit on one thread (2.5e12 and 5.8e12 word operations). The
-index of the scored list records their status as unknown. In the full run
-of 30 November both solvers ran out of the 5,000 s on them. The results of
-the 2026 entrants on them were not looked up.
+`quad_res_r30_m35` and `quad_res_r33_m36`, prime testing, were over the
+CPU's work limit on one thread until 6 December (2.5e12 and 5.8e12 word
+operations; the section on the work limit below). The index of the scored
+list records their status as unknown. In the full run of 30 November both
+solvers ran out of the 5,000 s on them, and so did all 33 entrants of 2026
+(`sat_benchmarks/sc_results/2026/scores.csv`: `solver-timeout` for each).
 Ten CPU threads sweep them in 165 s and 346 s, the GPU in 9.0 s and
 38.6 s: no input pattern passes, so both are unsatisfiable. They have 36
 and 37 inputs, 6,473 and 7,490 gates (about a quarter of them table
@@ -719,9 +725,11 @@ before the gates it reads.
 ##### Recommendation
 
 - Keep `--sim-gpu` as an opt-in for runs on this Mac: scans of benchmark
-  lists, and circuits over the CPU's work limit. It answers the two
-  `quad_res` circuits, and it takes the slowest refutation of the scored
-  list from 242 s on one thread, or 31 s on ten, to 2.7 s.
+  lists, and long sweeps. It takes `mdp-36-10-unsat` from 242 s on one
+  thread, or 31 s on ten, to 2.7 s. The two `quad_res` circuits, over the
+  CPU's work limit when this was written, take 9.0 s and 38.6 s on the GPU;
+  since the limit went up, one thread sweeps them in 1,225 s and 2,733 s
+  (the section on the work limit below).
 - Keep the CPU sweep on one thread as the default. The competition has no
   GPU and counts CPU time.
 - The checkers stay on the CPU, so a GPU sweep does not make a check
@@ -732,6 +740,55 @@ before the gates it reads.
   time on 32-input circuits; a cost for each kind of gate in the GPU's
   work limit, since a table gate costs several times an XOR there; and a
   decision on the interpreted kernel, which only the tests use.
+
+#### The work limit since 6 December
+
+Until 6 December a sweep on the CPU could cost 2e8 word operations for
+each second of the time limit, at most 10^12 a thread: at 5,000 s that is
+3 to 7 minutes on a performance core, 4% to 8% of the time limit. In the
+run of 30 November it left two circuits of at most 40 inputs to the
+engine, the two `quad_res` ones (2.5e12 and 5.8e12 word operations), and
+neither satsuma nor any of the 33 entrants of 2026 solved them.
+
+Now the limit is 1.25e9 word operations a thread for each second of the
+time limit (`sim::WORK_PER_SECOND`, `sim::default_max_work`): 6.25e12 at
+5,000 s, and 6.25e12 where there is no time limit. 1.25e9 is half the
+slowest rate of the complete sweeps of the run of 30 November, 2.5e9 a
+second with ten jobs at a time on performance cores. So there a sweep at
+the limit takes half the time limit, and on a machine two times slower it
+still ends in time. The deadline ends a sweep 5 s before the time limit in
+any case. `--sim-max-work W` sets the limit; `--sim-threads` multiplies the
+default.
+
+On the scored list nothing else changes. Every other circuit that sim
+swept in that run was under the old limit, and the other circuits it read
+have 50 inputs or more, which the input limit rejects first.
+
+Timed with the stage as `duo.py` starts it (`sat -b hydra_star_satsuma -t
+5000 --proof F --no-verify --stop-at-fallthrough`), the build of this
+change (sha256 b07884c2…), one thread each, the two at a time on
+performance cores with nothing else heavy running. The logs and
+`results.jsonl`, in the format of `duo.py`'s, are in
+`doc/competition/quad_res_work_limit_2026-12-06/`; the certificates are in
+`sat_benchmarks/runs/quad_res_work_limit_2026-12-06/`.
+
+| instance | inputs | gates | word operations | of the limit | solve | word operations a second |
+|---|---|---|---|---|---|---|
+| `quad_res_r30_m35` | 36 | 6,473 | 2.48e12 | 40% | 1,225 s | 2.02e9 |
+| `quad_res_r33_m36` | 37 | 7,490 | 5.79e12 | 93% | 2,733 s | 2.12e9 |
+
+- Both answer UNSAT, `prover=sim`, `proof-format=esim`. Each certificate is
+  byte for byte that of the GPU sweeps and the sweep on ten threads above,
+  which the Rust checker accepts.
+- These two sweep at 2.0e9 and 2.1e9 word operations a second, below the
+  2.5e9 that sets the limit. About a quarter of their gates are table
+  gates, and a table gate costs more than one operation a word. So
+  `quad_res_r33_m36`, at 93% of the limit, takes 55% of the time limit.
+- The run of 30 November with these two answers in place of the two time
+  outs: 323 solved in place of 321, PAR-2 2252.2 in place of 2292.3
+  (`doc/hydra_star_satsuma_solver_figures.py`). Under the 2026 rules
+  nothing changes: ESIM is refused, and the engine still runs out of time
+  after the sweep.
 
 ## Results on the scored 2026 list
 
@@ -2122,17 +2179,25 @@ the four other DIMACS readers of this repository, with a test.
 
 ## Next
 
-1. The sweep's budget. The limit is 10^12 word operations a thread,
-   counted as the sweep is made, 3 to 7 minutes on a performance core.
-   The two `quad_res` circuits of the scored list, 2.5e12 and 5.8e12, are
-   over it on one thread. Since 6 December `--sim-gpu` sweeps them on the
-   GPU in 9.0 s and 38.6 s, and both are unsatisfiable (the section on the
-   GPU). How high the limit is remains a choice of
-   policy: where the engine has little chance, a sweep that takes most of
-   the time limit is still the better bet. A certificate's check by the
-   Rust checker takes 0.9 to 1.2 times the solve on one thread
-   since 5 December. It took 2.1 to 10.4 times before, and at 10 times a
-   sweep of 5,000 s is checked in more than the competition's 45,000 s.
+1. The sweep's budget. Since 6 December the limit is 1.25e9 word
+   operations a thread for each second of the time limit, half the time
+   limit at the slowest rate of the run of 30 November, and one thread
+   sweeps the two `quad_res` circuits in 1,225 s and 2,733 s (the section
+   on the work limit). Still open:
+   - The sweep runs before the engine, so a long sweep delays an answer
+     the engine would give at once, as on `simon-r20-0` and `simon-r22-1`
+     (27 and 16 s against 0.3 s). A short run of the engine before a long
+     sweep, or the engine first for the time the sweep leaves, would keep
+     both.
+   - The count weighs every gate the same, and a table gate costs more:
+     the `quad_res` sweeps do 2.0e9 and 2.1e9 word operations a second
+     against the 2.5e9 that sets the limit. A cost for each kind of gate would make the
+     limit a better estimate of time.
+   - A certificate's check by the Rust checker takes 0.9 to 1.2 times the
+     solve on one thread since 5 December, so a sweep at the limit is
+     checked well within the competition's 45,000 s. It took 2.1 to 10.4
+     times before, and at 10 times a sweep of 5,000 s is checked in more
+     than that.
 2. The sweep's loops with NEON intrinsics. A loop of eight words an
    iteration with bit selection for table gates makes the sweep 1% to 25%
    faster on performance cores, 8% to 10% on the multiplier miters

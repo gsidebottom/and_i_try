@@ -24,7 +24,9 @@ time; the file with neither v2, blocks, lists nor rows in its name is the same
 re-check on the morning of 2 December, by the checkers of commits f7a7d41
 and f9c61a9 on the certificates as kept); and, for what the sweep's
 changes of 30 November did, the same run of the day before
-(doc/competition/main_2026_scored_star_full/).
+(doc/competition/main_2026_scored_star_full/); and the stage runs of 6
+December on the two quad_res instances, with the work limit raised
+(doc/competition/quad_res_work_limit_2026-12-06/).
 
     doc/hydra_star_satsuma_solver_figures.py            # prints the tables
     doc/hydra_star_satsuma_solver_figures.py --cactus   # also writes doc/hydra_star_satsuma_solver_cactus.pdf
@@ -444,6 +446,23 @@ print(f"  hydra_star_satsuma: {n2} solved, PAR-2 {par2 / 400:.1f}; {len(moved)} 
       f"{sum(1 for m in moved if m[1] == 'satsuma')} then solved by satsuma, {sum(1 for m in moved if m[1] == 'timeout')} time out")
 for m in moved:
     print(f"    {m[0][:44]:44} {m[1]} {m[2] if m[2] is not None else ''}")
+
+# The work limit of 6 December, rho * T with rho = 1.25e9: on this list only
+# the two quad_res circuits were over the older limit, so only their rows
+# change.  Their stage runs on one thread each, as duo.py starts the stage,
+# are in quad_res_work_limit_2026-12-06/results.jsonl.
+QR = D / "quad_res_work_limit_2026-12-06" / "results.jsonl"
+if QR.exists():
+    qr = load(QR, "hydra_star_satsuma")
+    print("\n== with the work limit of 6 December: the quad_res instances on one thread")
+    for h, r in sorted(qr.items(), key=lambda x: x[1]["name"]):
+        print(f"  {r['name']:18} {r['result']} {r.get('proof_format')} in {r['time_s']:.1f} s (CPU {r['cpu_s']:.1f} s); "
+              f"in the run {star[h]['result']}, satsuma {sat[h]['result']}, verified by entrants of 2026: {len(verified_by(h))} "
+              f"of {len(field.get(h, []))}")
+    now = {h: qr.get(h, star[h]) for h in H}
+    print(f"  hydra_star_satsuma with them: {sum(solved(now[h]) for h in H)} solved, "
+          f"PAR-2 {sum(score(now[h]) for h in H) / 400:.1f}; in the run {sum(solved(star[h]) for h in H)}, "
+          f"{sum(score(star[h]) for h in H) / 400:.1f}")
 
 print("\n== against the field of 2026")
 vbs = sum(1 for h in H if verified_by(h))

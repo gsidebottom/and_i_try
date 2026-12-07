@@ -2991,6 +2991,9 @@ struct Args {
     sim_threads: usize,
     /// Largest number of circuit inputs the `sim` tactic enumerates.
     sim_max_inputs: usize,
+    /// The most word operations a sweep of the `sim` tactic may cost on the
+    /// CPU (`--sim-max-work`); `None`: from the time limit and the threads.
+    sim_max_work: Option<f64>,
     /// The `sim` tactic sweeps on the GPU with the compiled kernel
     /// (`--sim-gpu`; Metal, macOS only).
     sim_gpu: bool,
@@ -3062,6 +3065,7 @@ fn parse_args(star_exe: bool) -> Result<Args, String> {
         circuit_on: true,
         sim_threads: 1,
         sim_max_inputs: 40,
+        sim_max_work: None,
         sim_gpu: false,
         linmod_pbp: true,
         sim_unsat: true,
@@ -3234,6 +3238,12 @@ fn parse_args(star_exe: bool) -> Result<Args, String> {
             "--sim-max-inputs" => {
                 let v = iter.next().ok_or_else(|| "--sim-max-inputs requires a number".to_string())?;
                 a.sim_max_inputs = v.parse::<usize>().map_err(|_| format!("--sim-max-inputs: not a number: {:?}", v))?;
+            }
+            "--sim-max-work" => {
+                let v = iter.next().ok_or_else(|| "--sim-max-work requires a number".to_string())?;
+                let w = v.parse::<f64>().ok().filter(|w| w.is_finite() && *w >= 0.0)
+                    .ok_or_else(|| format!("--sim-max-work: not a number of word operations: {:?}", v))?;
+                a.sim_max_work = Some(w);
             }
             "--no-verify" => { a.no_verify = true; }
             "--stop-at-fallthrough" => { a.stop_at_fallthrough = true; }
@@ -3541,6 +3551,9 @@ fn parse_args(star_exe: bool) -> Result<Args, String> {
                 eprintln!("  --sim-gpu           the sim tactic sweeps on the GPU (Metal, macOS), with a");
                 eprintln!("                      kernel compiled for the circuit; the CPU where it cannot");
                 eprintln!("  --sim-max-inputs N  most circuit inputs it enumerates (default 40)");
+                eprintln!("  --sim-max-work W    most word operations of its sweep on the CPU (default");
+                eprintln!("                      1.25e9 for each second of -t, or of 5000 s with no -t,");
+                eprintln!("                      times the threads)");
                 eprintln!();
                 eprintln!("Default backend: eff (matrix.eff).");
                 std::process::exit(0);
@@ -4094,12 +4107,12 @@ fn run(star_exe: bool) {
                 proof: args.proof.as_deref(),
                 linmod_pbp: args.linmod_pbp,
                 sim_unsat: args.sim_unsat,
-                // The sweep's limit in word operations: 2e8 for each second of
-                // the time limit, at most 1e12, times the threads.  A
-                // performance core of an Apple M4 Pro does 2.6 to 5.3e9 a
-                // second (doc/hydra_star.md), so a sweep at the limit takes
-                // 4% to 8% of the time limit there.  On a slower machine the
-                // deadline ends it.
+                // The sweep's limit in word operations on the CPU:
+                // `hs::sim::WORK_PER_SECOND`, 1.25e9, for each second of the
+                // time limit, times the threads, or `--sim-max-work`.  A sweep
+                // at the limit takes half the time limit at the slowest rate
+                // of the complete sweeps of the run of 30 November.  The
+                // deadline ends it 5 s before the time limit.
                 //
                 // On the GPU (`--sim-gpu`) the limit is on every step and
                 // check on every word: 2e10 word operations for each second
@@ -4107,8 +4120,8 @@ fn run(star_exe: bool) {
                 // faster than the GPU starts stays on the CPU.
                 sim: hs::sim::SimOptions {
                     max_inputs: args.sim_max_inputs,
-                    max_work: args.sim_threads.max(1) as f64
-                        * if args.timeout_secs > 0 { (2.0e8 * args.timeout_secs as f64).min(1.0e12) } else { 1.0e12 },
+                    max_work: args.sim_max_work
+                        .unwrap_or_else(|| hs::sim::default_max_work(args.timeout_secs, args.sim_threads)),
                     threads: args.sim_threads,
                     deadline,
                     gpu: args.sim_gpu.then_some(hs::sim::GpuKernel::Compiled),

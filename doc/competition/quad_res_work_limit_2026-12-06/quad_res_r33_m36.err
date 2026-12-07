@@ -1,0 +1,33 @@
+c parsed 7582 variables, 39537 clauses
+c hydra_star_satsuma: tactics: cook factoring xor circuit linmod sim
+c hydra_star_satsuma: profile: 7582 vars, 39537 clauses, by length {1:57 2:4952 3:18528 4:16000}, 38428 mixed-polarity, 57 units (0.4ms)
+c hydra_star_satsuma: sim: 3216 XOR, 2310 AND/OR and 2000 table gates, 37 inputs: no input pattern satisfies the 301 constraints (2732.5s, 1 thread(s), 5.790e12 of 1.673e13 word operations): unsatisfiable; the ESIM certificate is held while the other tactics try
+c hydra_star_satsuma: factoring stage: not a multiplier (factor-bit co-occurrence is not bipartite, 3.7ms)
+c hydra_star_satsuma: structure analysis (xor stage)…
+c hydra_star_satsuma: xor stage: 3273 XOR(s) recovered, no usable consequence (23.1ms)
+c hydra_star_satsuma: circuit stage: 6491 gates in 34327 clauses; factoring finds 1 products of inputs on 4 gates (0.0s)
+c hydra_star_satsuma: circuit stage: does not apply (--circuit-min-products 64, --circuit-min-share 5%, --circuit-min-sharing 20 gates per product)
+c hydra_star_satsuma: prover=sim
+c hydra_star_satsuma: proof-format=esim
+c hydra_star_satsuma: wrote ESIM certificate /private/tmp/claude-501/-Users-greg-projects-and-i-try/fdf9efe8-cc23-466a-af28-b22f9fdc339a/scratchpad/work_limit/quad_res_r33_m36.esim (37 inputs, 7490 gates, 304 test clauses)
+c UNSAT in 2732540.7ms
+     2732.68 real      2724.89 user         6.65 sys
+            34979840  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                2493  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   1  voluntary context switches
+              118088  involuntary context switches
+      73110240642936  instructions retired
+      10930823772402  cycles elapsed
+            29098440  peak memory footprint
+rc 0
+Sun Dec  6 20:55:06 EST 2026

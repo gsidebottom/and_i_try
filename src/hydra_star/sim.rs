@@ -113,9 +113,34 @@ pub struct SimOptions {
     pub gpu_only_if_faster: bool,
 }
 
+/// The word operations a sweep on the CPU may cost for each second of the
+/// time limit and each thread: half the slowest rate of the complete sweeps
+/// of the run of 30 November, 2.5e9 a second on a performance core of an
+/// Apple M4 Pro with ten jobs at a time (`doc/hydra_star.md`).  So a sweep at
+/// the limit takes half the time limit there, and it ends in time on a
+/// machine two times slower.  The deadline ends a sweep 5 s before the time
+/// limit in any case.
+///
+/// Until 6 December the limit was 2e8 a second, at most 1e12 a thread: 4% to
+/// 8% of the time limit.  It left the two `quad_res` circuits of the scored
+/// 2026 list, 2.5e12 and 5.8e12, to the engine, which did not solve them.
+pub const WORK_PER_SECOND: f64 = 1.25e9;
+
+/// The time limit [`default_max_work`] takes where there is none, in
+/// seconds: that of the competition's main track.
+pub const DEFAULT_TIME_LIMIT_SECS: u64 = 5000;
+
+/// The default work limit of a sweep on the CPU, [`SimOptions::max_work`]:
+/// [`WORK_PER_SECOND`] for each second of the time limit (0: none, taken as
+/// [`DEFAULT_TIME_LIMIT_SECS`]) and each thread.
+pub fn default_max_work(time_limit_secs: u64, threads: usize) -> f64 {
+    let t = if time_limit_secs > 0 { time_limit_secs } else { DEFAULT_TIME_LIMIT_SECS };
+    threads.max(1) as f64 * WORK_PER_SECOND * t as f64
+}
+
 impl Default for SimOptions {
     fn default() -> Self {
-        SimOptions { max_inputs: 40, max_work: 1.0e12, threads: 1, deadline: None, row_log2: 7, block_bytes: 4 << 20, gpu: None,
+        SimOptions { max_inputs: 40, max_work: default_max_work(0, 1), threads: 1, deadline: None, row_log2: 7, block_bytes: 4 << 20, gpu: None,
                      max_gpu_work: 1.0e14, gpu_only_if_faster: true }
     }
 }
@@ -2345,6 +2370,20 @@ mod tests {
                 _ => panic!("expected exhaustion or a decline"),
             }
         }
+    }
+
+    /// The default work limit is `WORK_PER_SECOND` for each second of the
+    /// time limit and each thread; no time limit counts as 5000 s, and no
+    /// threads as one.  The two `quad_res` sweeps of the scored 2026 list,
+    /// 2.48e12 and 5.79e12 word operations, are within it at 5000 s.
+    #[test]
+    fn the_default_work_limit_is_the_rate_times_the_time_limit_and_the_threads() {
+        assert_eq!(default_max_work(5000, 1), 6.25e12);
+        assert_eq!(default_max_work(0, 1), default_max_work(DEFAULT_TIME_LIMIT_SECS, 1));
+        assert_eq!(default_max_work(60, 4), 4.0 * WORK_PER_SECOND * 60.0);
+        assert_eq!(default_max_work(60, 0), default_max_work(60, 1));
+        assert_eq!(SimOptions::default().max_work, default_max_work(0, 1));
+        assert!(5.79e12 <= default_max_work(5000, 1) && 5.79e12 > 1.0e12);
     }
 
     /// Every pattern of random circuits passes on the GPU, with either

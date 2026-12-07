@@ -32,6 +32,9 @@
 % the two quad_res refutations it changes, timed that day
 % (doc/competition/quad_res_work_limit_2026-12-06/).  The abstract gives
 % 323 as well, and the title block names the revision.
+% 2026-12-07: the Lean checker accepts the two quad_res certificates, in
+% 2,886 s and 7,165 s on 14 cores (sec:quadres, the abstract and the
+% conclusions; records lean_check.jsonl in the same folder).
 \documentclass[10pt]{article}
 \usepackage[margin=2.4cm]{geometry}
 \usepackage{amsmath,amssymb}
@@ -140,8 +143,8 @@ The 2026 rules do not accept ESIM. Under these rules, the solver solves
 
 After the run, we raised the work limit of sim. With the higher limit, sim
 also refutes two instances that no 2026 entrant solved, and the solver
-solves 323. The Rust checker accepts these two refutations. Under the
-2026 rules, the solver still solves 317.
+solves 323. Both checkers accept these two refutations. Under the 2026
+rules, the solver still solves 317.
 
 \section{Introduction}
 \label{sec:intro}
@@ -2401,9 +2404,11 @@ time-outs, \hs{} solves 323 instances, and its PAR-2 score is 2252.2.
 We ran the two instances as the run ran the tactics, on one thread each
 and two at a time (\path{doc/competition/quad_res_work_limit_2026-12-06/}).
 The two ESIM certificates are the same byte for byte as the certificates
-of earlier sweeps on the GPU and on ten threads. The Rust checker accepts
-them, and the Lean checker did not check them. Under the 2026 rules, the
-count stays at 317, because the engine runs out of time after the sweep.
+of earlier sweeps on the GPU and on ten threads. Both checkers accept
+them. With 14 threads, the Rust checker takes 134\,s and 303\,s. The Lean
+checker evaluates every gate at every block, and it takes 2{,}886\,s and
+7{,}165\,s with its 64 tasks on 14 cores. Under the 2026 rules, the count
+stays at 317, because the engine runs out of time after the sweep.
 
 \subsection{Faster and slower answers}
 
@@ -2662,6 +2667,7 @@ cost of the solve does.
   the 400 instances, and \sats{} solves 289. Under the 2026 rules, \hs{}
   solves 317. With the work limit of 6 December, \hs{} also refutes the
   two \texttt{quad\_res} instances on one thread, and it solves 323.
+  Both checkers accept these two refutations.
 \item sim runs before the engine. Thus it can lose time on instances that
   the engine solves immediately, as on the two \texttt{simon} instances.
   A short run of the engine before a long sweep can limit this loss.

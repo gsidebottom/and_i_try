@@ -702,8 +702,10 @@ The Rust checker verified with Verus (`esim_check_rs --threads 0`, built
 from `verus/` at 64c8805) accepts both certificates, `s VERIFIED UNSAT`.
 It takes 134 s and 303 s on the 14 cores, 1,739 s and 3,931 s of CPU:
 1.06 and 1.14 times the CPU of the sweep on ten threads (1,645 s and
-3,448 s). The Lean checker was not run on them. These answers count only
-if ESIM and its checkers are admitted, as for the other sim refutations.
+3,448 s). The Lean checker accepts them too, in 2,886 s and 7,165 s on
+the 14 cores (the section on the work limit below). These answers count
+only if ESIM and its checkers are admitted, as for the other sim
+refutations.
 
 ##### Tests
 
@@ -780,6 +782,26 @@ performance cores with nothing else heavy running. The logs and
 - Both answer UNSAT, `prover=sim`, `proof-format=esim`. Each certificate is
   byte for byte that of the GPU sweeps and the sweep on ten threads above,
   which the Rust checker accepts.
+- The Lean checker accepts both certificates, `s VERIFIED UNSAT`. It is
+  the build of commit 706ced9 that checked the 27 certificates of the run
+  on 2 December (`proof/.lake/build/bin/esim_check`, sha256 abce031e…).
+  It ran on the night of 6 to 7 December, one check at a time, with its 64
+  tasks on the 14 cores. Each formula is the benchmark's file, the same
+  bytes as the file the solve read.
+
+  | instance | Lean: wall | processor time | peak memory | Rust, 14 threads: wall |
+  |---|---|---|---|---|
+  | `quad_res_r30_m35` | 2,886 s | 37,853 s | 149 MiB | 134 s |
+  | `quad_res_r33_m36` | 7,165 s | 94,101 s | 170 MiB | 303 s |
+
+  The Lean times are 5.4 and 13.4 times its 533 s on `mdp-36-10-unsat`,
+  and the gates times the patterns are 5.3 and 12.3 times as many: the
+  Lean checker evaluates every gate at every block. They are 22 and 24
+  times the Rust checker's. The three busiest other processes were sampled
+  every 60 s: in all 166 samples they used less than one core together,
+  0.82 at most and 0.06 at the median. Records: `lean_check.jsonl` (the
+  checker's line, then one line a check) and `lean_load.jsonl` in the same
+  folder, with the checker's two outputs.
 - These two sweep at 2.0e9 and 2.1e9 word operations a second, below the
   2.5e9 that sets the limit. About a quarter of their gates are table
   gates, and a table gate costs more than one operation a word. So
@@ -2197,7 +2219,9 @@ the four other DIMACS readers of this repository, with a test.
      solve on one thread since 5 December, so a sweep at the limit is
      checked well within the competition's 45,000 s. It took 2.1 to 10.4
      times before, and at 10 times a sweep of 5,000 s is checked in more
-     than that.
+     than that. The Lean checker took 2,886 s and 7,165 s on the two
+     `quad_res` certificates with 14 cores, but 37,853 s and 94,101 s of
+     processor time: on one core the second would be over 45,000 s.
 2. The sweep's loops with NEON intrinsics. A loop of eight words an
    iteration with bit selection for table gates makes the sweep 1% to 25%
    faster on performance cores, 8% to 10% on the multiplier miters
@@ -2212,7 +2236,9 @@ the four other DIMACS readers of this repository, with a test.
 4. The Lean checker's sweep still evaluates every gate under every
    pattern: 78 s on `bwoawm_28_5` with its 64 tasks on 14 cores. The Rust
    checker goes from block to block since 2 December, 14 s there on one
-   thread and 1.5 s on 14. What its sweep still lacks against the
+   thread and 1.5 s on 14. On the two `quad_res` certificates the Lean
+   checker takes 2,886 s and 7,165 s, the Rust checker with 14 threads
+   134 s and 303 s. What its sweep still lacks against the
    solver's is listed under the check times above.
 5. Decoding for the syndrome-decoding instances, whose parities are encoded
    with sorting networks.

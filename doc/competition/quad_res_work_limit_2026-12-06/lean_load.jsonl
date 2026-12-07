@@ -1,0 +1,166 @@
+{"t": "22:57:19", "load": [52.84, 16.27, 7.2], "top": [[40.2, "Preview"], [27.0, "WindowServer"], [7.8, "duetexpertd"]]}
+{"t": "22:58:19", "load": [125.54, 40.42, 16.65], "top": [[33.8, "mediaanalysisd"], [8.6, "WindowServer"], [3.0, "claude"]]}
+{"t": "22:59:19", "load": [143.31, 64.03, 27.29], "top": [[17.1, "WindowServer"], [5.4, "Preview"], [3.6, "Claude Helper (Renderer)"]]}
+{"t": "23:00:19", "load": [126.36, 73.17, 33.19], "top": [[7.4, "WindowServer"], [3.1, "Preview"], [1.0, "Docker Desktop Helper (Renderer)"]]}
+{"t": "23:01:19", "load": [140.67, 87.58, 41.34], "top": [[6.8, "WindowServer"], [2.9, "claude"], [2.4, "Preview"]]}
+{"t": "23:02:19", "load": [143.72, 98.06, 48.41], "top": [[9.7, "WeatherWidget"], [2.0, "jetbrains-toolbox"], [0.6, "rustrover"]]}
+{"t": "23:03:19", "load": [157.02, 110.71, 56.55], "top": [[7.6, "WindowServer"], [2.6, "Preview"], [2.5, "TextEdit"]]}
+{"t": "23:04:19", "load": [142.68, 116.18, 62.35], "top": [[2.5, "jetbrains-toolbox"], [1.8, "Docker Desktop Helper (Renderer)"], [1.4, "claude"]]}
+{"t": "23:05:19", "load": [149.37, 122.94, 68.54], "top": [[8.6, "WindowServer"], [2.5, "Preview"], [2.1, "jetbrains-toolbox"]]}
+{"t": "23:06:19", "load": [245.87, 153.33, 83.46], "top": [[3.2, "corespotlightd"], [2.0, "claude"], [0.4, "Google Chrome Helper (Aperitif Renderer)"]]}
+{"t": "23:07:20", "load": [347.43, 197.42, 104.59], "top": [[7.4, "corespotlightd"], [1.1, "Finder"], [0.5, "Google Chrome Helper (Aperitif Renderer)"]]}
+{"t": "23:08:20", "load": [242.58, 196.55, 110.72], "top": [[2.4, "rustrover"], [1.1, "Google Chrome"], [0.9, "Kindle"]]}
+{"t": "23:09:20", "load": [201.9, 193.78, 115.55], "top": [[1.9, "WindowServer"], [1.2, "rustrover"], [1.0, "mds"]]}
+{"t": "23:10:20", "load": [171.19, 185.96, 117.91], "top": [[2.3, "WindowServer"], [0.9, "TextEdit"], [0.8, "Preview"]]}
+{"t": "23:11:20", "load": [251.27, 202.25, 128.38], "top": [[2.1, "spotlightknowledged.updater"], [1.4, "corespotlightd"], [1.3, "dasd"]]}
+{"t": "23:12:20", "load": [287.21, 225.87, 142.5], "top": [[2.3, "biomesyncd"], [1.4, "dasd"], [1.4, "rustrover"]]}
+{"t": "23:13:20", "load": [284.68, 239.27, 153.36], "top": [[1.8, "coreaudiod"], [1.5, "mobileassetd"], [1.1, "Google Chrome Helper (Aperitif Renderer)"]]}
+{"t": "23:14:20", "load": [226.72, 229.53, 155.04], "top": [[1.5, "duetexpertd"], [1.0, "Activity Monitor"], [0.5, "Google Chrome Helper (Aperitif Renderer)"]]}
+{"t": "23:15:20", "load": [202.96, 222.25, 157.38], "top": [[5.8, "jetbrains-toolbox"], [0.6, "Kindle"], [0.4, "airportd"]]}
+{"t": "23:16:20", "load": [221.14, 220.45, 160.9], "top": [[7.3, "jetbrains-toolbox"], [2.2, "dasd"], [1.8, "spotlightknowledged.updater"]]}
+{"t": "23:17:20", "load": [225.43, 223.8, 166.33], "top": [[2.3, "Google Chrome"], [2.2, "TextEdit"], [1.8, "mds"]]}
+{"t": "23:18:21", "load": [208.26, 217.85, 167.93], "top": [[6.4, "WeatherWidget"], [0.7, "dasd"], [0.7, "PerfPowerServices"]]}
+{"t": "23:19:21", "load": [183.8, 210.05, 168.49], "top": [[0.7, "PerfPowerServices"], [0.6, "TextEdit"], [0.4, "Activity Monitor"]]}
+{"t": "23:20:21", "load": [156.82, 197.92, 166.79], "top": [[1.8, "TextEdit"], [1.2, "Activity Monitor"], [1.0, "mds"]]}
+{"t": "23:21:21", "load": [169.18, 192.81, 166.93], "top": [[0.5, "PerfPowerServices"], [0.4, "launchservicesd"], [0.4, "launchd"]]}
+{"t": "23:22:21", "load": [159.5, 187.59, 166.85], "top": [[0.7, "TextEdit"], [0.4, "ps"], [0.3, "Kindle"]]}
+{"t": "23:23:21", "load": [145.35, 178.66, 164.93], "top": [[1.6, "com.apple.Safari.SafeBrowsing.Service"], [1.1, "Activity Monitor"], [1.0, "dasd"]]}
+{"t": "23:24:21", "load": [139.42, 171.69, 163.31], "top": [[0.7, "Kindle"], [0.7, "jspawnhelper"], [0.6, "TextEdit"]]}
+{"t": "23:25:21", "load": [133.16, 165.59, 161.7], "top": [[0.6, "Kindle"], [0.5, "Google Chrome Helper (Aperitif Renderer)"], [0.4, "TextEdit"]]}
+{"t": "23:26:21", "load": [142.71, 162.07, 160.62], "top": [[1.3, "Activity Monitor"], [1.2, "rustrover"], [0.7, "TextEdit"]]}
+{"t": "23:27:22", "load": [139.73, 159.13, 159.7], "top": [[1.0, "rustrover"], [0.8, "Kindle"], [0.7, "TextEdit"]]}
+{"t": "23:28:22", "load": [121.21, 150.43, 156.41], "top": [[0.7, "sysmond"], [0.7, "rustrover"], [0.7, "Kindle"]]}
+{"t": "23:29:22", "load": [124.0, 145.85, 154.28], "top": [[1.9, "rustrover"], [1.2, "TextEdit"], [0.9, "com.apple.DriverKit-AppleBCMWLAN"]]}
+{"t": "23:30:22", "load": [146.38, 147.2, 154.14], "top": [[6.7, "Activity Monitor"], [4.9, "rustrover"], [3.7, "sysmond"]]}
+{"t": "23:31:22", "load": [130.18, 140.46, 151.03], "top": [[0.9, "TextEdit"], [0.5, "Activity Monitor"], [0.3, "Google Chrome Helper (Aperitif Renderer)"]]}
+{"t": "23:32:22", "load": [120.85, 136.35, 148.8], "top": [[1.5, "TextEdit"], [0.3, "Activity Monitor"], [0.3, "Kindle"]]}
+{"t": "23:33:22", "load": [116.25, 132.95, 146.73], "top": [[3.1, "jetbrains-toolbox"], [1.0, "TextEdit"], [0.4, "Python"]]}
+{"t": "23:34:22", "load": [113.05, 129.6, 144.65], "top": [[5.8, "WeatherWidget"], [5.2, "jetbrains-toolbox"], [0.2, "Code Helper (Renderer)"]]}
+{"t": "23:35:22", "load": [134.87, 133.18, 144.98], "top": [[5.0, "jetbrains-toolbox"], [0.5, "TextEdit"], [0.4, "Activity Monitor"]]}
+{"t": "23:36:22", "load": [113.62, 127.14, 141.9], "top": [[2.4, "jetbrains-toolbox"], [1.0, "TextEdit"], [0.3, "Google Chrome"]]}
+{"t": "23:37:22", "load": [131.26, 130.06, 142.0], "top": [[1.8, "Kindle"], [1.2, "TextEdit"], [0.9, "trustd"]]}
+{"t": "23:38:23", "load": [156.22, 139.19, 144.7], "top": [[6.3, "jetbrains-toolbox"], [0.9, "TextEdit"], [0.3, "Kindle"]]}
+{"t": "23:39:23", "load": [124.19, 135.26, 142.98], "top": [[4.2, "TextEdit"], [2.0, "rustrover"], [1.4, "Kindle"]]}
+{"t": "23:40:23", "load": [55.0, 113.3, 134.23], "top": [[10.1, "Activity Monitor"], [5.7, "rustrover"], [5.5, "TextEdit"]]}
+{"t": "23:41:23", "load": [26.16, 94.37, 125.72], "top": [[7.6, "Activity Monitor"], [5.2, "TextEdit"], [3.3, "rustrover"]]}
+{"t": "23:42:23", "load": [15.07, 78.77, 117.74], "top": [[7.0, "Activity Monitor"], [5.0, "TextEdit"], [3.1, "rustrover"]]}
+{"t": "23:43:23", "load": [15.96, 67.28, 110.78], "top": [[5.0, "TextEdit"], [3.7, "Activity Monitor"], [2.9, "rustrover"]]}
+{"t": "23:44:23", "load": [10.25, 56.38, 103.74], "top": [[5.7, "Activity Monitor"], [4.9, "TextEdit"], [4.4, "rustrover"]]}
+{"t": "23:45:23", "load": [68.67, 64.74, 103.64], "top": [[0.8, "Kindle"], [0.4, "TextEdit"], [0.2, "com.apple.DriverKit-AppleBCMWLAN"]]}
+{"t": "23:46:23", "load": [92.66, 71.97, 103.67], "top": [[4.1, "jetbrains-toolbox"], [0.6, "TextEdit"], [0.3, "Kindle"]]}
+{"t": "23:47:23", "load": [122.51, 84.61, 106.25], "top": [[8.4, "jetbrains-toolbox"], [0.4, "Kindle"], [0.2, "Python"]]}
+{"t": "23:48:23", "load": [113.44, 89.36, 106.58], "top": [[0.7, "launchd"], [0.7, "PerfPowerServices"], [0.4, "Python"]]}
+{"t": "23:49:23", "load": [128.34, 98.6, 108.88], "top": [[3.1, "jetbrains-toolbox"], [0.6, "TextEdit"], [0.4, "Activity Monitor"]]}
+{"t": "23:50:23", "load": [163.86, 116.88, 115.2], "top": [[4.2, "WeatherWidget"], [1.2, "Docker Desktop Helper (Renderer)"], [0.2, "PerfPowerServices"]]}
+{"t": "23:51:23", "load": [142.21, 120.46, 116.73], "top": [[1.3, "TextEdit"], [0.4, "Google Chrome Helper (Aperitif Renderer)"], [0.3, "Google Chrome Helper (Aperitif Renderer)"]]}
+{"t": "23:52:24", "load": [139.48, 124.35, 118.48], "top": [[0.4, "Kindle"], [0.2, "TextEdit"], [0.2, "Google Chrome Helper (Aperitif Renderer)"]]}
+{"t": "23:53:24", "load": [201.69, 144.92, 126.54], "top": [[1.2, "TextEdit"], [0.7, "Finder"], [0.4, "Kindle"]]}
+{"t": "23:54:24", "load": [187.25, 149.89, 129.5], "top": [[1.4, "rustrover"], [1.3, "TextEdit"], [0.5, "Activity Monitor"]]}
+{"t": "23:55:24", "load": [135.84, 142.14, 128.0], "top": [[0.9, "Finder"], [0.6, "Kindle"], [0.5, "Google Chrome Helper (Aperitif)"]]}
+{"t": "23:56:24", "load": [138.67, 140.43, 128.23], "top": [[0.6, "Kindle"], [0.4, "Google Chrome"], [0.4, "mdworker_shared"]]}
+{"t": "23:57:26", "load": [131.86, 138.49, 128.42], "top": [[7.3, "Claude"], [1.8, "Docker Desktop Helper (Renderer)"], [1.1, "com.docker.backend"]]}
+{"t": "23:58:27", "load": [138.54, 138.73, 129.17], "top": [[1.0, "Finder"], [0.4, "Docker Desktop Helper (Renderer)"], [0.3, "com.apple.DriverKit-AppleBCMWLAN"]]}
+{"t": "23:59:27", "load": [138.38, 138.57, 129.75], "top": [[4.1, "rustrover"], [2.2, "TextEdit"], [1.9, "PerfPowerServices"]]}
+{"t": "00:00:27", "load": [138.74, 137.81, 130.0], "top": [[1.9, "Docker Desktop Helper (Renderer)"], [0.9, "PerfPowerServices"], [0.6, "Kindle"]]}
+{"t": "00:01:27", "load": [158.24, 142.81, 132.35], "top": [[2.0, "Activity Monitor"], [1.8, "TextEdit"], [1.0, "Kindle"]]}
+{"t": "00:02:27", "load": [140.41, 141.21, 132.51], "top": [[6.7, "Docker Desktop Helper (Renderer)"], [1.8, "TextEdit"], [1.0, "com.apple.DriverKit-AppleBCMWLAN"]]}
+{"t": "00:03:27", "load": [129.04, 137.26, 131.59], "top": [[2.9, "rustrover"], [1.9, "Activity Monitor"], [1.1, "TextEdit"]]}
+{"t": "00:04:27", "load": [117.18, 133.44, 130.58], "top": [[0.6, "Docker Desktop Helper (Renderer)"], [0.3, "dasd"], [0.2, "TextEdit"]]}
+{"t": "00:05:27", "load": [132.95, 135.96, 131.76], "top": [[1.2, "rustrover"], [0.9, "Kindle"], [0.9, "TextEdit"]]}
+{"t": "00:06:27", "load": [138.55, 135.91, 131.97], "top": [[0.9, "Docker Desktop Helper (Renderer)"], [0.3, "TextEdit"], [0.2, "com.apple.DriverKit-AppleBCMWLAN"]]}
+{"t": "00:07:27", "load": [137.21, 137.21, 132.79], "top": [[0.8, "rustrover"], [0.6, "TextEdit"], [0.6, "Kindle"]]}
+{"t": "00:08:28", "load": [129.09, 134.34, 131.98], "top": [[3.3, "jetbrains-toolbox"], [0.5, "Google Chrome Helper (Aperitif)"], [0.4, "Activity Monitor"]]}
+{"t": "00:09:28", "load": [122.14, 132.45, 131.5], "top": [[5.8, "jetbrains-toolbox"], [0.4, "com.apple.DriverKit-AppleBCMWLAN"], [0.4, "Google Chrome Helper (Aperitif Renderer)"]]}
+{"t": "00:10:28", "load": [148.79, 137.33, 133.33], "top": [[1.2, "ps"], [1.0, "dasd"], [0.4, "Finder"]]}
+{"t": "00:11:28", "load": [132.93, 133.85, 132.24], "top": [[1.9, "coreaudiod"], [0.8, "Kindle"], [0.7, "TextEdit"]]}
+{"t": "00:12:28", "load": [134.87, 134.64, 132.66], "top": [[1.8, "Activity Monitor"], [1.5, "TextEdit"], [1.2, "sysmond"]]}
+{"t": "00:13:28", "load": [126.98, 132.96, 132.2], "top": [[1.6, "secd"], [1.0, "trustd"], [0.9, "TextEdit"]]}
+{"t": "00:14:28", "load": [151.17, 138.73, 134.4], "top": [[11.5, "mediaanalysisd"], [0.4, "Python"], [0.2, "com.apple.DriverKit-AppleBCMWLAN"]]}
+{"t": "00:15:28", "load": [224.3, 161.51, 143.2], "top": [[1.9, "sysmond"], [0.6, "contactsd"], [0.4, "Google Chrome Helper (Aperitif Renderer)"]]}
+{"t": "00:16:28", "load": [185.9, 161.73, 144.53], "top": [[0.7, "Kindle"], [0.5, "Google Chrome Helper (Aperitif Renderer)"], [0.4, "systemstats"]]}
+{"t": "00:17:28", "load": [184.1, 166.28, 147.44], "top": [[0.8, "Kindle"], [0.6, "Google Chrome Helper (Aperitif Renderer)"], [0.6, "Docker Desktop Helper (Renderer)"]]}
+{"t": "00:18:28", "load": [173.72, 167.47, 149.23], "top": [[3.1, "systemstats"], [0.5, "TextEdit"], [0.3, "Docker Desktop Helper (Renderer)"]]}
+{"t": "00:19:28", "load": [153.93, 163.64, 149.08], "top": [[5.5, "jetbrains-toolbox"], [1.1, "runningboardd"], [0.6, "TextEdit"]]}
+{"t": "00:20:29", "load": [130.12, 155.43, 147.03], "top": [[3.3, "jetbrains-toolbox"], [0.8, "claude"], [0.6, "TextEdit"]]}
+{"t": "00:21:29", "load": [120.23, 148.73, 145.14], "top": [[1.8, "Google Chrome Helper (Aperitif Renderer)"], [0.9, "Kindle"], [0.7, "com.apple.DriverKit-AppleBCMWLAN"]]}
+{"t": "00:22:29", "load": [123.11, 145.61, 144.29], "top": [[7.9, "WeatherWidget"], [0.9, "claude"], [0.6, "searchpartyd"]]}
+{"t": "00:23:32", "load": [148.77, 149.98, 146.08], "top": [[0.9, "TextEdit"], [0.8, "Kindle"], [0.7, "Activity Monitor"]]}
+{"t": "00:24:32", "load": [191.98, 160.6, 150.22], "top": [[0.9, "Kindle"], [0.6, "TextEdit"], [0.3, "Activity Monitor"]]}
+{"t": "00:25:32", "load": [178.27, 162.2, 151.52], "top": [[0.7, "Kindle"], [0.6, "TextEdit"], [0.5, "Google Chrome Helper (Aperitif Renderer)"]]}
+{"t": "00:26:32", "load": [150.17, 156.66, 150.15], "top": [[9.9, "mdworker_shared"], [0.7, "com.apple.DriverKit-AppleBCMWLAN"], [0.7, "launchd"]]}
+{"t": "00:27:32", "load": [130.93, 149.3, 147.8], "top": [[25.0, "launchd"], [7.2, "mdworker_shared"], [0.5, "TextEdit"]]}
+{"t": "00:28:32", "load": [134.86, 148.54, 147.69], "top": [[18.6, "launchd"], [0.5, "com.apple.DriverKit-AppleBCMWLAN"], [0.3, "TextEdit"]]}
+{"t": "00:29:32", "load": [128.33, 145.01, 146.47], "top": [[23.8, "launchd"], [0.7, "TextEdit"], [0.5, "Kindle"]]}
+{"t": "00:30:32", "load": [133.52, 142.22, 145.25], "top": [[18.3, "launchd"], [0.4, "Docker Desktop Helper (Renderer)"], [0.2, "Google Chrome Helper (Aperitif Renderer)"]]}
+{"t": "00:31:32", "load": [134.5, 141.44, 144.78], "top": [[19.6, "launchd"], [2.6, "Docker Desktop Helper (Renderer)"], [1.2, "Activity Monitor"]]}
+{"t": "00:32:32", "load": [162.95, 148.7, 147.28], "top": [[14.0, "launchd"], [1.0, "TextEdit"], [0.9, "Kindle"]]}
+{"t": "00:33:33", "load": [132.82, 142.76, 145.16], "top": [[7.8, "launchd"], [0.7, "Activity Monitor"], [0.4, "com.apple.DriverKit-AppleBCMWLAN"]]}
+{"t": "00:34:33", "load": [107.86, 134.41, 141.91], "top": [[4.2, "launchd"], [0.7, "Kindle"], [0.7, "searchpartyd"]]}
+{"t": "00:35:33", "load": [108.71, 129.13, 139.37], "top": [[6.3, "launchd"], [0.7, "TextEdit"], [0.6, "Kindle"]]}
+{"t": "00:36:33", "load": [103.25, 123.71, 136.64], "top": [[2.1, "launchd"], [0.7, "TextEdit"], [0.5, "com.apple.DriverKit-AppleBCMWLAN"]]}
+{"t": "00:37:33", "load": [118.63, 123.91, 135.81], "top": [[2.4, "launchd"], [1.2, "TextEdit"], [0.7, "Activity Monitor"]]}
+{"t": "00:38:33", "load": [159.79, 135.38, 139.32], "top": [[5.5, "jetbrains-toolbox"], [4.2, "WeatherWidget"], [2.5, "launchd"]]}
+{"t": "00:39:33", "load": [158.34, 141.44, 141.45], "top": [[1.2, "TextEdit"], [0.8, "launchd"], [0.6, "rustrover"]]}
+{"t": "00:40:33", "load": [127.41, 136.62, 139.7], "top": [[0.6, "TextEdit"], [0.5, "Google Chrome Helper (Aperitif Renderer)"], [0.5, "Kindle"]]}
+{"t": "00:41:33", "load": [128.36, 134.68, 138.73], "top": [[0.9, "launchd"], [0.5, "Google Chrome Helper (Aperitif Renderer)"], [0.5, "jetbrains-toolbox"]]}
+{"t": "00:42:33", "load": [143.67, 137.85, 139.63], "top": [[0.9, "runningboardd"], [0.8, "TextEdit"], [0.8, "Kindle"]]}
+{"t": "00:43:34", "load": [146.19, 139.43, 140.09], "top": [[0.7, "contactsd"], [0.5, "contactsd"], [0.4, "launchd"]]}
+{"t": "00:44:34", "load": [143.09, 141.37, 140.87], "top": [[0.7, "Finder"], [0.4, "com.apple.DriverKit-AppleBCMWLAN"], [0.3, "TextEdit"]]}
+{"t": "00:45:34", "load": [140.18, 141.33, 140.92], "top": [[0.7, "Kindle"], [0.3, "Activity Monitor"], [0.3, "TextEdit"]]}
+{"t": "00:46:34", "load": [123.85, 135.81, 138.83], "top": [[4.1, "jetbrains-toolbox"], [0.6, "com.apple.DriverKit-AppleBCMWLAN"], [0.6, "TextEdit"]]}
+{"t": "00:47:34", "load": [137.36, 138.01, 139.48], "top": [[0.8, "Activity Monitor"], [0.8, "Kindle"], [0.6, "sysmond"]]}
+{"t": "00:48:34", "load": [143.03, 140.66, 140.45], "top": [[0.6, "TextEdit"], [0.5, "PerfPowerServices"], [0.3, "Kindle"]]}
+{"t": "00:49:34", "load": [163.27, 147.83, 143.19], "top": [[3.7, "PerfPowerServices"], [1.6, "com.apple.DriverKit-AppleBCMWLAN"], [0.7, "airportd"]]}
+{"t": "00:50:34", "load": [141.73, 144.69, 142.35], "top": [[1.5, "TextEdit"], [1.3, "cef_server"], [1.0, "cef_server Helper"]]}
+{"t": "00:51:34", "load": [134.62, 142.41, 141.67], "top": [[1.3, "TextEdit"], [0.8, "claude"], [0.7, "Finder"]]}
+{"t": "00:52:34", "load": [139.64, 140.97, 141.08], "top": [[5.5, "Google Chrome Helper (Aperitif)"], [1.9, "Google Chrome Helper (Aperitif Renderer)"], [1.1, "TextEdit"]]}
+{"t": "00:53:34", "load": [228.83, 161.96, 148.66], "top": [[2.4, "photoanalysisd"], [2.3, "tccd"], [0.9, "launcher"]]}
+{"t": "00:54:35", "load": [375.98, 214.62, 169.17], "top": [[32.5, "mediaanalysisd"], [9.3, "launchd"], [5.4, "photoanalysisd"]]}
+{"t": "00:55:35", "load": [468.96, 269.51, 192.72], "top": [[6.7, "photoanalysisd"], [0.5, "com.apple.DriverKit-AppleBCMWLAN"], [0.2, "mediaanalysisd"]]}
+{"t": "00:56:35", "load": [494.63, 312.62, 214.05], "top": [[8.7, "photoanalysisd"], [0.6, "searchpartyd"], [0.3, "bluetoothd"]]}
+{"t": "00:57:35", "load": [510.95, 350.17, 234.79], "top": [[7.2, "photoanalysisd"], [0.4, "searchpartyd"], [0.3, "claude"]]}
+{"t": "00:58:35", "load": [473.08, 369.62, 249.99], "top": [[3.9, "photoanalysisd"], [0.3, "claude"], [0.3, "Google Chrome Helper (Aperitif Renderer)"]]}
+{"t": "00:59:35", "load": [451.99, 383.35, 263.33], "top": [[12.5, "photoanalysisd"], [0.2, "Google Chrome"], [0.1, "ugrep"]]}
+{"t": "01:00:35", "load": [372.17, 374.89, 268.46], "top": [[2.7, "Google Chrome Helper (Aperitif)"], [2.2, "photolibraryd"], [0.9, "dasd"]]}
+{"t": "01:01:36", "load": [247.67, 341.08, 263.22], "top": [[0.9, "Kindle"], [0.6, "TextEdit"], [0.3, "Google Chrome Helper (Aperitif Renderer)"]]}
+{"t": "01:02:36", "load": [159.96, 298.97, 252.78], "top": [[2.9, "rustrover"], [1.6, "TextEdit"], [1.4, "Google Chrome"]]}
+{"t": "01:03:36", "load": [168.7, 276.18, 247.39], "top": [[0.9, "Kindle"], [0.8, "TextEdit"], [0.5, "mobileassetd"]]}
+{"t": "01:04:36", "load": [170.43, 257.43, 242.36], "top": [[7.6, "mobileassetd"], [1.8, "rustrover"], [1.2, "Google Chrome Helper (Aperitif Renderer)"]]}
+{"t": "01:05:36", "load": [154.92, 237.75, 236.06], "top": [[1.3, "mobileassetd"], [0.9, "TextEdit"], [0.7, "sysmond"]]}
+{"t": "01:06:36", "load": [175.06, 227.56, 232.3], "top": [[0.8, "Kindle"], [0.7, "TextEdit"], [0.4, "mobileassetd"]]}
+{"t": "01:07:36", "load": [173.81, 217.66, 228.27], "top": [[0.5, "mobileassetd"], [0.4, "TextEdit"], [0.1, "com.apple.DriverKit-AppleBCMWLAN"]]}
+{"t": "01:08:36", "load": [151.68, 204.01, 222.48], "top": [[3.0, "rustrover"], [1.5, "TextEdit"], [1.3, "Google Chrome Helper (Aperitif Renderer)"]]}
+{"t": "01:09:36", "load": [150.87, 194.35, 217.62], "top": [[4.8, "jetbrains-toolbox"], [1.8, "coreaudiod"], [0.6, "ContextStoreAgent"]]}
+{"t": "01:10:36", "load": [172.57, 189.8, 214.16], "top": [[4.0, "jetbrains-toolbox"], [3.5, "WeatherWidget"], [0.8, "AddressBookSourceSync"]]}
+{"t": "01:11:36", "load": [165.17, 185.42, 210.94], "top": [[73.1, "contactsd"], [4.9, "IMDPersistenceAgent"], [4.3, "calaccessd"]]}
+{"t": "01:12:52", "load": [209.79, 195.63, 212.75], "top": [[3.1, "sysmond"], [1.4, "claude"], [1.3, "rustrover"]]}
+{"t": "01:13:52", "load": [193.82, 194.09, 211.03], "top": [[10.9, "mediaanalysisd"], [6.3, "claude"], [0.1, "com.apple.DriverKit-AppleBCMWLAN"]]}
+{"t": "01:14:52", "load": [153.84, 185.73, 206.96], "top": [[2.6, "TextEdit"], [2.1, "rustrover"], [1.5, "Google Chrome Helper (Aperitif Renderer)"]]}
+{"t": "01:15:53", "load": [175.51, 185.1, 205.32], "top": [[5.6, "WeatherWidget"], [1.4, "claude"], [0.7, "TextEdit"]]}
+{"t": "01:16:53", "load": [163.85, 181.1, 202.53], "top": [[3.1, "rustrover"], [1.0, "Activity Monitor"], [0.9, "TextEdit"]]}
+{"t": "01:17:53", "load": [152.27, 174.53, 198.61], "top": [[7.5, "PerfPowerServices"], [5.5, "corespotlightd"], [4.3, "Docker Desktop Helper (Renderer)"]]}
+{"t": "01:18:53", "load": [159.72, 171.29, 195.68], "top": [[2.5, "jetbrains-toolbox"], [0.6, "Google Chrome Helper (Aperitif Renderer)"], [0.5, "TextEdit"]]}
+{"t": "01:19:53", "load": [164.92, 170.88, 193.88], "top": [[7.2, "jetbrains-toolbox"], [1.0, "TextEdit"], [0.8, "mDNSResponder"]]}
+{"t": "01:20:53", "load": [135.24, 163.2, 189.56], "top": [[10.5, "rustrover"], [5.3, "Activity Monitor"], [4.3, "jetbrains-toolbox"]]}
+{"t": "01:21:53", "load": [134.38, 157.47, 185.59], "top": [[0.6, "imagent"], [0.6, "Kindle"], [0.5, "TextEdit"]]}
+{"t": "01:22:53", "load": [141.46, 154.16, 182.37], "top": [[3.2, "sysmond"], [2.1, "Docker Desktop Helper (Renderer)"], [0.7, "AddressBookSourceSync"]]}
+{"t": "01:23:53", "load": [191.23, 165.45, 184.64], "top": [[2.8, "corespotlightd"], [2.6, "searchpartyd"], [2.4, "rustrover"]]}
+{"t": "01:24:53", "load": [196.1, 171.96, 185.8], "top": [[0.5, "Kindle"], [0.2, "jetbrains-toolbox"], [0.1, "com.apple.DriverKit-AppleBCMWLAN"]]}
+{"t": "01:25:53", "load": [154.27, 164.9, 182.25], "top": [[1.2, "ps"], [0.6, "Kindle"], [0.5, "TextEdit"]]}
+{"t": "01:26:54", "load": [146.27, 161.75, 179.94], "top": [[1.2, "rustrover"], [1.0, "Activity Monitor"], [0.7, "TextEdit"]]}
+{"t": "01:27:54", "load": [143.8, 159.21, 177.8], "top": [[0.7, "TextEdit"], [0.7, "Activity Monitor"], [0.7, "airportd"]]}
+{"t": "01:28:54", "load": [127.0, 151.88, 173.81], "top": [[2.1, "Activity Monitor"], [1.8, "rustrover"], [1.5, "TextEdit"]]}
+{"t": "01:29:54", "load": [81.79, 135.88, 166.42], "top": [[4.2, "TextEdit"], [1.8, "rustrover"], [1.4, "Kindle"]]}
+{"t": "01:30:54", "load": [37.61, 113.34, 155.91], "top": [[4.8, "TextEdit"], [3.8, "rustrover"], [1.6, "Kindle"]]}
+{"t": "01:31:54", "load": [19.61, 94.38, 145.91], "top": [[4.6, "TextEdit"], [3.6, "rustrover"], [2.8, "Activity Monitor"]]}
+{"t": "01:32:54", "load": [13.18, 78.94, 136.63], "top": [[4.5, "TextEdit"], [3.5, "rustrover"], [1.6, "Kindle"]]}
+{"t": "01:33:54", "load": [10.03, 66.07, 127.88], "top": [[4.8, "TextEdit"], [4.0, "rustrover"], [1.6, "Kindle"]]}
+{"t": "01:34:54", "load": [8.99, 55.56, 119.74], "top": [[4.9, "TextEdit"], [3.2, "rustrover"], [1.7, "Kindle"]]}
+{"t": "01:35:54", "load": [8.67, 47.64, 112.77], "top": [[4.6, "TextEdit"], [4.1, "rustrover"], [1.6, "Activity Monitor"]]}
+{"t": "01:36:54", "load": [8.48, 40.51, 105.67], "top": [[4.7, "TextEdit"], [3.3, "rustrover"], [1.6, "Kindle"]]}
+{"t": "01:37:54", "load": [8.32, 34.63, 99.03], "top": [[4.9, "TextEdit"], [4.2, "rustrover"], [1.6, "Kindle"]]}
+{"t": "01:38:54", "load": [8.38, 29.87, 92.86], "top": [[9.8, "Code Helper (Renderer)"], [5.2, "TextEdit"], [4.2, "rustrover"]]}
+{"t": "01:39:54", "load": [8.34, 25.96, 87.11], "top": [[4.6, "TextEdit"], [3.9, "rustrover"], [1.6, "Kindle"]]}
+{"t": "01:40:54", "load": [8.37, 22.75, 81.74], "top": [[5.0, "TextEdit"], [4.1, "rustrover"], [1.8, "Activity Monitor"]]}
+{"t": "01:41:54", "load": [8.74, 20.21, 76.77], "top": [[7.0, "Google Chrome Helper (Aperitif Renderer)"], [5.2, "TextEdit"], [4.6, "rustrover"]]}
+{"t": "01:42:54", "load": [8.41, 18.03, 72.1], "top": [[4.7, "TextEdit"], [3.8, "rustrover"], [1.6, "Kindle"]]}

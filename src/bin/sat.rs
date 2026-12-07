@@ -2991,6 +2991,9 @@ struct Args {
     sim_threads: usize,
     /// Largest number of circuit inputs the `sim` tactic enumerates.
     sim_max_inputs: usize,
+    /// The `sim` tactic sweeps on the GPU with the compiled kernel
+    /// (`--sim-gpu`; Metal, macOS only).
+    sim_gpu: bool,
     /// hydra_star: linmod's refutations as VeriPB proofs where possible
     /// (`--linmod-proof pbp`, the default) or always as LINP certificates.
     linmod_pbp: bool,
@@ -3059,6 +3062,7 @@ fn parse_args(star_exe: bool) -> Result<Args, String> {
         circuit_on: true,
         sim_threads: 1,
         sim_max_inputs: 40,
+        sim_gpu: false,
         linmod_pbp: true,
         sim_unsat: true,
     };
@@ -3226,6 +3230,7 @@ fn parse_args(star_exe: bool) -> Result<Args, String> {
                 let v = iter.next().ok_or_else(|| "--sim-threads requires a number".to_string())?;
                 a.sim_threads = v.parse::<usize>().map_err(|_| format!("--sim-threads: not a number: {:?}", v))?.max(1);
             }
+            "--sim-gpu" => { a.sim_gpu = true; }
             "--sim-max-inputs" => {
                 let v = iter.next().ok_or_else(|| "--sim-max-inputs requires a number".to_string())?;
                 a.sim_max_inputs = v.parse::<usize>().map_err(|_| format!("--sim-max-inputs: not a number: {:?}", v))?;
@@ -3533,6 +3538,8 @@ fn parse_args(star_exe: bool) -> Result<Args, String> {
                 eprintln!("                      by default it answers UNSAT with an ESIM certificate,");
                 eprintln!("                      after the tactics with VeriPB or DRAT proofs have tried");
                 eprintln!("  --sim-threads N     threads of the sim tactic (default 1)");
+                eprintln!("  --sim-gpu           the sim tactic sweeps on the GPU (Metal, macOS), with a");
+                eprintln!("                      kernel compiled for the circuit; the CPU where it cannot");
                 eprintln!("  --sim-max-inputs N  most circuit inputs it enumerates (default 40)");
                 eprintln!();
                 eprintln!("Default backend: eff (matrix.eff).");
@@ -4093,12 +4100,19 @@ fn run(star_exe: bool) {
                 // second (doc/hydra_star.md), so a sweep at the limit takes
                 // 4% to 8% of the time limit there.  On a slower machine the
                 // deadline ends it.
+                //
+                // On the GPU (`--sim-gpu`) the limit is on every step and
+                // check on every word: 2e10 word operations for each second
+                // of the time limit, at most 1e14.  A sweep the CPU makes
+                // faster than the GPU starts stays on the CPU.
                 sim: hs::sim::SimOptions {
                     max_inputs: args.sim_max_inputs,
                     max_work: args.sim_threads.max(1) as f64
                         * if args.timeout_secs > 0 { (2.0e8 * args.timeout_secs as f64).min(1.0e12) } else { 1.0e12 },
                     threads: args.sim_threads,
                     deadline,
+                    gpu: args.sim_gpu.then_some(hs::sim::GpuKernel::Compiled),
+                    max_gpu_work: if args.timeout_secs > 0 { (2.0e10 * args.timeout_secs as f64).min(1.0e14) } else { 1.0e14 },
                     ..Default::default()
                 },
             };

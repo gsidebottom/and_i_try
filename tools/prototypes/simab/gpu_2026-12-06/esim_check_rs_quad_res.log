@@ -1,0 +1,9 @@
+== quad_res_r30_m35
+s VERIFIED UNSAT
+      134.15 real      1739.40 user         9.11 sys
+           101842944  maximum resident set size
+== quad_res_r33_m36
+s VERIFIED UNSAT
+      302.87 real      3931.44 user        18.97 sys
+           101695488  maximum resident set size
+done

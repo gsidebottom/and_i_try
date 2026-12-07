@@ -117,6 +117,20 @@ pub struct Options<'a> {
     pub sim: sim::SimOptions,
 }
 
+/// What swept the patterns, for the sim tactic's log line: the GPU or the CPU's threads.
+fn swept_by(stats: &sim::SimStats, opt: &Options) -> String {
+    if stats.gpu.as_deref().is_some_and(|g| g.starts_with("GPU ")) {
+        "on the GPU".into()
+    } else {
+        format!("{} thread(s)", opt.sim.threads.max(1))
+    }
+}
+
+/// The sim tactic's GPU note, for its log line.
+fn gpu_note(stats: &sim::SimStats) -> String {
+    stats.gpu.as_ref().map(|g| format!(" [{}]", g)).unwrap_or_default()
+}
+
 /// True when every clause has a true literal under `model` (`model[i]` is variable i+1).
 pub fn model_satisfies(model: &[bool], clauses: &[Vec<i32>]) -> bool {
     clauses.iter().all(|c| {
@@ -192,9 +206,9 @@ pub fn run_new_tactics(nvars: usize, clauses: &[Vec<i32>], profile: &Profile, ta
         match sim::solve(nvars, clauses, &opt.sim) {
             sim::Sim::Sat { model, stats } => {
                 if model_satisfies(&model, clauses) {
-                    let note = format!("sim: {} XOR, {} AND/OR and {} table gates, {} inputs, {} constants, {} constraints: model at pattern {:.3e} of {:.3e} ({:.1}s, {} thread(s))",
+                    let note = format!("sim: {} XOR, {} AND/OR and {} table gates, {} inputs, {} constants, {} constraints: model at pattern {:.3e} of {:.3e} ({:.1}s, {}){}",
                                        stats.xor_gates, stats.and_gates, stats.table_gates, stats.inputs, stats.constants, stats.constraints, stats.tested,
-                                       stats.patterns, stats.seconds, opt.sim.threads.max(1));
+                                       stats.patterns, stats.seconds, swept_by(&stats, opt), gpu_note(&stats));
                     return Outcome::Sat { tactic: "sim", model, note };
                 }
                 log("sim: internal: the model does not satisfy the formula; no verdict");
@@ -206,8 +220,9 @@ pub fn run_new_tactics(nvars: usize, clauses: &[Vec<i32>], profile: &Profile, ta
                 } else {
                     String::new()
                 };
-                let what = format!("sim: {} XOR, {} AND/OR and {} table gates, {} inputs: no input pattern satisfies the {} constraints ({:.1}s, {} thread(s){})",
-                                   stats.xor_gates, stats.and_gates, stats.table_gates, stats.inputs, stats.constraints, stats.seconds, opt.sim.threads.max(1), ops);
+                let what = format!("sim: {} XOR, {} AND/OR and {} table gates, {} inputs: no input pattern satisfies the {} constraints ({:.1}s, {}{}){}",
+                                   stats.xor_gates, stats.and_gates, stats.table_gates, stats.inputs, stats.constraints, stats.seconds, swept_by(&stats, opt), ops,
+                                   gpu_note(&stats));
                 if !opt.sim_unsat {
                     log(&format!("{} -- unsatisfiable; no verdict (--no-sim-unsat)", what));
                 } else {
@@ -218,7 +233,8 @@ pub fn run_new_tactics(nvars: usize, clauses: &[Vec<i32>], profile: &Profile, ta
                 }
             }
             sim::Sim::Timeout { stats } => {
-                log(&format!("sim: {} inputs: out of time after {:.3e} of {:.3e} patterns ({:.1}s)", stats.inputs, stats.tested, stats.patterns, stats.seconds));
+                log(&format!("sim: {} inputs: out of time after {:.3e} of {:.3e} patterns ({:.1}s){}", stats.inputs, stats.tested, stats.patterns, stats.seconds,
+                             gpu_note(&stats)));
             }
             sim::Sim::NotApplicable(why) => {
                 log(&format!("sim: does not apply ({}, {:.1}ms)", why, t.elapsed().as_secs_f64() * 1e3));

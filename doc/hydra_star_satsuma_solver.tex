@@ -104,6 +104,13 @@
     \coordinate (-o) at (0.52,0);
   }},
 }
+% \rowbrace{n}{text}, in the first of n rows of a table: a brace as tall as
+% the n rows, with the text at its point, half-way down the rows
+% (the table of fig:pinned).
+\newcommand{\rowbrace}[2]{%
+  \smash{\raisebox{-\dimexpr(\ht\strutbox+\dp\strutbox)*\numexpr#1-1\relax/2\relax}{%
+    $\left.\vcenter to\dimexpr(\ht\strutbox+\dp\strutbox)*#1\relax{\vfil}\right\}$%
+    \,#2}}}
 
 \title{\bfseries hydra\_star\_satsuma: Linear Algebra and Exhaustive\\
   Simulation in Front of the 2026 Winner}
@@ -1074,26 +1081,34 @@ fewer gates and clauses as constraints.
 \toprule
 number & clause & left part & with $t = 1$, $m = 1$ & right part \\
 \midrule
-1 & $(\lnot t \lor a \lor b)$ & $t = a \oplus b$ & $(a \lor b)$ & $b = \lnot a$ \\
+1 & $(\lnot t \lor a \lor b)$ & \rowbrace{4}{$t = a \oplus b$}
+  & $(a \lor b)$ & \rowbrace{4}{$b = \lnot a$} \\
 2 & $(t \lor \lnot a \lor b)$ & & true & \\
 3 & $(t \lor a \lor \lnot b)$ & & true & \\
 4 & $(\lnot t \lor \lnot a \lor \lnot b)$ & & $(\lnot a \lor \lnot b)$ & \\
-\addlinespace[2pt]
-5 & $(u \lor \lnot t \lor \lnot c)$ & $u = t \land c$ & $(u \lor \lnot c)$ & $u = c$ \\
+\addlinespace[3pt]
+5 & $(u \lor \lnot t \lor \lnot c)$ & \rowbrace{3}{$u = t \land c$}
+  & $(u \lor \lnot c)$ & \rowbrace{3}{$u = c$} \\
 6 & $(\lnot u \lor t)$ & & true & \\
 7 & $(\lnot u \lor c)$ & & $(\lnot u \lor c)$ & \\
-\addlinespace[2pt]
-8 & $(\lnot m \lor u \lor c)$ & $m = u \oplus c$ & $(u \lor c)$ & the constraint $u \ne c$ \\
+\addlinespace[3pt]
+8 & $(\lnot m \lor u \lor c)$ & \rowbrace{4}{$m = u \oplus c$}
+  & $(u \lor c)$ & \rowbrace{4}{the constraint $u \ne c$} \\
 9 & $(m \lor \lnot u \lor c)$ & & true & \\
 10 & $(m \lor u \lor \lnot c)$ & & true & \\
 11 & $(\lnot m \lor \lnot u \lor \lnot c)$ & & $(\lnot u \lor \lnot c)$ & \\
-\addlinespace[2pt]
-12 & $(t)$ & the constraint $t = 1$ & true & the constant $t = 1$ \\
-13 & $(m)$ & the constraint $m = 1$ & true & the constant $m = 1$ \\
+\addlinespace[3pt]
+12 & $(t)$ & \rowbrace{1}{the constraint $t = 1$}
+  & true & \rowbrace{1}{the constant $t = 1$} \\
+\addlinespace[3pt]
+13 & $(m)$ & \rowbrace{1}{the constraint $m = 1$}
+  & true & \rowbrace{1}{the constant $m = 1$} \\
 \bottomrule
 \end{tabular}}
 \caption{The example \texttt{pinned}. Both parts read the same 13
-clauses, which the table gives. The left part reads them as written,
+clauses, which the table gives. In the columns of the two parts, each
+brace groups the clauses that give one gate, constraint or constant.
+The left part reads them as written,
 with the inputs $a$, $b$ and $c$. The right part is the orientation that
 sim keeps, with $t = 1$ and $m = 1$ substituted and the inputs $a$ and
 $c$. The second XOR, in grey, defines no variable, and thus it is a

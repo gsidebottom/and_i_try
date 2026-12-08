@@ -1067,17 +1067,43 @@ fewer gates and clauses as constraints.
     \node[above, inner sep=2pt] at ($(B-o)+(0.8,0)$) {$u$};
   \end{scope}
 \end{tikzpicture}
-\caption{The example \texttt{pinned}. The left part shows the gates as
-written. Unit clauses pin the outputs $t$ and $m$ to true. The right part
-shows the orientation that sim keeps. The first XOR defines
-$b = \lnot a$, and the AND defines $u = c$. The second XOR, in grey, is
-the constraint $u \oplus c = 1$.}
+
+\medskip
+{\small
+\begin{tabular}{@{}rllll@{}}
+\toprule
+number & clause & left part & with $t = 1$, $m = 1$ & right part \\
+\midrule
+1 & $(\lnot t \lor a \lor b)$ & $t = a \oplus b$ & $(a \lor b)$ & $b = \lnot a$ \\
+2 & $(t \lor \lnot a \lor b)$ & & true & \\
+3 & $(t \lor a \lor \lnot b)$ & & true & \\
+4 & $(\lnot t \lor \lnot a \lor \lnot b)$ & & $(\lnot a \lor \lnot b)$ & \\
+\addlinespace[2pt]
+5 & $(u \lor \lnot t \lor \lnot c)$ & $u = t \land c$ & $(u \lor \lnot c)$ & $u = c$ \\
+6 & $(\lnot u \lor t)$ & & true & \\
+7 & $(\lnot u \lor c)$ & & $(\lnot u \lor c)$ & \\
+\addlinespace[2pt]
+8 & $(\lnot m \lor u \lor c)$ & $m = u \oplus c$ & $(u \lor c)$ & the constraint $u \ne c$ \\
+9 & $(m \lor \lnot u \lor c)$ & & true & \\
+10 & $(m \lor u \lor \lnot c)$ & & true & \\
+11 & $(\lnot m \lor \lnot u \lor \lnot c)$ & & $(\lnot u \lor \lnot c)$ & \\
+\addlinespace[2pt]
+12 & $(t)$ & the constraint $t = 1$ & true & the constant $t = 1$ \\
+13 & $(m)$ & the constraint $m = 1$ & true & the constant $m = 1$ \\
+\bottomrule
+\end{tabular}}
+\caption{The example \texttt{pinned}. Both parts read the same 13
+clauses, which the table gives. The left part reads them as written,
+with the inputs $a$, $b$ and $c$. The right part is the orientation that
+sim keeps, with $t = 1$ and $m = 1$ substituted and the inputs $a$ and
+$c$. The second XOR, in grey, defines no variable, and thus it is a
+constraint and not a gate.}
 \label{fig:pinned}
 \end{figure}
 
 Figure~\ref{fig:pinned} shows the example \texttt{pinned}. Its gates are
-$t = a \oplus b$, $u = t \land c$ and $m = u \oplus c$. Two unit clauses
-pin the outputs $t$ and $m$ to 1, as the figure shows. With $t = 1$, the
+$t = a \oplus b$, $u = t \land c$ and $m = u \oplus c$. The unit clauses
+12 and 13 pin the outputs $t$ and $m$ to 1, as the figure shows. With $t = 1$, the
 AND gives $u = c$, and then the second XOR gives $m = c \oplus c = 0$.
 This value contradicts the unit clause on $m$, and thus the formula is
 unsatisfiable. Unit propagation does not find this conflict, because it
@@ -1085,10 +1111,15 @@ gives no value to $a$, $b$, $c$ or $u$.
 
 As written, the formula has three inputs, $a$, $b$ and $c$. The example
 \texttt{pinned\_no\_units} has the same clauses without the two unit
-clauses, and sim reads it with these three inputs. With $t = 1$ and
-$m = 1$ substituted, the first XOR says that $b = \lnot a$, and the AND
-says that $u = c$. The second XOR is the constraint $u \ne c$. This
-orientation has two inputs and four patterns, and no pattern passes.
+clauses, and sim reads it with these three inputs.
+
+With $t = 1$ and $m = 1$ substituted, clauses 2, 3, 6, 9, 10, 12 and 13
+are true. Clauses 1 and 4 then say that $b = \lnot a$, and clauses 5 and
+7 say that $u = c$. Clauses 8 and 11 say that $u \ne c$. Now $u$ and $c$
+each occur in two gates, the AND and the second XOR, and neither of them
+qualifies. The peeling then makes the second XOR a constraint, in grey in
+the figure. This orientation has two inputs and four patterns, and no
+pattern passes.
 
 The certificate has these lines:
 

@@ -1076,10 +1076,12 @@ the constraint $u \oplus c = 1$.}
 \end{figure}
 
 Figure~\ref{fig:pinned} shows the example \texttt{pinned}. Its gates are
-$t = a \oplus b$, $u = t \land c$ and $m = u \oplus c$, and it has unit
-clauses on $t$ and $m$. Where $a \oplus b = 1$, $u$ equals $c$. Then
-$m = u \oplus c$ is 0, and the unit clause on $m$ is false. Unit
-propagation does not find this conflict.
+$t = a \oplus b$, $u = t \land c$ and $m = u \oplus c$. Two unit clauses
+pin the outputs $t$ and $m$ to 1, as the figure shows. With $t = 1$, the
+AND gives $u = c$, and then the second XOR gives $m = c \oplus c = 0$.
+This value contradicts the unit clause on $m$, and thus the formula is
+unsatisfiable. Unit propagation does not find this conflict, because it
+gives no value to $a$, $b$, $c$ or $u$.
 
 As written, the formula has three inputs, $a$, $b$ and $c$. The example
 \texttt{pinned\_no\_units} has the same clauses without the two unit

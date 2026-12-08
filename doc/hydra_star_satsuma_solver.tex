@@ -35,6 +35,9 @@
 % 2026-12-07: the Lean checker accepts the two quad_res certificates, in
 % 2,886 s and 7,165 s on 14 cores (sec:quadres, the abstract and the
 % conclusions; records lean_check.jsonl in the same folder).
+% 2026-12-07: the and_i_try repository is reference [1] (anditry), cited
+% where the note names it; the table-gate example no longer points to the
+% directory of examples, which the paragraph "The examples." names.
 \documentclass[10pt]{article}
 \usepackage[margin=2.4cm]{geometry}
 \usepackage{amsmath,amssymb}
@@ -111,8 +114,8 @@
 \maketitle
 \vspace{-3em}
 \begin{center}
-\itshape This is a research note from the and\_i\_try repository
-(\url{https://github.com/gsidebottom/and_i_try}). Its first date is
+\itshape This is a research note from the and\_i\_try
+repository~\cite{anditry}. Its first date is
 2026-11-29. The revision of 2026-11-30 added the run of that day, and the
 revision of 2026-12-02 added the check times of that day.
 The revision of 2026-12-06 added a higher work limit for sim.
@@ -836,9 +839,8 @@ $2^4 + 2^6 + 2^7 = 11010000_2 = 208$. The digits of the last column
 are on their sides. Read the column from the bottom row to the top row:
 it is the number in binary, 11010000.
 
-The directory of examples has a formula with this gate,
-\texttt{tablegate}. The end of this subsection gives the name of the
-directory. The formula is a miter of 15 clauses on 7 variables:
+The example \texttt{tablegate} has this gate. It is a miter of 15
+clauses on 7 variables:
 
 \begin{itemize}
 \item The first circuit is the table gate: the four clauses
@@ -906,8 +908,8 @@ number & clause & what the clauses say \\
 
 \noindent Clause 15 is not a clause of a gate: it is the one constraint.
 No pattern of $u$, $v$ and $w$ passes the constraint. Thus the solver
-gives the answer UNSAT with the certificate below, which is the file
-\texttt{tablegate.esim}. The right column explains each line:
+gives the answer UNSAT with the certificate below. The right column
+explains each line:
 
 \begin{center}
 \small
@@ -1829,8 +1831,9 @@ without an answer. These stops took 96.0\,s in total, with a median of
 0.33\,s. 142 of the 146 instances are hand-offs (\S\ref{sec:overhead}).
 
 \paragraph{Comparison with the older sweep.}
-We did the same run one day before, with the solver at and\_i\_try
-3914904 (\path{doc/competition/main_2026_scored_star_full/}). That solver
+We did the same run one day before, with the solver at commit 3914904 of
+and\_i\_try~\cite{anditry} (\path{doc/competition/main_2026_scored_star_full/}).
+That solver
 had an older sweep:
 
 \begin{itemize}
@@ -1913,8 +1916,9 @@ on six of these circuits:
 the solver.
 
 \paragraph{The examples.}
-The directory \path{doc/hydra_star_satsuma_solver_examples/} has the
-seven formulas of this subsection and their certificates. The script
+The directory \path{doc/hydra_star_satsuma_solver_examples/} of the
+and\_i\_try repository~\cite{anditry} has the seven formulas of this
+subsection and their certificates. The script
 \path{doc/hydra_star_satsuma_solver_examples.py} does these steps:
 
 \begin{enumerate}[itemsep=2pt,topsep=3pt]
@@ -2178,7 +2182,8 @@ four efficiency cores. The score is the PAR-2 score: the mean time for an
 instance in seconds, where an unsolved instance counts as two times the
 time limit.
 
-\paragraph{The run.} The solver was \hs{} at and\_i\_try 3539a6d. A copy
+\paragraph{The run.} The solver was \hs{} at commit 3539a6d of
+and\_i\_try~\cite{anditry}. A copy
 of its binary is \path{sat_benchmarks/runs/bin/sat.ait-3539a6d} (sha256
 \texttt{4e32f2ea4bf00dc1\ldots}). The solver ran on every instance with
 all six tactics on, with one thread, and with the option
@@ -2696,6 +2701,13 @@ cost of the solve does.
 
 \begin{thebibliography}{99}
 \raggedright
+
+\bibitem{anditry}
+G.~Sidebottom.
+and\_i\_try: the hydra family of SAT solvers, with their certificate
+formats, verified checkers and benchmark harness.
+Git repository, 2026.
+\url{https://github.com/gsidebottom/and_i_try}
 
 \bibitem{anders2024}
 M.~Anders, S.~Brenner, and G.~Rattan.

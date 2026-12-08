@@ -631,7 +631,12 @@ for the GPU), on the six slowest refutations of the full run of
 plan, sweep and certificate, without reading the formula. It is the
 median of three rounds, which interleave the CPU runs; the GPU rounds
 came after them. The rounds agree within 5%, and within 16% for
-`mdp-36-10-unsat` on ten threads. Apple M4 Pro: ten performance cores, a
+`mdp-36-10-unsat` on ten threads. The two `quad_res` circuits had one
+round on the CPU: their figures on ten threads are one run each, and on
+one thread the work limit of that day refused the sweep ("over the
+limit"; since 6 December one thread sweeps them, the section on the work
+limit below). Their GPU figures are medians of three rounds, as for the
+others. Apple M4 Pro: ten performance cores, a
 GPU of 20 cores. Load average 3 to 12 during the runs, mostly the runs
 themselves; macOS's `mediaanalysisd` and XProtect took about 2.5 cores
 during the GPU rounds.

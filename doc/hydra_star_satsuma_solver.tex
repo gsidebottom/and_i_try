@@ -951,9 +951,16 @@ that no XOR or AND/OR gate uses. The candidate sets of variables are:
 \noindent The tactic tries the smaller sets first. A clause can be part
 of only one table gate. A table gate on five variables has four
 arguments, for example $x = a \land \mathrm{majority}(b, c, d)$. Four of
-the datapath instances have 59 to 170 gates of this type. If the function
-of a table gate does not imply one of its clauses, that clause is also a
-constraint.
+the datapath instances have 59 to 170 gates of this type.
+
+Each row of the table gives a value to each variable of the gate, the
+output included. The function of the gate \emph{implies} a clause if the
+clause is true in each row. The function of~(\ref{eq:tablegate}) implies
+each of its four clauses. If the formula also had the clause
+$(u \lor v)$, the gate would take it, because its variables are in the
+set. The function does not imply this clause, which is false in rows 0
+and 4. Such a clause excludes some values of the arguments, and the
+tactic keeps it as a constraint.
 
 \paragraph{Orientation.}
 A gate that the tactic reads from clauses is a relation between its
@@ -961,7 +968,8 @@ variables. Before the tactic can evaluate the gates, it must know two
 things:
 
 \begin{itemize}
-\item the variable that each gate calculates;
+\item which variable is the output of each gate, the variable that the
+  gate calculates;
 \item an order of the gates in which each argument has a value before a
   gate reads it.
 \end{itemize}
@@ -1104,8 +1112,7 @@ not include:
 \item the unit clauses on variables that are not constants;
 \item the clauses that are not part of a gate;
 \item the gates that the peeling made constraints;
-\item the clauses of a table gate that say more than the function of the
-  gate;
+\item the clauses of a table gate that its function does not imply;
 \item the clauses that remain after the substitution.
 \end{itemize}
 

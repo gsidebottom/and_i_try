@@ -151,6 +151,9 @@ pattern can be tried.
   way. The tactic orients the gates both as written and with the constants
   substituted, and keeps the reading with fewer inputs, and on a tie the one
   with fewer constraints.
+- Since 22 December: where both readings need more inputs than the limit,
+  a third orients the gates as written from the constants (the section on
+  that reading below).
 - Unit clauses and clauses in no gate, of any length, are constraints.
 - The sweep may cost up to 1.25e9 word operations a thread for each second
   of the time limit, 6.25e12 at 5000 s (`sim::WORK_PER_SECOND`; 5000 s
@@ -188,6 +191,115 @@ it answered UNSAT with `proof-format=none`. `--no-sim-unsat` switches the
 answer off.
 
 The default is one thread, because the competition counts CPU time.
+
+#### The reading from the constants
+
+Since 22 December (`from_constants` in `src/hydra_star/sim.rs`).
+
+Peeling starts at a variable that no gate reads. A circuit whose inputs and
+outputs are both pinned by unit clauses has no such variable among its free
+variables. As written, peeling then starts at the pinned variables of both
+ends, and where the two orientations meet a gate defines a constant and its
+own output is left an input. With the constants substituted, a table gate
+with a constant among its variables is no gate any more, its clauses are
+constraints, and peeling has no start and gives gates up; a gate given up
+that was no constraint of the circuit costs an input.
+
+`preimage_80r_486m_160h_seed_306` of the scored 2026 list is such a
+circuit: SHA-1, with unit clauses on 486 of the 512 message bits, on the
+initial state and the round constants, and on the 160 bits of the hash. 26
+message bits are free. The tactic reads all 55,308 gates. As written the
+reading has 748 inputs, with the constants substituted 808, and until 22
+December the tactic did not apply.
+
+The third reading orients the gates as written:
+
+- A variable is known when it is a constant, an input, or defined by a
+  gate. At the start the constants are known.
+- A gate with exactly one unknown variable, which it may define, defines
+  it. This is repeated.
+- What a gate may define. An AND/OR gate defines its output, and a table
+  gate in which one variable only is a function of the others defines that
+  variable. An XOR on three or four variables is the sum of an adder when
+  exactly one of its variables has all the others among the inputs of one
+  AND/OR gate or one such table gate, the adder's carry: the XOR defines
+  that variable. The variables that these three kinds of gate define are
+  the gate outputs. No other gate defines a gate output.
+- When no gate has exactly one unknown variable that it may define, and a
+  variable is unknown, one unknown variable becomes an input. A variable
+  that is not a gate output goes before one that is, because a gate output
+  that becomes an input leaves its gate a constraint. Next goes the
+  variable with the most gates that have two unknown variables, it and one
+  that the gate may define. Ties go to the variable in more gates that have
+  a known variable, then to the lower number.
+- A gate whose variables all became known without it defining one is a
+  constraint. It is dropped where each of its clauses has a literal that
+  the constants make true.
+- The variables are evaluated in the order in which they became known. The
+  reading gives up when it needs more inputs than the limit.
+
+The restriction on what a gate may define is what makes the count right.
+On the SHA-1 formula the reading takes 44 inputs without it, 43 with the
+restriction for AND/OR and table gates alone, and 26 with both parts. An
+XOR that is read against its adder makes a carry known before the carry's
+own gate can define it; that gate is then a constraint and one more
+variable an input.
+
+The reading is tried only where the other two are both over the input
+limit, so a formula that either of them admits is read as before. The log
+line of a formula it reads ends with `[gates oriented from the constants]`.
+The certificate has the gates as written, the constants among their
+arguments, as the reading as written always had: nothing changes in the
+ESIM format or in the checkers.
+
+Measured on 21 December, on a machine that other jobs kept at a load
+average over 150, so the seconds are upper bounds:
+
+- The SHA-1 formula: 26 inputs, 5 message bits and 21 bits of later words
+  of the message schedule, 5,748 constants and 160 constraints. The
+  constraints are XOR gates on three variables, one of them a constant; by
+  the structure of SHA-1 they are the sums of the last five rounds, which
+  the pinned hash fixes. The sweep meets a model at pattern 2.281e7
+  of 6.711e7 after 5.5 s on one thread; the whole run of
+  `hydra_star_satsuma` takes 4.7 s of CPU time. The model satisfies all
+  224,197 clauses, by the solver's own test and by a second program
+  (`doc/competition/tactix_pilot_2026-12-21/modelcheck.rs`). A complete
+  sweep would cost 4.28e10 word operations. In the second full run satsuma
+  and `hydra_star_satsuma` both ran out of 5000 s on this formula, and the
+  index of the scored list has no answer for it.
+- The 199 formulas of the scored list on which the tactic ran in the
+  second full run, read by the tactic alone before and after the change
+  (two copies of `tools/prototypes/simab`, the sweep stopped at its first
+  block): 198 give the same line, that is the same number of inputs and
+  the same word operations of the sweep or the same reason not to apply.
+  The one that differs is the SHA-1 formula.
+- The 11 of those formulas that the run refuted with a sweep of under 2e10
+  word operations, swept in full before and after: the 11 certificates are
+  the same byte for byte.
+- The cost of trying the third reading: on the 143 formulas to which the
+  tactic applies neither before nor after, reading takes 98.6 s of CPU time
+  in all in place of 96.3 s, and 0.28 s more at most on one formula.
+- Three unsatisfiable formulas of the kind of the test below, of 6, 14 and
+  14 inputs, on which the solver's log line names the third reading: the
+  checker verified with Verus and the checker proved in Lean both answer
+  `s VERIFIED UNSAT` on the three certificates.
+
+Tests: `a_circuit_pinned_at_both_ends_is_read_from_its_constants` in
+`src/hydra_star/sim.rs` builds words added one after the other to a
+constant, pinned at both ends, with the later words derived from the first
+two by XOR gates as in a message schedule, and 6 free bits. Before the
+change the tactic answered `7 undefined variables, over the input limit of
+6`. Now it finds the model with 6 inputs, and on a target state that no
+value of the free bits gives it has a certificate that the verified
+checker accepts, sweep included. `cargo test --release` on 22 December:
+472 tests pass, none fails, 23 are ignored (benchmarks and the test that
+needs VeriPB); the build has no warning.
+
+Not done: the third reading is not tried where one of the other two is
+within the input limit and it would need fewer inputs; no formula of the
+second full run shows whether that case occurs. An XOR in no adder is
+still read in either direction, so a circuit of XOR and AND gates that are
+not adders can take more inputs than it has.
 
 #### The sweep from block to block
 

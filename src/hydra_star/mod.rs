@@ -126,9 +126,11 @@ fn swept_by(stats: &sim::SimStats, opt: &Options) -> String {
     }
 }
 
-/// The sim tactic's GPU note, for its log line.
+/// The sim tactic's GPU note, for its log line, and the reading where it is
+/// the one from the constants.
 fn gpu_note(stats: &sim::SimStats) -> String {
-    stats.gpu.as_ref().map(|g| format!(" [{}]", g)).unwrap_or_default()
+    let reading = if stats.from_constants { " [gates oriented from the constants]" } else { "" };
+    format!("{}{}", stats.gpu.as_ref().map(|g| format!(" [{}]", g)).unwrap_or_default(), reading)
 }
 
 /// True when every clause has a true literal under `model` (`model[i]` is variable i+1).

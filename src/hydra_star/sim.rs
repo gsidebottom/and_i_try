@@ -35,6 +35,11 @@
 //!   tactic orients the gates both as written and with the constants
 //!   substituted, and keeps the reading with fewer inputs, and on a tie the
 //!   one with fewer constraints.
+//! * Where both of those readings need more inputs than the limit, a third
+//!   orients the gates as written from the constants ([`from_constants`]): a
+//!   gate with one unknown variable defines it, and where no gate has one,
+//!   one more variable becomes an input.  It reads a circuit whose inputs
+//!   and outputs are both pinned, where peeling has no variable to start at.
 //!
 //! The sweep goes through the patterns a block at a time (see [`Sweep`]): a
 //! block is the patterns of a few inputs, 64 to a word, with the other
@@ -157,6 +162,9 @@ pub struct SimStats {
     pub constants: usize,
     /// The reading with the constants substituted into the gates was used.
     pub substituted: bool,
+    /// The reading that orients the gates from the constants was used: the
+    /// other two were over the input limit.
+    pub from_constants: bool,
     pub patterns: f64,
     pub tested: f64,
     /// Word operations of the whole sweep: a gate or a constraint on one
@@ -621,6 +629,219 @@ fn orient(nvars: usize, rels: &[Rel]) -> Orientation {
         }
     }
     Orientation { order: peeled.into_iter().rev().collect(), checks_rel, defined }
+}
+
+/// An orientation of the relations as written that starts from the constants
+/// (`fixed[v] != 0`), or `None` when it needs more than `max_inputs` inputs.
+///
+/// Abstract view.  A variable is *known* when it is a constant, an input, or
+/// defined by a relation.  At the start the constants are known.  Step 1,
+/// repeated: a relation with exactly one unknown variable, which it may
+/// define, defines it.  Step 2, when step 1 applies to no relation and a
+/// variable is unknown: one unknown variable becomes an input, and step 1
+/// resumes.  A relation whose variables all became known without it
+/// defining one is a constraint.  The variables are evaluated in the order
+/// in which they became known, so each is written before it is read.
+///
+/// Why.  Peeling starts at a variable that no relation reads.  In a circuit
+/// whose inputs and outputs are both pinned by unit clauses no free variable
+/// is such a start, peeling gives relations up, and each relation given up
+/// in the wrong place costs an input.  The two steps need no such start.
+///
+/// Which variable a relation may define.  An AND/OR gate defines its
+/// output, and a table gate in which one variable only is a function of the
+/// others defines that variable.  An XOR on three or four variables is the
+/// sum of an adder when exactly one of its variables has all the others
+/// among the inputs of one AND/OR gate or one such table gate, the adder's
+/// carry: the XOR defines that variable.  The variables that these three
+/// kinds of relation define are the *gate outputs*.  No other relation
+/// defines a gate output, so that no XOR is read against the direction of
+/// the adder it belongs to.  Any other XOR defines any of its variables that
+/// is not a gate output, and a table gate in which several variables are
+/// functions of the others defines any of those that is not a gate output.
+///
+/// Which variable becomes an input.  An unknown variable that is not a gate
+/// output goes before one that is: a gate output that becomes an input
+/// leaves its gate a constraint.  Next, the score decides: the number of
+/// relations with two unknown variables, the candidate and one that the
+/// relation may define, since with the candidate known each of them defines
+/// a variable.  The highest score wins.  Ties go to the variable in more
+/// relations that have a known variable, then to the lower number.
+///
+/// A constraint whose clauses each have a literal that the constants make
+/// true is dropped, and with it every relation among constants only: unit
+/// propagation has satisfied those clauses.
+///
+/// Cost.  A relation defines one variable at most, so the function returns
+/// `None` at once when the unknown variables outnumber the relations that
+/// have one by more than `max_inputs`.  Step 1 visits a relation once for
+/// each of its variables: work O(L) for L variable occurrences in the
+/// relations.  Step 2 is one pass over the relations and the variables and
+/// happens at most `max_inputs` times: work O(max_inputs * (L + nvars)).
+/// Space O(L + nvars).  Sequential.
+fn from_constants(nvars: usize, rels: &[Rel], rel_cls: &[Vec<u32>], clauses: &[Vec<i32>], fixed: &[i8], occurs: &[bool],
+                  max_inputs: usize) -> Option<Orientation> {
+    let free = |x: u32| fixed[x as usize] == 0;
+    let mut occ: Vec<Vec<u32>> = vec![Vec::new(); nvars + 1];
+    let mut unknown: Vec<u32> = vec![0; rels.len()]; // the unknown variables of each relation
+    let mut is_output = vec![false; nvars + 1]; // the gate outputs
+    // the sets of two and of three inputs of an AND/OR gate or of a table gate that defines one variable only
+    let mut pairs: HashSet<[u32; 2]> = HashSet::new();
+    let mut triples: HashSet<[u32; 3]> = HashSet::new();
+    let mut with_free = 0usize;
+    for (ri, r) in rels.iter().enumerate() {
+        let (vs, n) = rel_vars(r);
+        for &x in &vs[..n] {
+            if free(x) {
+                occ[x as usize].push(ri as u32);
+                unknown[ri] += 1;
+            }
+        }
+        with_free += (unknown[ri] > 0) as usize;
+        let ins: Vec<u32> = match r {
+            Rel::And { out, a, b } => {
+                is_output[out.unsigned_abs() as usize] = true;
+                vec![a.unsigned_abs(), b.unsigned_abs()]
+            }
+            Rel::Table { v, n, def, .. } if def.count_ones() == 1 => {
+                let p = def.trailing_zeros() as usize;
+                is_output[v[p] as usize] = true;
+                (0..*n as usize).filter(|&q| q != p).map(|q| v[q]).collect()
+            }
+            _ => continue,
+        };
+        for i in 0..ins.len() {
+            for j in i + 1..ins.len() {
+                let mut two = [ins[i], ins[j]];
+                two.sort_unstable();
+                pairs.insert(two);
+                for k in j + 1..ins.len() {
+                    let mut three = [ins[i], ins[j], ins[k]];
+                    three.sort_unstable();
+                    triples.insert(three);
+                }
+            }
+        }
+    }
+    let mut left = (1..=nvars).filter(|&v| occurs[v] && fixed[v] == 0).count(); // unknown variables
+    if left > with_free + max_inputs {
+        return None;
+    }
+    // the sums of adders: the variable that each defines, 0 for a relation that is no sum
+    let mut sum_output: Vec<u32> = vec![0; rels.len()];
+    for (ri, r) in rels.iter().enumerate() {
+        let Rel::Xor { v, n, .. } = r else { continue };
+        let n = *n as usize;
+        let mut out = 0u32;
+        let mut outs = 0usize;
+        for p in 0..n {
+            let mut others: Vec<u32> = (0..n).filter(|&q| q != p).map(|q| v[q]).collect();
+            others.sort_unstable();
+            let carried = match others.len() {
+                2 => pairs.contains(&[others[0], others[1]]),
+                3 => triples.contains(&[others[0], others[1], others[2]]),
+                _ => false,
+            };
+            if carried {
+                out = v[p];
+                outs += 1;
+            }
+        }
+        if outs == 1 {
+            sum_output[ri] = out;
+            is_output[out as usize] = true;
+        }
+    }
+    let may_define = |ri: usize, x: u32| -> bool {
+        let r = &rels[ri];
+        can_define(r, x) && match r {
+            Rel::And { .. } => true,
+            Rel::Table { def, .. } => def.count_ones() == 1 || !is_output[x as usize],
+            Rel::Xor { .. } => if sum_output[ri] != 0 { sum_output[ri] == x } else { !is_output[x as usize] },
+        }
+    };
+    let mut known: Vec<bool> = (0..=nvars).map(|v| fixed[v] != 0).collect();
+    let mut defined = vec![false; nvars + 1];
+    let mut defines = vec![false; rels.len()];
+    let mut order: Vec<(u32, u32)> = Vec::new();
+    let mut ready: Vec<u32> = (0..rels.len() as u32).filter(|&ri| unknown[ri as usize] == 1).collect();
+    let mut inputs = 0usize;
+    let mut score = vec![0u32; nvars + 1];
+    // x becomes known: each relation it is in has one unknown variable fewer
+    let learn = |x: u32, known: &mut Vec<bool>, unknown: &mut Vec<u32>, ready: &mut Vec<u32>| {
+        known[x as usize] = true;
+        for &ri in &occ[x as usize] {
+            unknown[ri as usize] -= 1;
+            if unknown[ri as usize] == 1 {
+                ready.push(ri);
+            }
+        }
+    };
+    loop {
+        // step 1
+        while let Some(ri) = ready.pop() {
+            if defines[ri as usize] || unknown[ri as usize] != 1 {
+                continue;
+            }
+            let (vs, n) = rel_vars(&rels[ri as usize]);
+            let x = *vs[..n].iter().find(|&&x| !known[x as usize]).unwrap();
+            if !may_define(ri as usize, x) {
+                continue; // a constraint, once another relation or an input gives x
+            }
+            defines[ri as usize] = true;
+            defined[x as usize] = true;
+            order.push((x, ri));
+            left -= 1;
+            learn(x, &mut known, &mut unknown, &mut ready);
+        }
+        if left == 0 {
+            break;
+        }
+        if inputs == max_inputs {
+            return None;
+        }
+        // step 2
+        score.iter_mut().for_each(|g| *g = 0);
+        for (ri, r) in rels.iter().enumerate() {
+            if defines[ri] || unknown[ri] != 2 {
+                continue;
+            }
+            let (vs, n) = rel_vars(r);
+            let mut two = vs[..n].iter().copied().filter(|&x| !known[x as usize]);
+            let (x, y) = (two.next().unwrap(), two.next().unwrap());
+            if may_define(ri, y) {
+                score[x as usize] += 1;
+            }
+            if may_define(ri, x) {
+                score[y as usize] += 1;
+            }
+        }
+        // (not a gate output, score, relations with a known variable), the lower number on a tie
+        let mut best: Option<((bool, u32, usize), u32)> = None;
+        for v in 1..=nvars as u32 {
+            if !occurs[v as usize] || known[v as usize] {
+                continue;
+            }
+            let near = occ[v as usize].iter().filter(|&&ri| {
+                let (vs, n) = rel_vars(&rels[ri as usize]);
+                vs[..n].iter().any(|&x| known[x as usize])
+            }).count();
+            let key = (!is_output[v as usize], score[v as usize], near);
+            if best.is_none_or(|(k, _)| key > k) {
+                best = Some((key, v));
+            }
+        }
+        let x = best.unwrap().1;
+        inputs += 1;
+        left -= 1;
+        learn(x, &mut known, &mut unknown, &mut ready);
+    }
+    // the relations that define nothing are constraints, unless the constants satisfy their clauses
+    let lit_true = |l: i32| fixed[l.unsigned_abs() as usize] != 0 && (fixed[l.unsigned_abs() as usize] > 0) == (l > 0);
+    let checks_rel: Vec<u32> = (0..rels.len() as u32).filter(|&ri| {
+        !defines[ri as usize] && rel_cls[ri as usize].iter().any(|&ci| !clauses[ci as usize - 1].iter().any(|&l| lit_true(l)))
+    }).collect();
+    Some(Orientation { order, checks_rel, defined })
 }
 
 /// The relations with the constants substituted (`fixed[v]` is 1, -1 or 0
@@ -1385,13 +1606,25 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
     let mut plan = orient(nvars, &rels);
     let mut plain_cls: Vec<u32> = Vec::new();
     let mut substituted = false;
+    let mut from_the_constants = false;
     if !trail.is_empty() {
         let (sub_rels, sub_cls, sub_plain) = substitute(&rels, &rel_cls, &fixed);
         let sub_plan = orient(nvars, &sub_rels);
         // fewer inputs, and on a tie fewer relations and clauses left as constraints
         let as_written = (count_inputs(&plan), plan.checks_rel.len());
         let with_constants = (count_inputs(&sub_plan), sub_plan.checks_rel.len() + sub_plain.len());
-        if with_constants <= as_written {
+        // Where both readings are over the input limit, a third: the gates as
+        // written, oriented from the constants.  It is tried only there, so a
+        // formula that either reading admits is read as before.
+        let third = if as_written.0.min(with_constants.0) > opt.max_inputs {
+            from_constants(nvars, &rels, &rel_cls, clauses, &fixed, &occurs, opt.max_inputs)
+        } else {
+            None
+        };
+        if let Some(p) = third {
+            plan = p;
+            from_the_constants = true;
+        } else if with_constants <= as_written {
             rels = sub_rels;
             rel_cls = sub_cls;
             plan = sub_plan;
@@ -1513,7 +1746,8 @@ pub fn solve(nvars: usize, clauses: &[Vec<i32>], opt: &SimOptions) -> Sim {
         }
     }
     let mut stats = SimStats { xor_gates: n_xor3 + n_xor2, and_gates: n_and, table_gates: n_table, constraints: checks.len(), inputs: n,
-                               constants: constants.len(), substituted, patterns: 2f64.powi(n as i32), ..Default::default() };
+                               constants: constants.len(), substituted, from_constants: from_the_constants, patterns: 2f64.powi(n as i32),
+                               ..Default::default() };
     // the sweep's plan keeps a set of inputs in a machine word
     if n > 64 {
         return na("more than 64 inputs");
@@ -1824,6 +2058,123 @@ mod tests {
                 assert_eq!(model[7], model[8]);
             }
             _ => panic!("expected SAT"),
+        }
+    }
+
+    /// Words added one after the other to a constant, pinned at both ends,
+    /// with `w` bits a word.  The first two words are given; word t is word
+    /// t - 1 rotated left by three bits XOR word t - 2, one XOR gate a bit.
+    /// State 0 is `iv`; state t + 1 is state t rotated left by one bit plus
+    /// word t, modulo 2^w, a ripple-carry adder written as XOR, AND and OR
+    /// gates.  Unit clauses pin state 0, state `rounds` (to `target`) and
+    /// every bit of the first two words but the (word, bit) pairs in `free`.
+    fn adder_chain(w: usize, iv: u64, first: [u64; 2], rounds: usize, free: &[(usize, usize)], target: u64) -> (usize, Vec<Vec<i32>>) {
+        let mut nv = 0i32;
+        let mut fresh = || {
+            nv += 1;
+            nv
+        };
+        let pin = |v: i32, b: bool| vec![if b { v } else { -v }];
+        let mut cls: Vec<Vec<i32>> = Vec::new();
+        let mut s: Vec<i32> = (0..w).map(|_| fresh()).collect();
+        for (i, &v) in s.iter().enumerate() {
+            cls.push(pin(v, iv >> i & 1 == 1));
+        }
+        let mut words: Vec<Vec<i32>> = Vec::new();
+        for t in 0..rounds {
+            let m: Vec<i32> = (0..w).map(|_| fresh()).collect();
+            for (i, &v) in m.iter().enumerate() {
+                if t >= 2 {
+                    cls.extend(xor3(v, words[t - 1][(i + w - 3) % w], words[t - 2][i]));
+                } else if !free.contains(&(t, i)) {
+                    cls.push(pin(v, first[t] >> i & 1 == 1));
+                }
+            }
+            let mut next = Vec::with_capacity(w);
+            let mut carry = 0i32;
+            for i in 0..w {
+                let (a, b) = (s[(i + w - 1) % w], m[i]);
+                let last = i + 1 == w;
+                let p = fresh();
+                cls.extend(xor3(p, a, b));
+                let g = if last { 0 } else { fresh() };
+                if !last {
+                    cls.extend(and2(g, a, b));
+                }
+                if i == 0 {
+                    next.push(p);
+                    carry = g;
+                } else {
+                    let sum = fresh();
+                    cls.extend(xor3(sum, p, carry));
+                    next.push(sum);
+                    if !last {
+                        let (q, c) = (fresh(), fresh());
+                        cls.extend(and2(q, p, carry));
+                        cls.extend(and2(-c, -g, -q)); // c = g | q
+                        carry = c;
+                    }
+                }
+            }
+            words.push(m);
+            s = next;
+        }
+        for (i, &v) in s.iter().enumerate() {
+            cls.push(pin(v, target >> i & 1 == 1));
+        }
+        (nv as usize, cls)
+    }
+
+    /// The last state of [`adder_chain`] for these first two words.
+    fn adder_chain_state(w: usize, iv: u64, first: [u64; 2], rounds: usize) -> u64 {
+        let mask = (1u64 << w) - 1;
+        let rot = |x: u64, k: usize| ((x << k) | (x >> (w - k))) & mask;
+        let mut words = vec![first[0] & mask, first[1] & mask];
+        for t in 2..rounds {
+            words.push(rot(words[t - 1], 3) ^ words[t - 2]);
+        }
+        words.iter().fold(iv & mask, |s, &m| (rot(s, 1) + m) & mask)
+    }
+
+    #[test]
+    fn a_circuit_pinned_at_both_ends_is_read_from_its_constants() {
+        let (w, iv, first, rounds) = (8usize, 0xA5u64, [0x3Cu64, 0x96], 6usize);
+        let free = [(0usize, 1usize), (0, 2), (0, 5), (1, 2), (1, 3), (1, 6)];
+        // every value the free bits can give the last state
+        let image: Vec<u64> = (0..1u64 << free.len()).map(|x| {
+            let mut f = first;
+            for (j, &(t, i)) in free.iter().enumerate() {
+                f[t] = f[t] & !(1 << i) | (x >> j & 1) << i;
+            }
+            adder_chain_state(w, iv, f, rounds)
+        }).collect();
+        let opt = SimOptions { max_inputs: free.len(), ..SimOptions::default() };
+        // a state the free bits can give: a model, with as many inputs as there are free bits
+        let (nv, cls) = adder_chain(w, iv, first, rounds, &free, image[19]);
+        match solve(nv, &cls, &opt) {
+            Sim::Sat { model, stats } => {
+                assert!(model_satisfies(&model, &cls));
+                assert!(stats.from_constants);
+                assert_eq!(stats.inputs, free.len());
+            }
+            Sim::NotApplicable(why) => panic!("expected SAT, got: {}", why),
+            _ => panic!("expected SAT"),
+        }
+        // a state they cannot give: no pattern passes, and the verified checker agrees
+        let absent = (0..1u64 << w).find(|t| !image.contains(t)).unwrap();
+        let (nv, cls) = adder_chain(w, iv, first, rounds, &free, absent);
+        match solve(nv, &cls, &opt) {
+            Sim::Exhausted { stats, cert } => {
+                assert!(stats.from_constants);
+                assert_eq!(stats.inputs, free.len());
+                assert_eq!(cert.check_static(&cls), Ok(()));
+                let mut text = Vec::new();
+                cert.write(&mut text).unwrap();
+                let parsed = certcheck::esim::parse_esim(std::str::from_utf8(&text).unwrap()).unwrap();
+                assert!(certcheck::esim::check(&cls, &parsed));
+            }
+            Sim::NotApplicable(why) => panic!("expected exhaustion, got: {}", why),
+            _ => panic!("expected exhaustion"),
         }
     }
 

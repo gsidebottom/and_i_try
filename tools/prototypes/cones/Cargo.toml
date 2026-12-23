@@ -1,0 +1,21 @@
+# cones: for a formula, under the reading the sim tactic would use, the
+# inputs each constraint's cone depends on and the GF(2) rank of the linear
+# constraints on the inputs.  A measurement, not a solver.
+#
+#   python3 gen.py                 writes src/sim_cones.rs from ../../../src/hydra_star/sim.rs
+#   cargo build --release
+#   target/release/cones --xz FILE.cnf.xz --name NAME     one JSON line a reading
+#   run77.sh OUTDIR                the 77 open instances, at background priority
+#   python3 -I summary.py OUTDIR   the table
+[package]
+name = "cones"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The certificate checker, which the copied module calls for its static checks.
+[dependencies]
+certcheck = { path = "../../../verus" }
+
+# Stands alone: not a member of the package above it.
+[workspace]

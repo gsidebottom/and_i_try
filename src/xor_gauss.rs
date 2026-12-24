@@ -36,6 +36,12 @@
 //!   * a mixed formula whose variables all lie in the XOR system, and whose
 //!     system leaves at most 2^20 solutions, is decided SAT by trying them
 //!     against every clause.
+//!
+//! A third extension (2026-12-23, for the even-colouring formulas `ecgrid`
+//! of the anniversary set of 2022): [`implied_xors4`] recovers an XOR on
+//! four variables that no clause spells out, where the clauses on three of
+//! the four exclude every assignment of one parity.  Those clauses say more
+//! than the XOR and are not consumed.
 
 #![allow(clippy::needless_range_loop)]
 
@@ -160,6 +166,112 @@ pub fn recover_xors(clauses: &[Vec<i32>]) -> (Vec<XorConstraint>, Vec<bool>) {
         }
     }
     (xors, consumed)
+}
+
+/// [`implied_xors4`] tries the sets of three variables that share their two
+/// smallest variables in pairs, and only where at most this many share
+/// them.  "Exactly two of four" has two such sets, and four where two
+/// vertices of an even colouring share two edges.  Pigeonhole-type formulas
+/// have many more, and all their pairs fail: `tph20` has 213,200 sets and
+/// 2.0 million pairs, 0.38 s of processor time without this limit
+/// (measured 2026-12-23), and 7,300 pairs with it.
+const IMPLIED_RUN_MAX: usize = 4;
+
+/// The XORs on four variables that clauses on three of them imply.
+///
+/// A clause on three of four variables excludes two assignments of the
+/// four, one of each parity.  Where such clauses exclude all eight
+/// assignments of one parity, every model of the formula has the other
+/// parity on the four variables: the XOR holds, and no clause has all four.
+/// "Exactly two of a, b, c, d" in its direct encoding is the case this is
+/// for: the four clauses of three positive literals exclude the assignments
+/// with one true variable or none, the four clauses of three negative
+/// literals those with three or four, so the sum of the four is even.
+///
+/// The candidates are the sets {a, b, c, d}, a < b < c < d, whose four
+/// subsets of three variables each carry a clause.  In the sorted list of
+/// those subsets (a, b, c) and (a, b, d) lie in the run that starts with
+/// (a, b), so each pair of one run is a candidate once (a, c, d) and
+/// (b, c, d) are found.  A run of more than [`IMPLIED_RUN_MAX`] sets is
+/// left out, which keeps the search linear in the number of sets.  The
+/// result depends only on the clauses, so [`crate::parity_pbp`] recovers
+/// the same XORs.
+///
+/// `Profile::xor_possible` stays necessary for the stage: such an XOR needs
+/// eight clauses of three literals, one for each assignment it excludes,
+/// and of eight clauses four have one parity of negations.
+pub fn implied_xors4(clauses: &[Vec<i32>]) -> Vec<XorConstraint> {
+    // The sets of three variables, each with the assignments that its
+    // clauses exclude: bit p of the mask stands for the assignment that
+    // makes the i-th variable of the set true where bit i of p is set.  A
+    // clause excludes the assignment that makes its negated variables true.
+    let mut keyed: Vec<([u32; 3], u8)> = Vec::new();
+    for cl in clauses {
+        if cl.len() != 3 {
+            continue;
+        }
+        let mut ls = [cl[0], cl[1], cl[2]];
+        ls.sort_unstable_by_key(|l| l.unsigned_abs());
+        let vs = [ls[0].unsigned_abs(), ls[1].unsigned_abs(), ls[2].unsigned_abs()];
+        if vs[0] == vs[1] || vs[1] == vs[2] {
+            continue; // a variable twice
+        }
+        let p = (ls[0] < 0) as u8 | ((ls[1] < 0) as u8) << 1 | ((ls[2] < 0) as u8) << 2;
+        keyed.push((vs, 1 << p));
+    }
+    keyed.sort_unstable();
+    let mut sets: Vec<[u32; 3]> = Vec::new();
+    let mut masks: Vec<u8> = Vec::new();
+    for (vs, m) in keyed {
+        if sets.last() == Some(&vs) {
+            *masks.last_mut().unwrap() |= m;
+        } else {
+            sets.push(vs);
+            masks.push(m);
+        }
+    }
+
+    let find = |t: [u32; 3]| sets.binary_search(&t).ok();
+    // the assignments of four variables with an odd number of true ones
+    let odd: u16 = (0..16u32).filter(|m| m.count_ones() & 1 == 1).fold(0, |s, m| s | 1 << m);
+    let mut xors = Vec::new();
+    let mut i = 0;
+    while i < sets.len() {
+        let [a, b, _] = sets[i];
+        let mut j = i + 1;
+        while j < sets.len() && sets[j][0] == a && sets[j][1] == b {
+            j += 1;
+        }
+        // the pairs of the run i..j, or none where the run is too long
+        let end = if j - i <= IMPLIED_RUN_MAX { j } else { i };
+        for x in i..end {
+            for y in x + 1..end {
+                let (c, d) = (sets[x][2], sets[y][2]);
+                let Some(acd) = find([a, c, d]) else { continue };
+                let Some(bcd) = find([b, c, d]) else { continue };
+                // The assignments of (a, b, c, d) that the clauses exclude.
+                // A set of three leaves out the variable at position q of
+                // the four; each of its assignments is two of the four's.
+                let mut excluded = 0u16;
+                for (t, q) in [(x, 3u32), (y, 2), (acd, 1), (bcd, 0)] {
+                    for p in 0..8u16 {
+                        if masks[t] >> p & 1 == 1 {
+                            let m = (p & ((1 << q) - 1)) | (p >> q) << (q + 1);
+                            excluded |= 1 << m | 1 << (m | 1 << q);
+                        }
+                    }
+                }
+                // rhs false, an even sum: every odd assignment is excluded
+                for (rhs, wrong) in [(false, odd), (true, !odd)] {
+                    if excluded & wrong == wrong {
+                        xors.push(XorConstraint { vars: vec![a, b, c, d], rhs });
+                    }
+                }
+            }
+        }
+        i = j;
+    }
+    xors
 }
 
 /// Reduced XOR system after Gaussian elimination (RREF).
@@ -387,8 +499,19 @@ pub fn solve_xor_system(
     mixed_work_cap: u64,
     simplify_mixed: bool,
 ) -> XorGaussResult {
-    let (xors, consumed) = recover_xors(clauses);
+    let (mut xors, consumed) = recover_xors(clauses);
     let n_consumed = consumed.iter().filter(|&&c| c).count();
+    // The XORs on four variables that clauses on three of them imply join
+    // a MIXED formula's system where it stays under the work cap below, so
+    // that they never cost a system the elimination it had without them.
+    // In a pure-XOR formula they are sums of its XORs and add nothing.
+    if n_consumed != clauses.len() {
+        let implied = implied_xors4(clauses);
+        let rows = (xors.len() + implied.len()) as u64;
+        if rows.saturating_mul((nvars / 64 + 1) as u64) <= mixed_work_cap {
+            xors.extend(implied);
+        }
+    }
     if xors.is_empty() {
         return XorGaussResult::Indeterminate { recovered: 0, consumed: 0, total: clauses.len() };
     }
@@ -533,6 +656,171 @@ mod tests {
         cls.push(vec![-1]);
         cls.push(vec![-2]);
         assert!(!matches!(solve_xor_system(3, &cls, u64::MAX, false), XorGaussResult::Sat(_)));
+    }
+
+    /// "Exactly two of the four literals" in its direct encoding: every
+    /// three of them have a true one, and every three a false one.
+    fn two_of_four(ls: [i32; 4]) -> Vec<Vec<i32>> {
+        let mut cls = Vec::new();
+        for out in 0..4 {
+            let three: Vec<i32> = (0..4).filter(|&i| i != out).map(|i| ls[i]).collect();
+            cls.push(three.clone());
+            cls.push(three.iter().map(|l| -l).collect());
+        }
+        cls
+    }
+
+    /// The even-colouring formula of the complete graph on five vertices:
+    /// one variable an edge, exactly two true edges at each vertex.  With
+    /// `split`, edge 1 is two edges in a row, 1 and 11, joined at a vertex
+    /// with exactly one true edge.  Every variable then lies at two
+    /// vertices, so the five even sums and the one odd sum add up to 0 = 1.
+    fn even_colouring_k5(split: bool) -> Vec<Vec<i32>> {
+        let edges: Vec<(usize, usize)> = (0..5).flat_map(|u| (u + 1..5).map(move |v| (u, v))).collect();
+        let mut cls = Vec::new();
+        for v in 0..5 {
+            let at: Vec<i32> = (0..10)
+                .filter(|&e| edges[e].0 == v || edges[e].1 == v)
+                .map(|e| if split && e == 0 && v == 1 { 11 } else { e as i32 + 1 })
+                .collect();
+            cls.extend(two_of_four([at[0], at[1], at[2], at[3]]));
+        }
+        if split {
+            cls.extend([vec![1, 11], vec![-1, -11]]);
+        }
+        cls
+    }
+
+    #[test]
+    fn recovers_the_xor_that_exactly_two_of_four_implies() {
+        // no clause has all four variables, and no three variables carry an XOR
+        let cls = two_of_four([1, 2, 3, 4]);
+        assert!(recover_xors(&cls).0.is_empty());
+        assert_eq!(implied_xors4(&cls), vec![XorConstraint { vars: vec![1, 2, 3, 4], rhs: false }]);
+        // with one variable negated the sum of the four variables is odd
+        assert_eq!(implied_xors4(&two_of_four([5, -7, 6, 9])), vec![XorConstraint { vars: vec![5, 6, 7, 9], rhs: true }]);
+        // "at most two of four" excludes two of the eight odd assignments only
+        let at_most: Vec<Vec<i32>> = cls.iter().filter(|c| c[0] < 0).cloned().collect();
+        assert!(implied_xors4(&at_most).is_empty());
+        // one clause less leaves an odd assignment that satisfies the rest
+        for skip in 0..cls.len() {
+            let rest: Vec<Vec<i32>> = (0..cls.len()).filter(|&i| i != skip).map(|i| cls[i].clone()).collect();
+            assert!(implied_xors4(&rest).is_empty(), "without clause {skip}");
+        }
+        // both parities excluded: the two XORs contradict each other
+        let mut both = cls.clone();
+        both.extend(two_of_four([1, 2, 3, -4]));
+        assert_eq!(implied_xors4(&both).len(), 2);
+        assert!(matches!(solve_xor_system(4, &both, u64::MAX, false), XorGaussResult::Unsat { by_bcp: false }));
+    }
+
+    /// Every XOR that `implied_xors4` returns holds in every model of the
+    /// clauses it read, and it returns the XOR of each set of four variables
+    /// that the clauses on three of them force to one parity.  On six
+    /// variables no run has more than four sets, so none is left out.
+    #[test]
+    fn implied_xors_agree_with_exhaustive_search() {
+        // xorshift64*; three-literal clauses on six variables, most on four of them
+        let mut s = 0x9E37_79B9_7F4A_7C15u64;
+        let mut next = |n: u64| {
+            s ^= s >> 12;
+            s ^= s << 25;
+            s ^= s >> 27;
+            (s.wrapping_mul(0x2545_f491_4f6c_dd1d) >> 33) % n
+        };
+        let (mut found, mut formulas_with_one) = (0, 0);
+        for _ in 0..3000 {
+            let n = 4 + next(3) as u32;
+            let m = 6 + next(22);
+            let mut cls: Vec<Vec<i32>> = Vec::new();
+            for _ in 0..m {
+                let out = next(n as u64) as u32;
+                let vs: Vec<u32> = (1..=n).filter(|&v| v != out + 1).take(3).collect();
+                cls.push(vs.iter().map(|&v| if next(2) == 1 { -(v as i32) } else { v as i32 }).collect());
+            }
+            let xors = implied_xors4(&cls);
+            // by search: for each set of four variables, the parities of the
+            // assignments of the four that no clause inside the set excludes
+            let mut expect: Vec<XorConstraint> = Vec::new();
+            for mask in 0..1u32 << n {
+                if mask.count_ones() != 4 {
+                    continue;
+                }
+                let vars: Vec<u32> = (1..=n).filter(|v| mask >> (v - 1) & 1 == 1).collect();
+                let inside: Vec<&Vec<i32>> = cls.iter().filter(|c| c.iter().all(|l| vars.contains(&l.unsigned_abs()))).collect();
+                // only where each three of the four carry a clause
+                let carried = (0..4).all(|o| inside.iter().any(|c| c.iter().all(|l| l.unsigned_abs() != vars[o])));
+                if !carried {
+                    continue;
+                }
+                let mut seen = [false; 2];
+                for a in 0..16u32 {
+                    let val = |l: &i32| (a >> vars.iter().position(|&v| v == l.unsigned_abs()).unwrap() & 1 == 1) == (*l > 0);
+                    if inside.iter().all(|c| c.iter().any(val)) {
+                        seen[(a.count_ones() & 1) as usize] = true;
+                    }
+                }
+                for rhs in [false, true] {
+                    // the XOR with this right-hand side holds if no assignment of the other parity is left
+                    if !seen[!rhs as usize] {
+                        expect.push(XorConstraint { vars: vars.clone(), rhs });
+                    }
+                }
+            }
+            let key = |x: &XorConstraint| (x.vars.clone(), x.rhs);
+            let mut got = xors.clone();
+            got.sort_by_key(key);
+            expect.sort_by_key(key);
+            assert_eq!(got, expect, "clauses {:?}", cls);
+            found += got.len();
+            formulas_with_one += !got.is_empty() as usize;
+        }
+        // the test is not vacuous: the random formulas do carry such XORs
+        assert!(formulas_with_one >= 20 && found >= 20, "{formulas_with_one} formulas, {found} XORs");
+    }
+
+    #[test]
+    fn even_colouring_is_refuted_by_the_implied_xors() {
+        // unsatisfiable: six equations, each variable in two, and one odd sum
+        let unsat = even_colouring_k5(true);
+        assert_eq!(implied_xors4(&unsat).len(), 5);
+        assert!(matches!(solve_xor_system(11, &unsat, u64::MAX, false), XorGaussResult::Unsat { by_bcp: false }));
+        // under the work cap of one word a row: six rows of one word each
+        assert!(matches!(solve_xor_system(11, &unsat, 6, false), XorGaussResult::Unsat { by_bcp: false }));
+        // over it the implied XORs are left out, and the XOR on (1, 11) alone decides nothing
+        assert!(matches!(solve_xor_system(11, &unsat, 5, false), XorGaussResult::Indeterminate { recovered: 1, .. }));
+        // satisfiable: the five even sums leave 2^6 solutions, tried against every clause
+        let sat = even_colouring_k5(false);
+        match solve_xor_system(10, &sat, u64::MAX, false) {
+            XorGaussResult::Sat(m) => assert!(model_satisfies(&m, &sat)),
+            other => panic!("expected SAT, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn a_run_of_more_than_four_sets_is_left_out() {
+        // (1, 2, 3) and (1, 2, 4) of "exactly two of four" share the
+        // variables 1 and 2.  With clauses on (1, 2, 5) and (1, 2, 6) the
+        // run has four sets and the XOR is still found; with one on
+        // (1, 2, 7) too it has five and is left out.
+        let mut cls = two_of_four([1, 2, 3, 4]);
+        cls.extend([vec![1, 2, 5], vec![1, -2, 6]]);
+        assert_eq!(implied_xors4(&cls).len(), 1);
+        cls.push(vec![-1, 2, 7]);
+        assert!(implied_xors4(&cls).is_empty());
+        // "At most two of twelve" has a clause on every set of three, so
+        // every set of four is a candidate.  The runs of at most four sets
+        // hold those whose second smallest variable is 8 or more; none of
+        // them carries an XOR.
+        let mut all = Vec::new();
+        for a in 1..=12 {
+            for b in a + 1..=12 {
+                for c in b + 1..=12 {
+                    all.push(vec![-a, -b, -c]);
+                }
+            }
+        }
+        assert!(implied_xors4(&all).is_empty());
     }
 
     #[test]

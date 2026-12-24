@@ -24,6 +24,11 @@
 //! Port of `tools/cook_parity_proof.py` (validated against VeriPB 3.0.2 on
 //! x2_64/x2_72, tseitingrid6x185, tseitin_n188_d3, tseitin_grid_n250
 //! (62.5k XORs), tseitin_d3_n100000 (100k XORs)).
+//!
+//! Since 2026-12-23 the recovery also takes the XORs on four variables that
+//! clauses on three of them imply ([`crate::xor_gauss::implied_xors4`]); the
+//! construction is the same, because each brute-force leaf of the wrong
+//! parity still falsifies a clause of the formula.
 
 #![allow(clippy::needless_range_loop, clippy::doc_lazy_continuation)]
 
@@ -167,6 +172,12 @@ fn recover_xors(clauses: &[Vec<i32>]) -> Vec<Xor> {
                 xors.push(Xor { vars: vs.clone(), b: 1 - par as u8, unit: 0 });
             }
         }
+    }
+    // The XORs on four variables that clauses on three of them imply, as the
+    // XOR stage recovers them.  The `rup` leaf of each assignment of the
+    // wrong parity is refuted by the clause that excludes the assignment.
+    for x in crate::xor_gauss::implied_xors4(clauses) {
+        xors.push(Xor { vars: x.vars.iter().map(|&v| v as i32).collect(), b: x.rhs as u8, unit: 0 });
     }
     xors
 }
@@ -512,6 +523,31 @@ mod tests {
         ];
         let pr = detect_parity_refutation(&cnf).expect("refutation");
         assert_eq!(pr.subset.len(), 2);
+    }
+
+    #[test]
+    fn xors_implied_by_exactly_two_of_four_take_part() {
+        // "exactly two of four" on (1, 2, 3, 4), an even sum, and on
+        // (1, 2, 3, -4), an odd one: no clause has four variables
+        let two_of_four = |ls: [i32; 4]| -> Vec<Vec<i32>> {
+            (0..4)
+                .flat_map(|out| {
+                    let three: Vec<i32> = (0..4).filter(|&i| i != out).map(|i| ls[i]).collect();
+                    [three.iter().map(|l| -l).collect(), three]
+                })
+                .collect()
+        };
+        let mut cnf = two_of_four([1, 2, 3, 4]);
+        assert!(detect_parity_refutation(&cnf).is_none());
+        cnf.extend(two_of_four([1, 2, 3, -4]));
+        let pr = detect_parity_refutation(&cnf).expect("refutation");
+        assert_eq!(pr.subset.len(), 2);
+        let mut buf = Vec::new();
+        emit_parity_proof(&pr, cnf.len(), 4, &mut buf).unwrap();
+        let s = String::from_utf8(buf).unwrap();
+        // two XORs on four variables: 16 brute-force leaves each
+        assert_eq!(s.lines().filter(|l| l.starts_with("rup +1 ")).count(), 32);
+        assert!(s.contains("conclusion UNSAT"));
     }
 
     #[test]

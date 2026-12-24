@@ -83,6 +83,12 @@ pub enum CnfShape {
     /// (W > B) — so no perfect matching exists.  Carries the extracted
     /// structure; proved by the two-sided cardinality argument.
     MutilatedChessboard(MutilatedChessboard),
+    /// Pigeonhole on a bipartite graph: P literal-disjoint clauses (the
+    /// pigeons) whose literals fall into C groups of pairwise exclusive
+    /// literals (the holes), C < P.  Edges of the pigeon-hole graph may be
+    /// missing: the clauses differ in length and the holes in size, which
+    /// [`EmbeddedPigeonhole`] does not allow.
+    GraphPigeonhole(GraphPigeonhole),
     /// No matching shape detected.
     Unknown,
 }
@@ -108,6 +114,9 @@ impl CnfShape {
             ),
             CnfShape::MutilatedChessboard(mc) => format!(
                 "mutilated chessboard {}>{}", mc.w, mc.b
+            ),
+            CnfShape::GraphPigeonhole(gp) => format!(
+                "pigeonhole with missing edges {}>{}", gp.pigeon_ids.len(), gp.n_holes
             ),
             CnfShape::Unknown => "Unknown".into(),
         }
@@ -141,6 +150,9 @@ pub fn detect_shape(clauses: &[Vec<i32>], nvars: usize) -> CnfShape {
     }
     if let Some(mc) = detect_mutilated_chessboard(clauses, nvars) {
         return CnfShape::MutilatedChessboard(mc);
+    }
+    if let Some(gp) = detect_graph_pigeonhole(clauses, nvars) {
+        return CnfShape::GraphPigeonhole(gp);
     }
     CnfShape::Unknown
 }
@@ -322,6 +334,7 @@ pub fn emit_proof<W: Write>(
         }
         CnfShape::CliqueColoring(cc) => emit_clique_coloring(cc, n_clauses, w),
         CnfShape::MutilatedChessboard(mc) => emit_mutilated_chessboard(mc, n_clauses, w),
+        CnfShape::GraphPigeonhole(gp) => emit_graph_pigeonhole(gp, n_clauses, w),
         CnfShape::Unknown => Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "cannot emit Cook proof for Unknown shape",
@@ -1481,6 +1494,252 @@ fn emit_mutilated_chessboard<W: Write>(
     Ok(())
 }
 
+// ─── Pigeonhole on a bipartite graph (missing edges) ────────────────────────
+//
+// The pigeonhole principle on a bipartite graph of pigeons and holes: a
+// pigeon may sit only in the holes it has an edge to.  The CNF has a clause
+// for each pigeon, of one literal for each of its edges, and a binary clause
+// for every two edges into one hole.  With fewer holes than pigeons it is
+// unsatisfiable, and resolution needs exponential size on graphs that expand
+// (Ben-Sasson and Wigderson 2001); two families of the anniversary set of
+// 2022 are of this kind, `randomG-n*-d05` and `hgen8` (2026-12-23).
+// [`detect_embedded_pigeonhole`] does not take them: their clauses differ in
+// length and no hole has an edge from every pigeon.
+//
+// The counting argument does not need the graph to be complete.  The P
+// pigeon clauses share no literal, so a model makes P of their literals
+// true.  The binary clauses split those literals into C groups and exclude
+// every two literals of a group, so a model makes at most C of them true.
+// C < P refutes.  Literals, not variables: `hgen8` negates variables at
+// random, and a binary clause (x v y) excludes the literals ~x and ~y.
+
+/// Extracted structure of a pigeonhole on a bipartite graph (see
+/// [`detect_graph_pigeonhole`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GraphPigeonhole {
+    /// 1-based clause ids of the pigeons: clauses of three or more literals
+    /// that share no literal.
+    pub pigeon_ids: Vec<usize>,
+    /// The holes of two or more literals.  Every two literals of a hole are
+    /// excluded by a clause of `mutex_ids`.
+    pub holes: Vec<Vec<i32>>,
+    /// The number of holes, with those of one literal, which `holes` leaves
+    /// out because they need no proof step.
+    pub n_holes: usize,
+    /// 1-based clause id of the binary clause that excludes the literal pair
+    /// (la, lb), the clause `~la v ~lb`.  Keyed (min, max).
+    pub mutex_ids: std::collections::HashMap<(i32, i32), usize>,
+}
+
+/// Recognise a pigeonhole on a bipartite graph.  Pigeons are the clauses of
+/// three or more literals, taken shortest first and kept where they share no
+/// literal with a kept one.  Holes are the connected groups of the pigeons'
+/// literals under the binary clauses that exclude two of them.  Returns
+/// `None` unless every two literals of every hole have their clause and
+/// there are fewer holes than pigeons, so a match is a refutation whatever
+/// else the formula holds, and the proof uses only clauses that were found.
+pub fn detect_graph_pigeonhole(clauses: &[Vec<i32>], nvars: usize) -> Option<GraphPigeonhole> {
+    use std::collections::HashMap;
+    const NONE: u32 = u32::MAX;
+    // a literal as an index: 2v for the variable v, 2v + 1 for its negation
+    let node = |l: i32| 2 * l.unsigned_abs() as usize + (l < 0) as usize;
+
+    let mut order: Vec<usize> = (0..clauses.len()).filter(|&i| clauses[i].len() >= 3).collect();
+    if order.len() < 2 {
+        return None;
+    }
+    order.sort_by_key(|&i| clauses[i].len()); // stable: file order among equal lengths
+    // The pigeons' literals are numbered as they are met: `number` by
+    // literal, `lits` by number.  The tables below have one entry for each
+    // of them, not for each variable of the formula.
+    let mut number = vec![NONE; 2 * nvars + 2];
+    let mut lits: Vec<i32> = Vec::new();
+    let mut stamp = vec![0u32; nvars + 1];
+    let mut pigeon_ids: Vec<usize> = Vec::new();
+    for (tried, i) in order.into_iter().enumerate() {
+        let c = &clauses[i];
+        let mark = tried as u32 + 1;
+        // not a pigeon: a variable twice, or a literal of a pigeon already kept
+        let mut fresh = true;
+        for &l in c {
+            let v = l.unsigned_abs() as usize;
+            if v == 0 || v > nvars || stamp[v] == mark || number[node(l)] != NONE {
+                fresh = false;
+                break;
+            }
+            stamp[v] = mark;
+        }
+        if fresh {
+            for &l in c {
+                number[node(l)] = lits.len() as u32;
+                lits.push(l);
+            }
+            pigeon_ids.push(i + 1);
+        }
+    }
+    if pigeon_ids.len() < 2 {
+        return None;
+    }
+    drop(stamp);
+    // the number of a pigeon's literal, None for any other literal
+    let numbered = |l: i32| number.get(node(l)).copied().filter(|&x| l != 0 && x != NONE);
+
+    // The binary clauses that exclude two literals of the pigeons, and the
+    // groups they connect.
+    let mut mutex_ids: HashMap<(i32, i32), usize> = HashMap::new();
+    let mut parent: Vec<u32> = (0..lits.len() as u32).collect();
+    fn find(parent: &mut [u32], mut x: u32) -> u32 {
+        while parent[x as usize] != x {
+            parent[x as usize] = parent[parent[x as usize] as usize];
+            x = parent[x as usize];
+        }
+        x
+    }
+    for (i, c) in clauses.iter().enumerate() {
+        if c.len() != 2 {
+            continue;
+        }
+        let (la, lb) = (-c[0], -c[1]);
+        // a clause on one variable excludes nothing between two literals
+        if la.unsigned_abs() == lb.unsigned_abs() {
+            continue;
+        }
+        let (Some(a), Some(b)) = (numbered(la), numbered(lb)) else {
+            continue;
+        };
+        // the first clause of a pair gives its id
+        if let std::collections::hash_map::Entry::Vacant(e) = mutex_ids.entry((la.min(lb), la.max(lb))) {
+            e.insert(i + 1);
+            let (ra, rb) = (find(&mut parent, a), find(&mut parent, b));
+            if ra != rb {
+                parent[ra as usize] = rb;
+            }
+        }
+    }
+
+    // A hole of s literals needs all s (s - 1) / 2 clauses.  The keys of
+    // `mutex_ids` are distinct pairs of literals of two variables, so a
+    // hole with that many keys has a clause for every pair.
+    let mut size = vec![0u64; lits.len()];
+    let mut pairs = vec![0u64; lits.len()];
+    for x in 0..lits.len() as u32 {
+        size[find(&mut parent, x) as usize] += 1;
+    }
+    for &(la, _) in mutex_ids.keys() {
+        pairs[find(&mut parent, number[node(la)]) as usize] += 1;
+    }
+    let mut n_holes = 0usize;
+    let mut slot = vec![usize::MAX; lits.len()];
+    let mut holes: Vec<Vec<i32>> = Vec::new();
+    for (x, &l) in lits.iter().enumerate() {
+        let r = find(&mut parent, x as u32) as usize;
+        let s = size[r];
+        if pairs[r] != s * (s - 1) / 2 {
+            return None;
+        }
+        if s == 1 {
+            n_holes += 1;
+            continue;
+        }
+        if slot[r] == usize::MAX {
+            n_holes += 1;
+            slot[r] = holes.len();
+            holes.push(Vec::with_capacity(s as usize));
+        }
+        holes[slot[r]].push(l);
+    }
+    if n_holes >= pigeon_ids.len() {
+        return None;
+    }
+    Some(GraphPigeonhole { pigeon_ids, holes, n_holes, mutex_ids })
+}
+
+/// `pol` lines that sum the constraints `ids`, at most 512 to a line, and the
+/// id of the sum.  `cur` is the id of the last constraint written.
+fn emit_sum<W: Write>(w: &mut W, ids: &[usize], cur: &mut usize) -> io::Result<usize> {
+    let mut level: Vec<usize> = ids.to_vec();
+    while level.len() > 1 {
+        let mut next: Vec<usize> = Vec::with_capacity(level.len() / 512 + 1);
+        for chunk in level.chunks(512) {
+            if chunk.len() == 1 {
+                next.push(chunk[0]);
+                continue;
+            }
+            let mut line = format!("pol {}", chunk[0]);
+            for id in &chunk[1..] {
+                line += &format!(" {} +", id);
+            }
+            writeln!(w, "{} ;", line)?;
+            *cur += 1;
+            next.push(*cur);
+        }
+        level = next;
+    }
+    Ok(level[0])
+}
+
+/// Emit the counting proof for a pigeonhole on a bipartite graph, with `pol`
+/// steps only, so that no step depends on a clause outside the structure.
+///
+/// Step 1, for each hole with literals l_1 .. l_s: "at most one of them is
+/// true", Sum ~l_i >= s - 1, one literal at a time.  From
+/// Sum_{i<k} ~l_i >= k - 2 times (k - 2), plus the k - 1 clauses
+/// ~l_i + ~l_k >= 1, comes (k - 1) Sum_{i<=k} ~l_i >= (k - 2)^2 + (k - 1);
+/// division by k - 1 rounds the right-hand side up to k - 1.
+///
+/// Step 2: the sum of the pigeon clauses and of the holes' constraints.  A
+/// literal of a hole of two or more cancels against its negation, l + ~l = 1,
+/// which leaves Sum l >= P - (holes of two or more) over the literals alone
+/// in their holes.  There are fewer of them than that, so the constraint
+/// cannot hold and `rup >= 1` closes the proof.
+fn emit_graph_pigeonhole<W: Write>(
+    gp: &GraphPigeonhole,
+    n_clauses: usize,
+    w: &mut W,
+) -> io::Result<()> {
+    let key = |a: i32, b: i32| (a.min(b), a.max(b));
+    let mutex = |a: i32, b: i32| {
+        gp.mutex_ids.get(&key(a, b)).copied().ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidData, format!("no clause excludes the literals {} and {} of one hole", a, b))
+        })
+    };
+    writeln!(w, "pseudo-Boolean proof version 3.0")?;
+    writeln!(w, "% pigeonhole with missing edges: {} pigeons > {} holes (counting on literals)",
+             gp.pigeon_ids.len(), gp.n_holes)?;
+    writeln!(w, "f {};", n_clauses)?;
+    writeln!(w)?;
+    let mut cur = n_clauses;
+
+    writeln!(w, "% --- Step 1: at most one true literal in each hole ---")?;
+    let mut ids: Vec<usize> = gp.pigeon_ids.clone();
+    for hole in &gp.holes {
+        let mut amo = mutex(hole[0], hole[1])?;
+        for k in 3..=hole.len() {
+            let mut line = format!("pol {}", amo);
+            if k > 3 {
+                line += &format!(" {} *", k - 2);
+            }
+            for i in 0..k - 1 {
+                line += &format!(" {} +", mutex(hole[i], hole[k - 1])?);
+            }
+            writeln!(w, "{} {} d ;", line, k - 1)?;
+            cur += 1;
+            amo = cur;
+        }
+        ids.push(amo);
+    }
+    writeln!(w)?;
+
+    writeln!(w, "% --- Step 2: sum the pigeon clauses and the holes -> contradiction ---")?;
+    emit_sum(w, &ids, &mut cur)?;
+    writeln!(w, "rup >= 1 ;")?;
+    writeln!(w)?;
+    writeln!(w, "output NONE;")?;
+    writeln!(w, "conclusion UNSAT : -1;")?;
+    writeln!(w, "end pseudo-Boolean proof;")?;
+    Ok(())
+}
+
 // ─── Tests ──────────────────────────────────────────────────────────────────
 
 #[cfg(test)]
@@ -1830,6 +2089,241 @@ mod tests {
         let s = String::from_utf8(buf).unwrap();
         assert!(s.contains("mutilated chessboard / bipartite matching: 3 > 2"));
         assert!(s.ends_with("end pseudo-Boolean proof;\n"));
+    }
+
+    /// A pigeonhole on a bipartite graph: `holes_of[i]` lists the holes of
+    /// pigeon i.  One variable an edge, numbered from 1 in the order of
+    /// `holes_of`; `flip(v)` says whether variable v stands negated for its
+    /// edge.  The pigeon clauses come first, then the clauses of each hole.
+    fn graph_php_cnf(holes_of: &[Vec<usize>], flip: &dyn Fn(i32) -> bool) -> (usize, Vec<Vec<i32>>) {
+        let mut next = 0i32;
+        let mut into: std::collections::BTreeMap<usize, Vec<i32>> = Default::default();
+        let mut cs: Vec<Vec<i32>> = Vec::new();
+        for holes in holes_of {
+            let mut pigeon = Vec::new();
+            for &h in holes {
+                next += 1;
+                let l = if flip(next) { -next } else { next };
+                pigeon.push(l);
+                into.entry(h).or_default().push(l);
+            }
+            cs.push(pigeon);
+        }
+        for ls in into.values() {
+            for i in 0..ls.len() {
+                for j in i + 1..ls.len() {
+                    cs.push(vec![-ls[i], -ls[j]]);
+                }
+            }
+        }
+        (next as usize, cs)
+    }
+
+    /// Six pigeons and five holes; no pigeon has an edge to every hole, the
+    /// last one has four edges, and hole 4 has three pigeons, the others four.
+    fn six_into_five() -> Vec<Vec<usize>> {
+        vec![vec![0, 1, 2], vec![1, 2, 3], vec![2, 3, 4], vec![0, 3, 4], vec![0, 1, 4], vec![0, 1, 2, 3]]
+    }
+
+    /// True when some assignment of the `nvars` variables satisfies `cnf`.
+    fn satisfiable(nvars: usize, cnf: &[Vec<i32>]) -> bool {
+        (0..1u64 << nvars).any(|a| cnf.iter().all(|c| c.iter().any(|&l| (a >> (l.unsigned_abs() - 1) & 1 == 1) == (l > 0))))
+    }
+
+    #[test]
+    fn detect_and_emit_graph_pigeonhole() {
+        for flipped in [false, true] {
+            let (nv, cnf) = graph_php_cnf(&six_into_five(), &|v| flipped && v % 3 == 0);
+            assert!(!satisfiable(nv, &cnf));
+            let shape = detect_shape(&cnf, nv);
+            let CnfShape::GraphPigeonhole(gp) = &shape else {
+                panic!("expected GraphPigeonhole, got {:?}", shape);
+            };
+            assert_eq!((gp.pigeon_ids.len(), gp.n_holes, gp.holes.len()), (6, 5, 5));
+            assert_eq!(flipped, gp.holes.iter().flatten().any(|&l| l < 0));
+            assert_eq!(shape.describe(), "pigeonhole with missing edges 6>5");
+            let mut buf = Vec::new();
+            emit_proof(&shape, cnf.len(), &mut buf).unwrap();
+            let s = String::from_utf8(buf).unwrap();
+            assert!(s.starts_with("pseudo-Boolean proof version 3.0"));
+            // a hole of s literals takes s - 2 divisions: four holes of four, one of three
+            assert_eq!(s.lines().filter(|l| l.ends_with(" d ;")).count(), 4 * 2 + 1);
+            assert!(s.ends_with("rup >= 1 ;\n\noutput NONE;\nconclusion UNSAT : -1;\nend pseudo-Boolean proof;\n"));
+        }
+    }
+
+    #[test]
+    fn graph_pigeonhole_counts_the_holes_of_one_literal() {
+        // a seventh pigeon with an edge to a hole of its own: seven pigeons, six holes
+        let mut holes_of = six_into_five();
+        holes_of.push(vec![0, 1, 5]);
+        let (nv, cnf) = graph_php_cnf(&holes_of, &|_| false);
+        match detect_shape(&cnf, nv) {
+            CnfShape::GraphPigeonhole(gp) => assert_eq!((gp.pigeon_ids.len(), gp.n_holes, gp.holes.len()), (7, 6, 5)),
+            other => panic!("expected GraphPigeonhole, got {:?}", other),
+        }
+        // five pigeons into five holes and a sixth with a hole of its own: satisfiable, not detected
+        let mut roomy = six_into_five()[..5].to_vec();
+        roomy.push(vec![0, 1, 5]);
+        let (nv, cnf) = graph_php_cnf(&roomy, &|_| false);
+        assert!(satisfiable(nv, &cnf));
+        assert_eq!(detect_shape(&cnf, nv), CnfShape::Unknown);
+        // A limit of the count over all the pigeons.  Five pigeons with four
+        // holes among them and a sixth with two holes of its own: six
+        // pigeons, six holes.  The five alone refute the formula; the
+        // detector counts all six and does not match.
+        let part = vec![vec![0, 1, 2], vec![1, 2, 3], vec![0, 2, 3], vec![0, 1, 3], vec![0, 1, 2], vec![0, 4, 5]];
+        let (nv, cnf) = graph_php_cnf(&part, &|_| false);
+        assert!(!satisfiable(nv, &cnf));
+        assert_eq!(detect_shape(&cnf, nv), CnfShape::Unknown);
+    }
+
+    #[test]
+    fn graph_pigeonhole_rejects_what_the_count_does_not_refute() {
+        // as many holes as pigeons
+        let (nv, cnf) = graph_php_cnf(&six_into_five()[..5], &|_| false);
+        assert!(satisfiable(nv, &cnf));
+        assert_eq!(detect_shape(&cnf, nv), CnfShape::Unknown);
+        // one clause of a hole missing: two pigeons may share that hole.  The
+        // formula with any one of them missing is satisfiable.
+        let (nv, cnf) = graph_php_cnf(&six_into_five(), &|_| false);
+        for skip in 6..cnf.len() {
+            let rest: Vec<Vec<i32>> = (0..cnf.len()).filter(|&i| i != skip).map(|i| cnf[i].clone()).collect();
+            assert!(satisfiable(nv, &rest), "without clause {skip}");
+            assert_eq!(detect_shape(&rest, nv), CnfShape::Unknown, "without clause {skip}");
+        }
+        // A clause on one variable is not a clause between two literals of a
+        // hole.  Hole 0 has the literals 1, 10, 13 and 16; with (-10 v -10)
+        // in place of (-1 v -16) it has six binary clauses again and still
+        // lacks a pair, and the formula has a model.
+        let mut one_var: Vec<Vec<i32>> = cnf.iter().filter(|c| **c != vec![-1, -16]).cloned().collect();
+        assert_eq!(one_var.len(), cnf.len() - 1);
+        one_var.push(vec![-10, -10]);
+        assert!(satisfiable(nv, &one_var));
+        assert_eq!(detect_shape(&one_var, nv), CnfShape::Unknown);
+        // A clause written twice is one pair, in either order of its
+        // literals: with (-1 v -10) again in place of (-1 v -16), hole 0 has
+        // six binary clauses and still lacks a pair.
+        for again in [vec![-1, -10], vec![-10, -1]] {
+            let mut twice: Vec<Vec<i32>> = cnf.iter().filter(|c| **c != vec![-1, -16]).cloned().collect();
+            twice.push(again);
+            assert!(satisfiable(nv, &twice));
+            assert_eq!(detect_shape(&twice, nv), CnfShape::Unknown);
+        }
+        // A literal and its negation in one group, here 1 and -1 with 4 and
+        // 6: no clause can exclude that pair, so the group is not taken as a
+        // hole.  The formula is unsatisfiable (three pigeons, two groups);
+        // the detector declines it, which costs a verdict and no soundness.
+        let mut twin = vec![vec![1, 2, 3], vec![-1, 4, 5], vec![6, 7, 8]];
+        twin.extend([vec![-1, -4], vec![1, -4], vec![-1, -6], vec![1, -6], vec![-4, -6]]);
+        let second = [2, 3, 5, 7, 8];
+        for i in 0..5 {
+            for j in i + 1..5 {
+                twin.push(vec![-second[i], -second[j]]);
+            }
+        }
+        assert!(!satisfiable(8, &twin));
+        assert_eq!(detect_graph_pigeonhole(&twin, 8), None);
+    }
+
+    #[test]
+    fn graph_pigeonhole_leaves_out_a_clause_that_repeats_literals_of_the_pigeons() {
+        // Six pigeons into five holes, and a clause of three of their
+        // literals, one from each of three pigeons.  The clause is no
+        // pigeon, and the six still refute the formula.
+        let (nv, mut cnf) = graph_php_cnf(&six_into_five(), &|_| false);
+        cnf.push(vec![1, 4, 7]);
+        match detect_shape(&cnf, nv) {
+            CnfShape::GraphPigeonhole(gp) => {
+                assert_eq!((gp.pigeon_ids.len(), gp.n_holes), (6, 5));
+                assert!(!gp.pigeon_ids.contains(&cnf.len()));
+            }
+            other => panic!("expected GraphPigeonhole, got {:?}", other),
+        }
+        // Five pigeons into five holes with that clause: six clauses of
+        // three literals, five holes, and a model.  One true literal can
+        // serve two clauses, so the clause must not count as a sixth pigeon.
+        let (nv, mut cnf) = graph_php_cnf(&six_into_five()[..5], &|_| false);
+        cnf.push(vec![1, 4, 7]);
+        assert!(satisfiable(nv, &cnf));
+        assert_eq!(detect_shape(&cnf, nv), CnfShape::Unknown);
+    }
+
+    /// Random pigeonholes on bipartite graphs with clauses removed, added
+    /// and negated, on at most 16 variables: a match is unsatisfiable by
+    /// exhaustive search, and the untouched ones with fewer holes than
+    /// pigeons are matched.
+    #[test]
+    fn graph_pigeonhole_agrees_with_exhaustive_search() {
+        let mut s = 0x2026_1223u64;
+        let mut below = |n: usize| {
+            s ^= s >> 12;
+            s ^= s << 25;
+            s ^= s >> 27;
+            ((s.wrapping_mul(0x2545_f491_4f6c_dd1d) >> 33) % n as u64) as usize
+        };
+        let (mut matched, mut matched_touched, mut intact_unsat, mut by_the_count) = (0, 0, 0, 0);
+        let (mut repeats, mut matched_repeats) = (0, 0);
+        for round in 0..1500 {
+            // two to five pigeons with three edges each, or four where that keeps 16 variables
+            let pigeons = 2 + below(4);
+            let n_holes = 3 + below(3);
+            let holes_of: Vec<Vec<usize>> = (0..pigeons)
+                .map(|_| {
+                    let keep = if pigeons == 5 { 3 } else { 3 + below(2) };
+                    let mut hs: Vec<usize> = (0..n_holes).collect();
+                    while hs.len() > keep {
+                        hs.remove(below(hs.len()));
+                    }
+                    hs
+                })
+                .collect();
+            let flips = below(1 << 16);
+            let (nv, mut cnf) = graph_php_cnf(&holes_of, &|v| round % 2 == 1 && flips >> (v - 1) & 1 == 1);
+            assert!(nv <= 16);
+            // One formula in three is touched: a clause of a hole removed,
+            // a binary clause added, or a clause added of three literals on
+            // three variables.  Three times in four such a literal is the
+            // one of a pigeon, so the clause repeats literals of the pigeons.
+            let touched = round % 3 == 0;
+            let mut repeat = false;
+            if touched {
+                let kind = below(3);
+                if kind == 0 && cnf.len() > pigeons {
+                    cnf.remove(pigeons + below(cnf.len() - pigeons));
+                } else if kind == 1 {
+                    let (a, b) = (1 + below(nv) as i32, 1 + below(nv) as i32);
+                    cnf.push(vec![if below(2) == 0 { a } else { -a }, if below(2) == 0 { b } else { -b }]);
+                } else {
+                    let mut ls: Vec<i32> = cnf[..pigeons].iter().flatten().copied().collect();
+                    while ls.len() > 3 {
+                        ls.remove(below(ls.len()));
+                    }
+                    cnf.push(ls.into_iter().map(|l| if below(4) == 0 { -l } else { l }).collect());
+                    repeat = true;
+                }
+            }
+            repeats += repeat as usize;
+            let used_holes = holes_of.iter().flatten().collect::<std::collections::BTreeSet<_>>().len();
+            match detect_shape(&cnf, nv) {
+                CnfShape::Unknown => assert!(touched || used_holes >= pigeons, "round {round}: not matched: {:?}", cnf),
+                shape => {
+                    assert!(!satisfiable(nv, &cnf), "round {round}: {} on a satisfiable formula: {:?}", shape.describe(), cnf);
+                    matched += 1;
+                    matched_touched += touched as usize;
+                    by_the_count += matches!(shape, CnfShape::GraphPigeonhole(_)) as usize;
+                    matched_repeats += repeat as usize;
+                }
+            }
+            intact_unsat += (!touched && used_holes < pigeons) as usize;
+        }
+        // The test is not vacuous.  The complete pigeonholes among the
+        // formulas go to the detectors before this one; `by_the_count` are
+        // the matches of this one.
+        assert!(intact_unsat >= 50 && matched >= intact_unsat && matched_touched >= 5 && by_the_count >= 30
+                    && repeats >= 100 && matched_repeats >= 10,
+                "{intact_unsat} intact with fewer holes, {matched} matched, {matched_touched} of them touched, {by_the_count} by the count; \
+                 {repeats} with a clause that repeats literals, {matched_repeats} of them matched");
     }
 
     #[test]

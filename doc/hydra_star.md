@@ -86,7 +86,9 @@ has a predicate on the profile that must hold for it to apply:
   count proves nothing and is skipped.
 - `xor_possible`: a unit clause, or for some k at least 2^(k-1) clauses of
   length k whose negations share a parity. The XOR stage is skipped when it
-  fails.
+  fails. The predicate also holds wherever the stage's rule of 23 December
+  can apply: that rule needs eight clauses of three literals, and of eight
+  such clauses four share a parity of negations.
 
 Only a tactic the profile admits looks at the clauses again. On the 37
 instances of the five families below the pass took 0.1 ms at the median and
@@ -1048,6 +1050,260 @@ answered with certificates the Lean checker verified.
 
 These are answers with a certificate in a format the competition does not
 accept. They count only if ESIM and its checker are admitted.
+
+## Two recognisers from the anniversary 2022 list
+
+Since 23 December the XOR stage and the Cook prover each recognise one more
+structure. Tests on the 1,006 instances that our runs leave undecided showed
+that a parity argument or a counting argument refutes 24 of them, and that
+neither tactic found the argument. The tests ran on 22 and 23 December with a
+prototype in `tools/prototypes/state_sweep/`; that folder is not in the repo.
+All 24 are on the anniversary 2022 list; none of the 79 undecided instances
+of the scored 2026 list is refuted this way.
+
+### The XOR stage: an XOR that clauses on three variables imply
+
+The 14 `ecgrid` instances are even-colouring formulas: a variable is an edge
+of a graph, and at each vertex exactly half of the edges are true. In
+`ecgrid` every vertex has four edges, apart from one vertex with two.
+
+- "Exactly two of a, b, c, d" is eight clauses of three literals: for each
+  three of the four variables, the clause of the three positive literals
+  and the clause of the three negative literals.
+- Every assignment that the eight clauses allow has two true variables, so
+  the sum a + b + c + d is even: an XOR on four variables. No clause has all
+  four variables. The stage looked for the 2^(k-1) clauses of an XOR on one
+  set of k variables and recovered none of these.
+- Every variable lies at two vertices. The equations of all the vertices
+  therefore sum to 0 on the left. On the right they sum to 1, from the
+  vertex with two edges, of which exactly one is true.
+
+The stage now also recovers an XOR on four variables where the clauses on
+three of them exclude all eight assignments of one parity
+(`xor_gauss::implied_xors4`):
+
+- A clause on three of four variables excludes two assignments of the four,
+  one of each parity.
+- The candidates are the sets of four variables whose four subsets of three
+  each carry a clause. The subsets are sorted, and two subsets that share
+  their two smallest variables give a candidate when the other two subsets
+  are in the list.
+- Where more than four subsets share their two smallest variables, none of
+  them is tried. On some formulas up to 51 subsets share them and every
+  pair fails: `tph20` has 213,200 subsets and 2.0 million pairs, which took
+  0.38 s of processor time. With the limit it has 7,300 pairs. "Exactly two
+  of four" has two such subsets.
+- These XORs join the system only in a formula that is not all XORs, and
+  only where the system stays under the stage's limit of 50 million words
+  for a formula of that kind. The clauses stay in the formula.
+
+The proof is Gocht and Nordström's construction, unchanged. Its step that
+tries the 2^k assignments of an XOR needs, for each assignment of the wrong
+parity, a clause of the formula that the assignment makes false. The clause
+on three variables is one.
+
+### The Cook prover: a pigeonhole with missing edges
+
+In a pigeonhole formula on a bipartite graph a pigeon has an edge to some of
+the holes only. A variable is an edge. A pigeon is the clause of its edges,
+and a hole has the clause (not x or not y) for every two of its edges x
+and y. The four instances `randomG-n17-d05` to `randomG-n20-d05` are of this
+kind, with 18 to 21 pigeons, one hole less, and 4 to 15 edges a pigeon. So
+are the 9 `hgen8` instances, with 53 or 65 pigeons of four edges and one
+hole less; `hgen8` also negates variables at random.
+
+The prover's embedded-pigeonhole shape needs clauses of one length and, in
+every hole, an edge from every pigeon. It did not match. The new shape
+(`cook_pbp::detect_graph_pigeonhole`) reads literals, not variables:
+
+- The pigeons are the clauses of three or more literals, taken shortest
+  first, each kept if it shares no literal with a pigeon already kept.
+- A clause (x or y) excludes the two literals (not x) and (not y). The holes
+  are the groups into which such clauses connect the pigeons' literals.
+- The shape matches where every two literals of every hole have their
+  clause and there are fewer holes than pigeons. A literal in no such
+  clause is a hole of its own.
+- P pigeons need P true literals, and C holes allow C. With C < P that
+  refutes the formula, whatever other clauses it has.
+
+The proof has cutting-planes steps only, so no step depends on a clause
+outside the structure. For a hole with literals l_1 to l_s it derives "at
+most one is true", the sum of the negated literals at least s - 1, one
+literal at a time: k - 2 times the constraint on l_1 to l_(k-1), plus the
+k - 1 clauses that exclude l_k and an earlier literal, divided by k - 1 and
+rounded up. The sum of the pigeon clauses and of the holes' constraints
+then cannot hold.
+
+### The 27 instances of the three families
+
+`doc/competition/recognisers_2026-12-23/targets.py`, every tactic on, a
+proof asked for, one instance at a time at utility priority while another
+session's run held the performance cores. The list status of all 27 is
+UNSAT, and every answer is UNSAT. The run of October is
+`hydra_circuit_satsuma` with 5,000 s an instance.
+
+| family | instances | run of October | prover | answer in | proof | VeriPB verifies it in |
+|---|---|---|---|---|---|---|
+| `ecgrid6x135` to `ecgrid6x250` | 14 | 2 UNSAT in 1,135 s and 3,438 s, 12 undecided | xor, 811 to 1,501 XORs in the refutation | 79 to 248 ms | 1.6 to 3.1 MB | 0.10 to 0.69 s |
+| `hgen8` | 9 | 9 undecided | cook, 53 > 52 or 65 > 64 | 0.4 to 3.3 ms | 4.3 to 5.3 KB | 0.01 s or less |
+| `randomG-n17-d05` to `randomG-n20-d05` | 4 | 1 UNSAT in 2,507 s, 3 undecided | cook, 18 > 17 to 21 > 20 | 0.3 to 0.5 ms | 6.4 to 9.8 KB | 0.01 s or less |
+
+With these 27 answers at 1 s each, the October run's count on the
+anniversary list goes from 4,403 to 4,427 of 5,355, and its PAR-2 from
+1,982.7 to 1,936.5. That is computed from the October times, not run.
+
+### The two builds on both lists
+
+`ab.py` in `doc/competition/recognisers_2026-12-23/` compares two builds of
+the solver: the build of commit c690460, the last one before the
+recognisers, and the build with them. It runs the Cook prover and the XOR
+stage of each build on the instances of the two lists. The scored 2026 list
+and the anniversary 2022 list have 5,680 instances together. The other
+tactics are off, a proof is asked for, and no engine runs. One instance
+runs at a time, at utility priority, and the two builds take turns to run
+first.
+
+The run took 4 h 20 min on 23 and 24 December. Both builds ran 5,307
+instances. The other 373 have more than 5.1 million clauses: the Cook
+prover is off above 1 million clauses and the XOR stage above 5 million.
+
+- **Answers.** The old build answers 270 instances, 253 UNSAT and 17 SAT.
+  The new build gives the same answer on each, and answers 49 more, all
+  UNSAT. No answer of either build contradicts a list status.
+- **Proofs of the 49.** VeriPB verifies each (`check.py`).
+- **New verdicts: 24 of the 49.** Our full runs leave them undecided: 12
+  `ecgrid`, 9 `hgen8` and 3 `randomG`. `gains.py` lists each of the 49 with
+  its result in the full runs.
+- **No new verdict: 25 of the 49.** A full run decides them already.
+  - 3 are among the 27, decided in 1,135 to 3,438 s.
+  - 22 are instances that the engine refutes in 0.3 to 0.7 s: 14 FPGA
+    routing instances (`homer06` to `homer20`, `aloul-chnl11-13`), 2
+    `Pb-chnl` and 6 `chnl-NNNxNNN`. The new shape finds 20 to 202 pigeons
+    and 18 to 100 holes in them. Nine of the 22 are on the scored list.
+  - For these 22 the prover changes from the engine to the Cook prover.
+    With every tactic on, the Cook prover refutes each in 0.6 to 289 ms.
+    VeriPB verifies each proof in 1.3 s or less (`targets.py` with the
+    records of `ab.py`).
+- **More XORs, same answer.** On 10 `fixedbandwidth-eq` instances the new
+  build recovers 60 to 81 XORs where the old build recovers none. The
+  system of these XORs has a solution, and the stage passes the formula on
+  as before.
+- **Without a proof asked for.** `ab.py` always asks for a proof. Without
+  one the XOR stage also propagates the units that the elimination forces.
+  `noproof.py` runs both builds that way on the 59 instances where the
+  recognisers take part: the 49, and the 10 with more XORs. Each build
+  gives the same answer as with a proof asked for.
+- **The answers that both builds give.** `ab.py` keeps only the proofs of
+  the 49. The change to the proof writer of the XOR stage is in the path of
+  every proof of that stage. `recheck.py` therefore runs each build twice
+  more on the 270 instances that both answer.
+  - Every run repeats the answer.
+  - VeriPB verifies all 506 proofs of the new build: 2 for each of the 253
+    instances that both builds refute. The list status of 42 of the 253 is
+    unknown.
+  - Each of the 68 models satisfies every clause of its formula.
+  - On the 94 instances of the Cook prover, the four runs write the same
+    proof file.
+  - On the 159 instances of the XOR stage, no two runs write the same proof
+    file, with either build. The proof writer takes the XORs from a hash
+    table, and the order of a hash table changes with each process. That
+    was so before the recognisers, and nothing here changes it.
+  - `recheck.py` reports a failure for a stand-in program that writes a
+    proof without a contradiction, and for one that prints a wrong model.
+- **Cost.** 5,258 instances have the same answer from both builds. On them
+  the whole process takes 2,158.8 s of processor time with the old build.
+  With the new one it takes 2,215.6 s: 2.6% more, or 10.8 ms an instance.
+  The difference of 56.8 s has a standard error of 8.9 s.
+  - The share is largest on the short runs, as the table shows.
+  - A formula of at most 1 million clauses takes 53 ns a clause more. A
+    larger one, for which the Cook prover is off, takes 15 ns a clause
+    more. On average the larger part is therefore the search for the new
+    shape.
+- **One pair of runs does not measure one instance.** The new build is
+  higher by more than 0.2 s and 20% on 23 instances, and the old build on
+  18. Both builds recover the same XORs on all 41.
+  - At utility priority a process moves between cores of two speeds.
+  - On some instances the work of the XOR stage changes from run to run,
+    because the XORs come from a hash table. On four `preimage_80r`
+    instances the instructions that one build executes differ by 3% to 6%
+    between runs.
+  - `remeasure.py` ran the 41 again, three times with each build in turn.
+    The ratio of the least times, new build to old, has a median of 1.01,
+    and 21 of the 41 are within 5%. Of the 23 where the new build was
+    higher in the single pair, it is higher again on 13.
+- **Instructions executed.** A count of instructions does not depend on
+  the core. `instructions.py` counted them on 17 of the 41, two or three
+  runs with each build.
+  - `EDP3-40000` and `EDP3-60000`: the new build executes 15% and 14% more,
+    1.6 and 2.3 billion instructions. `EDP3-60000` has 3.2 million clauses
+    of three literals, and the search for implied XORs sorts them. Its
+    least processor time of three runs goes from 2.40 s to 2.99 s.
+  - Three `TT7F-34` instances: 8% to 9% more, 0.9 to 1.2 billion
+    instructions. `TT7F-34-25` has 667,164 clauses of more than 20
+    literals, and the search for pigeons reads them.
+  - 8 other instances: 0.2% to 2.9% more.
+  - The 4 `preimage_80r` instances: the counts of the two builds overlap.
+  - The count stopped at 17 instances, when another session's jobs took the
+    machine's cores. The other 24 have the repeated timings only.
+
+| run of the old build | instances | old build | new build | more |
+|---|---|---|---|---|
+| under 0.2 s | 3,740 | 131.5 s | 142.2 s | 8.2% |
+| 0.2 to 1 s | 983 | 466.6 s | 488.0 s | 4.6% |
+| 1 to 3 s | 363 | 638.7 s | 649.6 s | 1.7% |
+| over 3 s | 172 | 922.0 s | 935.7 s | 1.5% |
+
+### Tests of the two recognisers
+
+- **Against exhaustive search.** The unit tests compare the XOR rule with
+  exhaustive search on 3,000 random formulas, and the pigeonhole shape on
+  1,500. One in three of the 1,500 is changed: a clause of a hole removed,
+  a binary clause added, or a clause added that repeats literals of the
+  pigeons.
+- **Through the solver and VeriPB.** The integration tests
+  (`tests/implied_xor_and_graph_pigeonhole.rs`) run the solver's command
+  line and VeriPB. Two runs on random formulas are not in the regular run:
+  400 even-colouring formulas and 600 pigeonholes on bipartite graphs gave
+  137 and 363 UNSAT answers. VeriPB verified all 500 proofs, and exhaustive
+  search agreed with every answer it could check.
+- **A long final sum.** The last step of the pigeonhole proof sums the
+  pigeon clauses and the holes' constraints, at most 512 to a line. The
+  proofs of the 35 instances that the shape matches in the run above need
+  one line each. A test has sums of 513 to
+  1,399 constraints. In a run outside the tests, a formula with 131,100
+  pigeons has a sum of 262,199 constraints, written as 515 lines on three
+  levels. VeriPB verifies each of these proofs.
+- **Wrong versions.** 19 versions of the code ran against the tests in a
+  copy of the sources (`wrong_versions.sh`, log
+  `wrong_versions_2026-12-24.log`). Each has one change meant to give a
+  wrong answer or a wrong proof.
+  - 18 make a test fail.
+  - 1 gives the same XORs as the code. It reads a clause as excluding the
+    assignment that satisfies all its literals. Negating all four variables
+    turns one reading into the other and keeps the parity of the sum.
+  - The first round of 14 versions left a second one standing: "pigeons may
+    share a literal". It gives no wrong answer, because it counts a shared
+    literal as one more hole. It loses a match where another clause repeats
+    literals of the pigeons. That round showed three cases without a test:
+    such a clause, a binary clause written twice in place of a missing one,
+    and the long final sum. Each has a test now, and that version fails.
+- **The whole suite.** `cargo test --release` passes 486 tests with no
+  compiler warning. 25 more tests are not in the regular run.
+
+### Limits
+
+- The XOR rule is for four variables. "Exactly three of six" has clauses of
+  four literals and is not recognised.
+- A candidate set of four is tried only where at most four subsets of three
+  share its two smallest variables.
+- The pigeonhole count is over all the pigeons. A formula in which some of
+  the pigeons have too few holes among them, and the others have holes to
+  spare, is not matched: that needs a set of pigeons that violates Hall's
+  condition, found by matching.
+- A hole with a literal and its negation is not taken, because no clause
+  can exclude that pair. The count would hold there too.
+- A pigeon has three or more literals. A clause of two literals is read as
+  an exclusion.
 
 ## Certificates
 
@@ -2299,6 +2555,10 @@ the four other DIMACS readers of this repository, with a test.
 | `src/hydra_star/linp.rs` | the LINP certificate: writer, reader, the solver's own check |
 | `src/hydra_star/linmod_pbp.rs` | linmod's refutations as VeriPB proofs |
 | `src/parity_pbp.rs` | the XOR stage's VeriPB proofs, now with unit clauses |
+| `src/xor_gauss.rs` | the XOR stage; since 23 December `implied_xors4`, the XORs on four variables that clauses on three of them imply |
+| `src/cook_pbp.rs` | the Cook prover; since 23 December the shape `GraphPigeonhole`, a pigeonhole with missing edges |
+| `tests/implied_xor_and_graph_pigeonhole.rs` | the two recognisers of 23 December from the command line to veripb's verdict, and their runs on random formulas |
+| `doc/competition/recognisers_2026-12-23/` | the run of the two tactics before and after 23 December on both lists: `ab.py`, the proof check `check.py`, the tables `report.py` and `gains.py`, the run without proofs `noproof.py`, the proofs and models of the answers that both builds give `recheck.py`, the repeated timings `remeasure.py`, the instruction counts `instructions.py`, the instances with every tactic on `targets.py`, the wrong versions for the tests `wrong_versions.sh`, the records |
 | `src/hydra_star/sim.rs` | the sim tactic and the ESIM certificate it writes |
 | `src/hydra_star/sim_gpu.rs` | the sim tactic's sweep on the GPU (`--sim-gpu`, macOS): the Metal calls and the two kernels |
 | `src/bin/hydra_star_satsuma.rs` | the executable |
@@ -2368,6 +2628,15 @@ the four other DIMACS readers of this repository, with a test.
 8. The GPU sweep, if `--sim-gpu` is used: compile the kernel while the
    CPU starts the sweep; a cost for each kind of gate in the GPU's work
    limit; keep the interpreted kernel for the tests or remove it.
+9. The two recognisers of 23 December. Still open:
+   - The XOR stage takes its XORs from a hash table, so its proof and its
+     work change from run to run. With the XORs in a fixed order, one
+     formula would give one proof file.
+   - The two searches cost 8% to 15% more instructions on `TT7F-34` and
+     `EDP3`, formulas on which the two tactics find nothing. To decide:
+     whether that is worth a faster search.
+   - The limits of the two rules (the section on the recognisers): four
+     variables, and a count over all the pigeons.
 
 Verus is installed on this machine since 29 November, and the Rust
 checkers in `verus/` are verified with it. Aeneas and Charon are not

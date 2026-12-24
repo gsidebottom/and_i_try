@@ -1207,7 +1207,8 @@ prover is off above 1 million clauses and the XOR stage above 5 million.
   - On the 159 instances of the XOR stage, no two runs write the same proof
     file, with either build. The proof writer takes the XORs from a hash
     table, and the order of a hash table changes with each process. That
-    was so before the recognisers, and nothing here changes it.
+    was so before the recognisers, and nothing here changes it. The next
+    section fixes the order.
   - `recheck.py` reports a failure for a stand-in program that writes a
     proof without a contradiction, and for one that prints a wrong model.
 - **Cost.** 5,258 instances have the same answer from both builds. On them
@@ -1304,6 +1305,336 @@ prover is off above 1 million clauses and the XOR stage above 5 million.
   can exclude that pair. The count would hold there too.
 - A pigeon has three or more literals. A clause of two literals is read as
   an exclusion.
+
+## One formula, one run of the XOR stage
+
+Until 24 December the XOR stage took its XORs in the order of a hash table.
+Rust's standard hash table draws a new key in each process, so that order
+changed from run to run. Two things changed with it.
+
+- **The proof file.** On the 159 instances that the stage refuted before
+  the recognisers, no two runs wrote the same file (the section above).
+- **The work.** The number of instructions that a run executes changed by
+  up to 7.9% from one run to the next (`preimage_80r_491m_160h_seed_391`).
+
+Since 24 December one formula gives one proof file, and a run on it does
+the same work every time.
+
+### Two lists of XORs, two orders
+
+The stage reads the XORs from the clauses in two places.
+
+- `xor_gauss::recover_xors` makes the list for the elimination that gives
+  the answer. The elimination is Gauss-Jordan over GF(2): each XOR is a
+  row, and the pivot row of a column is added to every other row that has
+  the column.
+- `parity_pbp::recover_xors` makes the list for the proof. The proof
+  writer eliminates again and records which XORs each row is a sum of. It
+  stops at the first row that says 0 = 1. The XORs of that row are the
+  refutation, and the proof derives each of them.
+
+Each list is now in the order of the first clause of each XOR. The clauses
+of one XOR need not follow each other in the file: the first one decides.
+
+- **The proof writer** eliminates in that order. It is the order of the
+  Python original, `tools/cook_parity_proof.py`, whose table keeps the
+  order of insertion.
+- **The elimination for the answer** takes its rows in a fixed scrambled
+  order of its list. Row i gets the number that the mixing step of the
+  SplitMix64 generator gives for i, and the rows are sorted by that number.
+  The step is one-to-one on 64 bits, so no two rows get the same number.
+- **The answer does not depend on the order of the rows.** The reduced
+  system is the same for every order, and the stage reads the answer, the
+  model and the forced variables from it.
+
+### Why the elimination scrambles its rows
+
+The pivot of a column is the first row that has the column. A row that the
+pivot row is added to takes the pivot row's other variables. So the order
+of the rows decides how many additions follow.
+
+A probe build measured four orders. It is the solver of commit a407f95 with
+a switch for the order (`patch_probe.py` in
+`doc/competition/hash_tables_2026-12-24/`). `measure.py` ran it with the
+Cook prover and the XOR stage on, a proof asked for and no engine, on 230
+instances:
+
+- the 190 instances of the two lists that the XOR stage answers, 173 UNSAT
+  and 17 SAT;
+- the 40 instances with XORs and no answer on which the stage took most
+  processor time in the run of 23 December. They are in 12 families, and 39
+  of them are on the anniversary list.
+
+`measure.py` counts the instructions that a run executes, as `/usr/bin/time
+-l` reports them. That count does not depend on the core or on the load of
+the machine. The records are `order_2026-12-24.jsonl` and
+`order_mix_2026-12-24.jsonl`, and `report.py order` prints the tables.
+
+| order of the XORs | instructions on the 40, billions | against the hash table's order | greatest ratio on one instance | proofs of the 173 |
+|---|---|---|---|---|
+| hash table, first run | 2,066.8 | | | 130.62 MB |
+| hash table, second run | 2,070.8 | | 1.08, between the two runs | 130.21 MB |
+| first clauses | 2,449.7 | 18% more | 2.69 (`safe027_pso`) | 129.84 MB |
+| variables | 2,478.7 | 20% more | 4.95 (`pals_lcr.8`) | 129.83 MB |
+| first clauses, scrambled | 2,078.7 | 0.5% more | 1.06 (`preimage_80r`) | 130.10 MB |
+
+The third column is against the mean of the two runs in the hash table's
+order. The fourth is against the lower of those two runs on the instance.
+The switch of the probe build sets the order of both lists at once. Its
+scrambled order sorts the XORs by the scrambled number of their first
+clause.
+
+- **The order of the first clauses costs the elimination.** It is more than
+  10% above the hash table's order on 18 of the 40 instances, and more than
+  10% below on none.
+- **The order of the variables costs as much.** It is more than 10% above
+  on 20 and more than 10% below on 4. It halves the instructions on two
+  `preimage_80r` instances.
+- **The scrambled order has the work of the hash table's order.** It is
+  within 6.2% on each of the 40. Two runs in the hash table's order differ
+  by up to 7.9%.
+- **The order of the first clauses gives refutations no larger than the
+  hash table's order.** The orders differ on three lights-out instances
+  only. There the refutation has 184, 768 and 882 XORs in the order of the
+  first clauses. In the hash table's order it has 248 to 272, 986 to 1,100
+  and 882 to 1,266. In the scrambled order it has 200, 1,064 and 882. In
+  the order of the variables it has 184, 768 and 870: 12 XORs fewer on one
+  instance. On the other 170 refuted instances every order gives a
+  refutation of the same number of XORs.
+- **A run with an answer does no more work in the order of the first
+  clauses.** On the 190 instances with an answer a run executes 40.9
+  billion instructions in that order and 41.3 billion in the hash table's
+  order. On four lights-out instances it executes 14% to 18% fewer. In the
+  order of the variables a run executes 40.5 billion, and 18% to 34% fewer
+  on those four.
+- **No answer changes.** The five runs of each instance give the same
+  answer.
+
+So the proof writer takes the order of the first clauses, and the
+elimination for the answer takes a scrambled order. The order of the
+variables measured a little better than the order of the first clauses on
+the instances with an answer: 12 XORs fewer in one refutation, and 1% fewer
+instructions on the 190. The switch set both lists at once, so the runs do
+not say which list gives the 1%. The proof writer keeps the order of the
+Python original. The next part measures the solver with both.
+
+### The build with the fixed orders against the build before
+
+`measure.py` ran the build of commit a407f95 and the build with the fixed
+orders, each twice on every instance, with the Cook prover and the XOR
+stage on and a proof asked for (`configs_compare.json`). It had VeriPB
+check every proof, and it checked every model against every clause of the
+formula. A proof file that VeriPB has checked for the instance takes that
+verdict when a run writes it again.
+
+**The 190 instances that the XOR stage answers**
+(`compare_2026-12-24.jsonl`, `report.py compare`):
+
+- **Answers.** The four runs of each instance give the same answer: 173
+  UNSAT and 17 SAT.
+- **Proofs.** VeriPB verifies the 692 proofs of the four runs.
+- **Models.** Each of the 68 models satisfies every clause.
+- **One proof file for one formula.** The build before writes the same
+  file in both runs on 14 instances, the `ecgrid` ones. The build with the
+  fixed orders does so on all 173.
+- **Size.** The proofs of a run take 129.84 MB with the fixed orders, and
+  130.01 and 130.14 MB in the two runs before. VeriPB takes 34.2 s on them,
+  and 32.3 and 32.2 s before.
+- **Work.** On the 173 refuted instances the build with the fixed orders
+  executes 39.50 billion instructions and the build before 39.45 billion,
+  the lower run of each. By instance it executes from 2.7% fewer to 1.5%
+  more.
+- **From run to run.** 57 instances have runs of more than 200 million
+  instructions. On them the two runs of the build before differ by up to
+  16.7%, and the two runs with the fixed orders by at most 0.6%. On the
+  shorter runs the two runs differ by up to 3.7 million instructions. A
+  hash table still takes a key of its own in each process, so a lookup
+  does not take the same steps in two runs.
+
+**The 40 instances on which the stage takes longest**
+(`compare_heavy_2026-12-24.jsonl`):
+
+- Neither build answers any of the 40, in any of the four runs.
+- **Work.** The build with the fixed orders executes 2,065.0 and 2,065.1
+  billion instructions in its two runs. The build before executes 2,069.0
+  and 2,065.3 billion.
+- **By instance.** The lower run with the fixed orders is from 2.7% below
+  to 5.0% above the lower run before.
+- **From run to run.** The two runs of the build before differ by up to
+  4.8% on one instance. The two runs with the fixed orders differ by at
+  most 0.6%.
+
+**A sample of the instances with XORs and no answer**
+(`sample_2026-12-24.jsonl`, `report.py sample`):
+
+- The run of 23 December has 3,492 such instances. The sample is every
+  17th of them, 205 instances with 1 to 167,678 XORs, one run of each
+  build.
+- Both builds give no answer on each of the 205 and recover the same
+  number of XORs.
+- The build with the fixed orders executes 845.2 billion instructions and
+  the build before 844.4 billion: 0.1% more. By instance it executes from
+  1.7% fewer to 3.5% more. One run of 39 million instructions is outside
+  that range, with 5 million more.
+- On the three instances with more than 100,000 XORs it executes 2.0% to
+  2.3% more: it sorts the XORs twice.
+- **A first version of the change sorted every group of clauses**, not
+  only the XORs. A formula has one group for each set of variables that
+  some clause has, and it can have millions of them. That version executed
+  3.4% more instructions on the sample, and 11.2% more on one instance
+  (`sample_v1_2026-12-24.jsonl`). The sample showed it. The comparison on
+  the 190 instances with an answer did not, because their runs are short.
+
+**Without a proof asked for** (`noproof_2026-12-24.jsonl`, `report.py
+noproof`):
+
+- The run has the same 190 instances: the build before once, and the
+  build with the fixed orders twice. Without a proof the stage also
+  propagates the variables that its elimination forces.
+- Each of the three runs gives the answer that the instance gets with a
+  proof asked for.
+- Each of the 51 models satisfies every clause.
+
+### Tests of the orders
+
+- **The stage's list.** `the_xors_come_in_the_order_of_their_first_clauses`
+  in `xor_gauss.rs` has 300 XORs whose clauses are not in the order of
+  their variables. Every second XOR is written between the first clause of
+  another XOR and its other three. One more set of variables has the
+  clauses of both XORs. The list must be in the order of the first
+  clauses, and a second call must give the same list.
+- **The elimination.**
+  `the_reduced_system_is_the_same_for_every_order_of_the_xors` has 20
+  random systems of 20 to 58 XORs on 40 variables, some consistent and
+  some not. The list, the reversed list and a rotated list must give the
+  same pivot variables and the same verdict on 0 = 1. In a consistent
+  system they must give the same pivot rows too.
+- **The proof writer.** `one_formula_gives_one_refutation_and_one_proof`
+  in `parity_pbp.rs` has a cycle of 40 XORs written out of order. The list
+  must be in the order of the first clauses, the refutation must be all 40
+  in that order, and a second call must write the same bytes. In a second
+  formula two triangles are inconsistent, and the refutation must be the
+  one that is complete first by first clauses.
+- **Through the solver.**
+  `the_xor_stage_writes_one_proof_file_for_one_formula` runs the solver
+  three times on each of two formulas, a cycle of 60 XORs and an even
+  colouring. The three proof files must be the same, and VeriPB verifies
+  the first.
+- **One process is enough to see the fault.** Each hash table of Rust's
+  standard library takes a key of its own, so two calls in one test see
+  two orders.
+- **Wrong orders.** `wrong_orders.sh` ran 13 versions of the code against
+  these tests in a copy of the sources (log
+  `wrong_orders_2026-12-24.log`). Each has one change.
+  - 10 give a list in another order, 5 for each list: the hash table's
+    order, the order of the variables, the order of the last clauses, the
+    reverse order, and the two XORs of one group in the other order. Each
+    makes the test of its list fail. The hash table's order in the proof
+    writer makes the test through the solver fail too.
+  - 2 give the elimination wrong rows: one XOR left out, and every second
+    XOR taken twice. They make 12 and 9 tests fail.
+  - 1 takes the rows of the elimination in the order of the list, without
+    the scramble. It passes, and it must: the reduced system is the same.
+    No test can see the scramble; the measurements above are its reason.
+- **The whole suite.** `cargo test --release` passes 490 tests with no
+  compiler warning. 25 more tests are not in the regular run.
+
+### Limits
+
+- The scrambled order was chosen on 40 instances, 39 of them of one list.
+- The comparison ran the Cook prover and the XOR stage, not the whole
+  solver, on the 190 instances with an answer, the 40 and the sample of
+  205, not on all 5,680. The order of the rows cannot change an answer; the
+  runs test the code that orders them.
+- The proof writer's order is the order of the clauses in the file. The
+  same clauses in another order can give another refutation.
+- The order of the variables was not measured for the proof writer alone.
+  The probe build's switch set the order of both lists at once.
+- The work of the elimination still changes by a factor of up to 5 with
+  the order of its rows. A pivot rule that takes the row with the fewest
+  variables was not tried.
+- The other tactics that write a certificate, linmod and sim, were not
+  checked for changes from run to run. The Cook prover's proofs were the
+  same in four runs on 94 instances (the section above).
+
+## What hashing costs before the engine
+
+Greg asked on 24 December how much time the solvers take on hashing, and
+whether FxHash would make them much faster. FxHash is the hash function of
+the Rust compiler's own tables: a rotation, an XOR and a multiplication for
+each word of the key. Rust's standard hasher is SipHash-1-3, which resists
+chosen keys and takes more instructions.
+
+**The time before the engine is 0.09% of a run.** Only that time can
+change: the hash tables in question are in the tactics, which are in Rust,
+and the engine (satsuma and kissat) is in C and C++.
+
+- In the second full run of the scored 2026 list, 323 instances go to the
+  engine. The solver takes 483 s before the engine on them, 1.5 s an
+  instance on average and 14.4 s at most. Their whole runs take 521,075 s.
+- The tactics answer the other 77 instances in 730 s. The sim tactic takes
+  728 s of that on 49 instances.
+
+**FxHash saves 7.5% of that time.** `fx_patch.py` rewrites a copy of the
+sources so that every hash table of the library and of the solver's main
+program uses the hasher of the `fxhash` crate, version 0.2.1. The build of
+that copy ran against the probe build, which has the standard hasher, with
+every tactic on, up to the point where the engine would start
+(`hashing_2026-12-24.jsonl`, `report.py hashing`). The 42 instances are the
+40 of the scored list with the longest time before the engine, which have
+57% of the 483 s, and two that sim answers.
+
+| | standard hasher | FxHash | less |
+|---|---|---|---|
+| instructions, billions | 5,110.7 | 4,836.9 | 5.4% |
+| cycles, billions | 1,340.1 | 1,239.6 | 7.5% |
+| processor time, s | 401.1 | 371.1 | 7.5% |
+
+- The two builds give the same answer on each of the 42.
+- By instance FxHash executes 0.4% to 14.4% fewer instructions, 6.1% at
+  the median. Sim answers three of the 42: the two, and
+  `preimage_80r_486m_160h_seed_306`, which it answers since 22 December. On
+  them FxHash executes 0.4% to 0.9% fewer. The ESIM certificate of
+  `mdp-32-12-unsat` is the same file from both builds.
+- Both builds took the XORs in the order of the first clauses, so that the
+  XOR stage did the same work in both. That order costs the elimination
+  more on some instances (the section above). With the scrambled order the
+  time before the engine is shorter there, and the share of hashing a
+  little larger.
+- The processor time is longer than in the full run, because another
+  session's jobs held every core during the measurement.
+- At 7.5%, FxHash would save about 36 s of the 483 s before the engine on
+  the scored list. At the 0.4% to 0.9% measured on sim's answers it would
+  save 3 to 7 s of the 730 s of the tactics' answers. Together that is
+  about 40 s of the 521,805 s of the full run, or 0.008%.
+
+**Where the time before the engine goes.** `profile.sh` sampled the build
+with the standard hasher every millisecond on four of the 42 instances
+(`profile_2026-12-24.txt`).
+
+| instance | SipHash | hash table | allocator | the solver's module with most samples |
+|---|---|---|---|---|
+| `Large-result_b23.af_303` | 12.9% | 1.6% | 21.9% | circuit stage, 46.0% |
+| `cabp-V-nos6.mtx.rnd-k331` | 2.7% | 2.4% | 40.4% | circuit stage, 21.3% |
+| `baseballcover11with22_and2positions` | 0.8% | none seen | 50.2% | circuit stage, 10.5% |
+| `SC23_Timetable_C_481_E_50_Cl_32_D_6_T_50` | 4.1% | 2.0% | 33.5% | sim, 14.9% |
+
+- "SipHash" is the standard hasher's function that takes the key's bytes.
+  "Hash table" is the table's own functions. The compiler puts some of
+  both inside their callers, so the two shares are lower bounds. The list
+  has the functions with five samples or more.
+- "Allocator" is malloc and free of the system and the other functions of
+  its library. It takes 22% to 50% of the samples, more than hashing on
+  each of the four.
+- The profiled build took the XORs in the order of the first clauses.
+
+**The hasher is not changed.** The gain is too small to pay for a change
+of every table. One more fact speaks for an explicit order and against
+FxHash as the fix of the section above. FxHash has no key, so a table's
+order is the same in every run: on the one formula tried, `marg2x2`, the
+FxHash build wrote the same proof file in two runs. That order depends on
+the hash function and on the version of the table, so a change of either
+would change every proof.
 
 ## Certificates
 
@@ -2554,11 +2885,12 @@ the four other DIMACS readers of this repository, with a test.
 | `src/hydra_star/linmod.rs` | the linmod tactic |
 | `src/hydra_star/linp.rs` | the LINP certificate: writer, reader, the solver's own check |
 | `src/hydra_star/linmod_pbp.rs` | linmod's refutations as VeriPB proofs |
-| `src/parity_pbp.rs` | the XOR stage's VeriPB proofs, now with unit clauses |
-| `src/xor_gauss.rs` | the XOR stage; since 23 December `implied_xors4`, the XORs on four variables that clauses on three of them imply |
+| `src/parity_pbp.rs` | the XOR stage's VeriPB proofs, now with unit clauses; since 24 December its XORs in the order of their first clauses |
+| `src/xor_gauss.rs` | the XOR stage; since 23 December `implied_xors4`, the XORs on four variables that clauses on three of them imply; since 24 December its XORs in the order of their first clauses and the rows of its elimination in a fixed scrambled order |
 | `src/cook_pbp.rs` | the Cook prover; since 23 December the shape `GraphPigeonhole`, a pigeonhole with missing edges |
 | `tests/implied_xor_and_graph_pigeonhole.rs` | the two recognisers of 23 December from the command line to veripb's verdict, and their runs on random formulas |
 | `doc/competition/recognisers_2026-12-23/` | the run of the two tactics before and after 23 December on both lists: `ab.py`, the proof check `check.py`, the tables `report.py` and `gains.py`, the run without proofs `noproof.py`, the proofs and models of the answers that both builds give `recheck.py`, the repeated timings `remeasure.py`, the instruction counts `instructions.py`, the instances with every tactic on `targets.py`, the wrong versions for the tests `wrong_versions.sh`, the records |
+| `doc/competition/hash_tables_2026-12-24/` | the order of the XORs and the cost of hashing, 24 December: `measure.py` (runs with the instructions executed, proofs and models checked), `select_instances.py`, the probe builds `patch_probe.py` and `fx_patch.py`, `report.py`, `profile.sh` and `profile_report.py`, the tests against wrong orders `wrong_orders.sh`, the run scripts and the records |
 | `src/hydra_star/sim.rs` | the sim tactic and the ESIM certificate it writes |
 | `src/hydra_star/sim_gpu.rs` | the sim tactic's sweep on the GPU (`--sim-gpu`, macOS): the Metal calls and the two kernels |
 | `src/bin/hydra_star_satsuma.rs` | the executable |
@@ -2629,14 +2961,22 @@ the four other DIMACS readers of this repository, with a test.
    CPU starts the sweep; a cost for each kind of gate in the GPU's work
    limit; keep the interpreted kernel for the tests or remove it.
 9. The two recognisers of 23 December. Still open:
-   - The XOR stage takes its XORs from a hash table, so its proof and its
-     work change from run to run. With the XORs in a fixed order, one
-     formula would give one proof file.
    - The two searches cost 8% to 15% more instructions on `TT7F-34` and
      `EDP3`, formulas on which the two tactics find nothing. To decide:
      whether that is worth a faster search.
    - The limits of the two rules (the section on the recognisers): four
      variables, and a count over all the pigeons.
+10. The time before the engine, from the measurements of 24 December:
+   - The XOR stage's elimination takes an estimated 7 to 11 s of processor
+     time on each of 40 instances and answers nothing there. Its work
+     changes by a factor of up to 5 with the order of its rows. Not tried:
+     a pivot rule that takes the row with the fewest variables, and rows
+     that are lists of variables in place of bit sets.
+   - The system's allocator takes 22% to 50% of the samples before the
+     engine on four instances, more than hashing.
+   - Both are in the 0.09% of a run that passes before the engine.
+   - Whether the certificates of linmod and sim change from run to run is
+     not checked.
 
 Verus is installed on this machine since 29 November, and the Rust
 checkers in `verus/` are verified with it. Aeneas and Charon are not

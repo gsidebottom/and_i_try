@@ -84,7 +84,9 @@ pub enum XorGaussResult {
 const MAX_XOR_ARITY: usize = 20;
 
 /// Recover XOR constraints from `clauses`.  Returns the constraints and
-/// a per-clause flag marking whether it was consumed by some XOR.
+/// a per-clause flag marking whether it was consumed by some XOR.  The
+/// constraints come in the order of the first clause of each, so one
+/// formula gives one list.
 pub fn recover_xors(clauses: &[Vec<i32>]) -> (Vec<XorConstraint>, Vec<bool>) {
     // Group clause indices by their variable SET (sorted abs lits).
     // Only "clean" clauses qualify: arity within cap, no repeated
@@ -102,7 +104,8 @@ pub fn recover_xors(clauses: &[Vec<i32>]) -> (Vec<XorConstraint>, Vec<bool>) {
         groups.entry(vars).or_default().push(ci);
     }
 
-    let mut xors = Vec::new();
+    // Each XOR with the number of the first clause of its group.
+    let mut xors: Vec<(usize, XorConstraint)> = Vec::new();
     let mut consumed = vec![false; clauses.len()];
     // The clauses of two literals, for the three-variable XORs with one
     // clause subsumed (built only if some group can use it).
@@ -155,17 +158,23 @@ pub fn recover_xors(clauses: &[Vec<i32>]) -> (Vec<XorConstraint>, Vec<bool>) {
                 }
             }
             if complete {
-                xors.push(XorConstraint {
+                xors.push((idxs[0], XorConstraint {
                     vars: vars.clone(),
                     rhs: (1 ^ p) != 0,
-                });
+                }));
                 for &ci in by_parity[p].values() {
                     consumed[ci] = true;
                 }
             }
         }
     }
-    (xors, consumed)
+    // The XORs in the order of the first clause of each.  The table's own
+    // order changes from run to run, and the work of the elimination, which
+    // depends on the order of its rows, would change with it.  Only the XORs
+    // are sorted, not the groups: a formula can have millions of groups and
+    // a few XORs.  The sort keeps the two XORs of one group in their order.
+    xors.sort_by_key(|x| x.0);
+    (xors.into_iter().map(|x| x.1).collect(), consumed)
 }
 
 /// [`implied_xors4`] tries the sets of three variables that share their two
@@ -310,13 +319,40 @@ impl Reduced {
     }
 }
 
+/// A one-to-one scramble of 64 bits: the mixing step of the SplitMix64
+/// generator.
+fn scramble(mut x: u64) -> u64 {
+    x ^= x >> 30;
+    x = x.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    x ^= x >> 27;
+    x = x.wrapping_mul(0x94d0_49bb_1331_11eb);
+    x ^ (x >> 31)
+}
+
 /// Gaussian-eliminate the XOR system over GF(2) (reduced row echelon).
+///
+/// The rows are the XORs in a fixed scrambled order, not in the order of
+/// `xors`.  The reduced system is the same for every order of the rows.  The
+/// work is not: the pivot of a column is the first row that has it, and the
+/// rows that it is added to take its other variables.
+///
+/// Measured on 24 December 2026 on the 40 formulas on which the stage took
+/// longest and answered nothing (doc/competition/hash_tables_2026-12-24), a
+/// run of the Cook prover and this stage each time.  Until then the rows
+/// were in the order of a hash table, which changes from run to run.
+/// Against that order the run executed 18% more instructions with the rows
+/// in the order of the clauses, and 2.7 times as many on one formula.  In
+/// the order of the variables it executed 20% more, and 5.0 times as many
+/// on one.  In a scrambled order it executed 0.5% more.
 fn gauss(nvars: usize, xors: &[XorConstraint]) -> Reduced {
     let words = nvars / 64 + 1;
+    let mut order: Vec<usize> = (0..xors.len()).collect();
+    order.sort_unstable_by_key(|&i| scramble(i as u64));
     // Each row = (coefficient bitset over vars, rhs bit).  Bit v-1 ↔ var v.
-    let mut rows: Vec<(Vec<u64>, bool)> = xors
+    let mut rows: Vec<(Vec<u64>, bool)> = order
         .iter()
-        .map(|x| {
+        .map(|&i| {
+            let x = &xors[i];
             let mut c = vec![0u64; words];
             for &v in &x.vars {
                 let b = (v - 1) as usize;
@@ -830,6 +866,97 @@ mod tests {
         assert_eq!(xors[0].vars, vec![1, 2, 3]);
         assert!(xors[0].rhs, "a⊕b⊕c=1 → rhs true");
         assert!(consumed.iter().all(|&c| c), "all 4 clauses consumed");
+    }
+
+    /// The four clauses of the XOR of `vars` with right-hand side `rhs`:
+    /// one for each assignment of the wrong parity, which it excludes.
+    fn xor3(vars: [i32; 3], rhs: bool) -> Vec<Vec<i32>> {
+        (0..8u32)
+            .filter(|m| (m.count_ones() & 1 == 1) != rhs)
+            .map(|m| (0..3).map(|j| if m >> j & 1 == 1 { -vars[j] } else { vars[j] }).collect())
+            .collect()
+    }
+
+    /// The XORs come in the order of the first clause of each.  The groups
+    /// are in a hash table, whose own order changes from run to run and from
+    /// table to table.
+    #[test]
+    fn the_xors_come_in_the_order_of_their_first_clauses() {
+        // 300 XORs on three variables each.  XOR i has the variables of block
+        // (77 i) mod 300, so the order of the clauses is not the order of the
+        // variables.  XOR i + 1 is written between the first clause of XOR i
+        // and its other three, for every even i: the first clause decides.
+        let block = |i: usize| {
+            let b = ((i * 77) % 300) as i32 * 3;
+            [b + 1, b + 2, b + 3]
+        };
+        let mut cls = Vec::new();
+        for i in (0..300).step_by(2) {
+            let (first, second) = (xor3(block(i), i % 3 == 0), xor3(block(i + 1), (i + 1) % 3 == 0));
+            cls.push(first[0].clone());
+            cls.extend(second);
+            cls.extend(first[1..].iter().cloned());
+        }
+        let mut expected: Vec<XorConstraint> =
+            (0..300).map(|i| XorConstraint { vars: block(i).iter().map(|&v| v as u32).collect(), rhs: i % 3 == 0 }).collect();
+        // one more set of variables has the clauses of both XORs: the one
+        // with the odd sum comes first, whichever clauses are written first
+        cls.extend(xor3([901, 902, 903], false));
+        cls.extend(xor3([901, 902, 903], true));
+        expected.push(XorConstraint { vars: vec![901, 902, 903], rhs: true });
+        expected.push(XorConstraint { vars: vec![901, 902, 903], rhs: false });
+        let (xors, consumed) = recover_xors(&cls);
+        assert_eq!(xors, expected);
+        assert!(consumed.iter().all(|&c| c));
+        // a second table has another order of its own: the list is the same
+        assert_eq!(recover_xors(&cls).0, expected);
+    }
+
+    /// The reduced system is the same for every order of the XORs: `gauss`
+    /// takes its rows in a scrambled order, which changes its work only.
+    #[test]
+    fn the_reduced_system_is_the_same_for_every_order_of_the_xors() {
+        // xorshift64*; 20 to 58 random XORs on two to five of 40 variables
+        let mut s = 0x2545_f491_4f6c_dd1du64;
+        let mut next = |n: u64| {
+            s ^= s >> 12;
+            s ^= s << 25;
+            s ^= s >> 27;
+            (s.wrapping_mul(0x2545_f491_4f6c_dd1d) >> 33) % n
+        };
+        // The pivot variables, whether 0 = 1 follows, and the pivot rows.  In
+        // an inconsistent system a pivot row and the same row with the other
+        // right-hand side both follow, so the rows are compared only in a
+        // consistent one, where the stage reads them.
+        let pivot_rows = |xs: &[XorConstraint]| {
+            let red = gauss(40, xs);
+            let rows = if red.unsat { Vec::new() } else { red.rows[..red.pivot_var.len()].to_vec() };
+            (red.pivot_var.clone(), rows, red.unsat)
+        };
+        let (mut consistent, mut inconsistent) = (0, 0);
+        for round in 0..20 {
+            let mut xors: Vec<XorConstraint> = Vec::new();
+            for _ in 0..20 + 2 * round {
+                let mut vars: Vec<u32> = Vec::new();
+                let k = 2 + next(4) as usize;
+                while vars.len() < k {
+                    let v = 1 + next(40) as u32;
+                    if !vars.contains(&v) {
+                        vars.push(v);
+                    }
+                }
+                vars.sort_unstable();
+                xors.push(XorConstraint { vars, rhs: next(2) == 1 });
+            }
+            let first = pivot_rows(&xors);
+            if first.2 { inconsistent += 1 } else { consistent += 1 }
+            let mut other = xors.clone();
+            other.reverse();
+            assert_eq!(pivot_rows(&other), first, "round {round}, reversed");
+            other.rotate_left(7);
+            assert_eq!(pivot_rows(&other), first, "round {round}, reversed and rotated");
+        }
+        assert!(consistent > 0 && inconsistent > 0, "{consistent} consistent, {inconsistent} inconsistent");
     }
 
     #[test]

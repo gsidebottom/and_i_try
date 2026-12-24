@@ -1,0 +1,68 @@
+Large-result_b23.af_303: 9989 samples of a running thread
+     46.0%  solver: circuit
+     21.9%  allocator
+     12.9%  hasher
+     12.5%  other: sat.probe
+      3.1%  other: libsystem_kernel.dylib
+      1.6%  table
+      1.0%  copy
+      1.0%  other: libsystem_platform.dylib
+       37.2%  and_i_try::circuit::extract_pattern::h22b30da00c48c722  (sat.probe)
+       12.9%  _$LT$core..hash..sip..Hasher$LT$S$GT$$u20$as$u20$core..hash..Hasher$GT$::write::h096c4309094d87b8  (sat.probe)
+        7.8%  _xzm_free  (libsystem_malloc.dylib)
+        6.5%  <deduplicated_symbol>  (sat.probe)
+        4.5%  _xzm_xzone_malloc_tiny  (libsystem_malloc.dylib)
+        3.1%  <deduplicated_symbol>  (libsystem_malloc.dylib)
+        3.1%  mach_absolute_time  (libsystem_kernel.dylib)
+        2.6%  and_i_try::circuit::simplify_root::hd881fc3a073c7b79  (sat.probe)
+cabp-V-nos6.mtx.rnd-k331: 22162 samples of a running thread
+     40.4%  allocator
+     27.0%  other: sat.probe
+     21.3%  solver: circuit
+      2.7%  hasher
+      2.7%  other: libsystem_kernel.dylib
+      2.4%  table
+      2.1%  copy
+      1.0%  other: libsystem_platform.dylib
+       12.2%  _xzm_free  (libsystem_malloc.dylib)
+       12.0%  core::ops::function::impls::_$LT$impl$u20$core..ops..function..FnMut$LT$A$GT$$u20$for$u20$$RF$mut$u20$F$GT$::c  (sat.probe)
+       10.1%  and_i_try::circuit::extract_generic::h42ad624a1ffa6408  (sat.probe)
+        9.8%  _xzm_xzone_malloc_tiny  (libsystem_malloc.dylib)
+        8.2%  and_i_try::circuit::extract_pattern::h22b30da00c48c722  (sat.probe)
+        6.3%  <deduplicated_symbol>  (libsystem_malloc.dylib)
+        3.7%  <deduplicated_symbol>  (sat.probe)
+        2.7%  _$LT$core..hash..sip..Hasher$LT$S$GT$$u20$as$u20$core..hash..Hasher$GT$::write::h096c4309094d87b8  (sat.probe)
+baseballcover11with22_and2positions: 27964 samples of a running thread
+     50.2%  allocator
+     31.9%  other: sat.probe
+     10.5%  solver: circuit
+      3.0%  other: libsystem_kernel.dylib
+      2.2%  copy
+      1.4%  other: libsystem_platform.dylib
+      0.8%  hasher
+       16.8%  _xzm_free  (libsystem_malloc.dylib)
+       14.5%  core::ops::function::impls::_$LT$impl$u20$core..ops..function..FnMut$LT$A$GT$$u20$for$u20$$RF$mut$u20$F$GT$::c  (sat.probe)
+       11.0%  _xzm_xzone_malloc_tiny  (libsystem_malloc.dylib)
+        9.1%  and_i_try::circuit::extract_generic::h42ad624a1ffa6408  (sat.probe)
+        7.3%  <deduplicated_symbol>  (libsystem_malloc.dylib)
+        4.2%  core::slice::sort::stable::drift::sort::h30c3e8c08f09d3e5  (sat.probe)
+        3.9%  _malloc_zone_malloc  (libsystem_malloc.dylib)
+        3.0%  _xzm_xzone_malloc  (libsystem_malloc.dylib)
+SC23_Timetable_C_481_E_50_Cl_32_D_6_T_50: 18584 samples of a running thread
+     33.5%  allocator
+     29.9%  other: sat.probe
+     14.9%  solver: hydra_star::sim
+     10.0%  solver: xor_gauss
+      4.1%  hasher
+      2.0%  table
+      2.0%  solver: circuit
+      2.0%  other: libsystem_platform.dylib
+      0.9%  copy
+       14.9%  and_i_try::hydra_star::sim::solve::h1ac12ddb441eaf5f  (sat.probe)
+        9.8%  and_i_try::xor_gauss::solve_xor_system::h36abbfdc79b06b39  (sat.probe)
+        8.7%  _xzm_free  (libsystem_malloc.dylib)
+        7.7%  _xzm_xzone_malloc_tiny  (libsystem_malloc.dylib)
+        7.5%  _$LT$alloc..vec..Vec$LT$T$GT$$u20$as$u20$alloc..vec..spec_from_iter_nested..SpecFromIterNested$LT$T$C$I$GT$$GT  (sat.probe)
+        7.3%  <deduplicated_symbol>  (sat.probe)
+        5.4%  core::slice::sort::stable::quicksort::quicksort::h5eede11fa1af412c  (sat.probe)
+        4.9%  _malloc_zone_malloc  (libsystem_malloc.dylib)

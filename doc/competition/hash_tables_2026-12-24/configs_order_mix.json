@@ -1,0 +1,3 @@
+[
+ {"name": "mix", "binary": "probe", "args": ["-b", "hydra_star_satsuma", "--cook", "--xor", "--stop-at-fallthrough", "-t", "300"], "env": {"XOR_ORDER": "mix"}}
+]

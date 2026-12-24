@@ -131,6 +131,8 @@ fn recover_xors(clauses: &[Vec<i32>]) -> Vec<Xor> {
     // `rup` leaf of that assignment is then refuted by the shorter clause.
     let pairs: std::collections::HashSet<(i32, i32)> =
         clauses.iter().filter(|c| c.len() == 2).map(|c| (c[0].min(c[1]), c[0].max(c[1]))).collect();
+    // Each XOR of a group with the number of the group's first clause.
+    let mut found: Vec<(usize, Xor)> = Vec::new();
     for (vs, ids) in groups {
         let k = vs.len();
         let need = 1usize << (k - 1);
@@ -169,10 +171,18 @@ fn recover_xors(clauses: &[Vec<i32>]) -> Vec<Xor> {
                 }
             }
             if complete {
-                xors.push(Xor { vars: vs.clone(), b: 1 - par as u8, unit: 0 });
+                found.push((ids[0], Xor { vars: vs.clone(), b: 1 - par as u8, unit: 0 }));
             }
         }
     }
+    // The XORs in the order of the first clause of each, the order of the
+    // Python original, whose dict keeps the order of insertion.  The table's
+    // own order changes from run to run, and the refutation and the proof
+    // would change with it.  Only the XORs are sorted, not the groups: a
+    // formula can have millions of groups and a few XORs.  The sort keeps the
+    // two XORs of one group in their order.
+    found.sort_by_key(|x| x.0);
+    xors.extend(found.into_iter().map(|x| x.1));
     // The XORs on four variables that clauses on three of them imply, as the
     // XOR stage recovers them.  The `rup` leaf of each assignment of the
     // wrong parity is refuted by the clause that excludes the assignment.
@@ -575,5 +585,59 @@ mod tests {
         let mut buf = Vec::new();
         emit_parity_proof(&pr, cnf.len(), 3, &mut buf).unwrap();
         assert!(String::from_utf8(buf).unwrap().contains("conclusion UNSAT"));
+    }
+
+    /// The two clauses of x ^ y = b.
+    fn xor2(x: i32, y: i32, b: u8) -> Vec<Vec<i32>> {
+        if b == 1 { vec![vec![x, y], vec![-x, -y]] } else { vec![vec![-x, y], vec![x, -y]] }
+    }
+
+    /// The XORs are taken in the order of the first clause of each, so one
+    /// formula has one refutation and one proof.  The groups are in a hash
+    /// table, whose own order changes from run to run and from table to table.
+    #[test]
+    fn one_formula_gives_one_refutation_and_one_proof() {
+        // The cycle x1 ^ x2 = 1, x2 ^ x3 = 0, ..., x40 ^ x1 = 0: an odd sum,
+        // and no XOR can be left out.  Edge (7 i) mod 40 is written at place
+        // i, so the order of the clauses is not the order of the variables.
+        let edge = |i: usize| {
+            let j = (i * 7) % 40;
+            ((j + 1) as i32, ((j + 1) % 40 + 1) as i32, (j == 0) as u8)
+        };
+        let cnf: Vec<Vec<i32>> = (0..40).flat_map(|i| { let (x, y, b) = edge(i); xor2(x, y, b) }).collect();
+        let proof = |cnf: &[Vec<i32>]| {
+            let pr = detect_parity_refutation(cnf).expect("refutation");
+            let mut buf = Vec::new();
+            emit_parity_proof(&pr, cnf.len(), 40, &mut buf).unwrap();
+            (pr, buf)
+        };
+        let (pr, bytes) = proof(&cnf);
+        let written: Vec<(Vec<i32>, u8)> = (0..40).map(|i| { let (x, y, b) = edge(i); (vec![x.min(y), x.max(y)], b) }).collect();
+        assert_eq!(pr.xors.iter().map(|x| (x.vars.clone(), x.b)).collect::<Vec<_>>(), written);
+        assert_eq!(pr.subset, (0..40).collect::<Vec<_>>());
+        // a second table has another order of its own: the proof is the same
+        assert_eq!(proof(&cnf).1, bytes);
+
+        // Two triangles with an odd sum each, on 1, 2, 3 and on 4, 5, 6.  The
+        // XOR on 4 and 6 has the first clause of the formula and the last.
+        // By first clauses the triangle on 4, 5, 6 is complete before the
+        // one on 1, 2, 3, and it is the refutation; by last clauses, or by
+        // variables, the other one would be.
+        let far = xor2(4, 6, 1);
+        let mut cnf = vec![far[0].clone()];
+        for (x, y) in [(1, 2), (2, 3), (4, 5), (5, 6), (1, 3)] {
+            cnf.extend(xor2(x, y, 1));
+        }
+        cnf.push(far[1].clone());
+        let pr = detect_parity_refutation(&cnf).expect("refutation");
+        let in_subset: Vec<Vec<i32>> = pr.subset.iter().map(|&i| pr.xors[i].vars.clone()).collect();
+        assert_eq!(in_subset, vec![vec![4, 6], vec![4, 5], vec![5, 6]]);
+
+        // Both XORs on one set of variables: the one with the odd sum comes
+        // first, whichever clauses are written first.
+        let mut cnf = xor2(1, 2, 0);
+        cnf.extend(xor2(1, 2, 1));
+        let pr = detect_parity_refutation(&cnf).expect("refutation");
+        assert_eq!(pr.xors.iter().map(|x| x.b).collect::<Vec<_>>(), vec![1, 0]);
     }
 }

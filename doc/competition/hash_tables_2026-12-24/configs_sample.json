@@ -1,0 +1,4 @@
+[
+ {"name": "old", "binary": "old", "args": ["-b", "hydra_star_satsuma", "--cook", "--xor", "--stop-at-fallthrough", "-t", "300"], "env": {}},
+ {"name": "new", "binary": "new", "args": ["-b", "hydra_star_satsuma", "--cook", "--xor", "--stop-at-fallthrough", "-t", "300"], "env": {}}
+]

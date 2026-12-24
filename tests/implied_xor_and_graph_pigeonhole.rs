@@ -11,6 +11,8 @@
 //!   a pigeon has an edge to some of the holes only
 //!   (`and_i_try::cook_pbp::detect_graph_pigeonhole`), and refutes it by
 //!   counting where it has fewer holes than pigeons.
+//! - Since 24 December 2026 the XOR stage takes its XORs in the order of the
+//!   first clause of each, so one formula gives one proof file.
 //!
 //! Every run of the solver here stops where the formula would go to the
 //! engine (`--stop-at-fallthrough`), so no engine runs.  VeriPB checks the
@@ -223,6 +225,44 @@ fn even_colouring_is_the_xor_stages_among_the_proof_writing_tactics() {
     assert!(out.contains("s UNSATISFIABLE") && err.contains("prover=xor") && err.contains("proof-format=none"), "{out}\n{err}");
     let (out, err) = star(&cnf, &["--cook", "--factoring", "--circuit", "--linmod"]);
     assert!(out.contains("s UNKNOWN") && !err.contains("prover="), "{out}\n{err}");
+}
+
+/// One formula gives one proof file.  The stage takes its XORs in the order
+/// of the first clause of each; until 24 December 2026 it took them in the
+/// order of a hash table, which changes from run to run.
+#[test]
+fn the_xor_stage_writes_one_proof_file_for_one_formula() {
+    let dir = scratch("one-proof");
+    let checker = veripb();
+    // The cycle x1 ^ x2 = 1, x2 ^ x3 = 0, ..., x60 ^ x1 = 0, an odd sum: 60
+    // XORs written out, edge (7 i) mod 60 at place i.
+    let cycle: Vec<Vec<i32>> = (0..60)
+        .flat_map(|i| {
+            let j = (i * 7) % 60;
+            let (x, y) = ((j + 1) as i32, ((j + 1) % 60 + 1) as i32);
+            if j == 0 { [vec![x, y], vec![-x, -y]] } else { [vec![-x, y], vec![x, -y]] }
+        })
+        .collect();
+    // An even colouring: 9 implied XORs and one written out.
+    let (nv, colouring) = even_colouring(9, &[3], 0x2_5a5a);
+    for (name, nvars, cls) in [("cycle", 60, &cycle), ("colouring", nv, &colouring)] {
+        let cnf = dimacs(nvars, cls);
+        let cnf_path = dir.join(format!("{name}.cnf"));
+        std::fs::write(&cnf_path, &cnf).unwrap();
+        let mut proofs = Vec::new();
+        for run in 0..3 {
+            let proof = dir.join(format!("{name}-{run}.pbp"));
+            let (out, err) = star(&cnf, &["--xor", "--proof", proof.to_str().unwrap()]);
+            assert!(out.contains("s UNSATISFIABLE") && err.contains("prover=xor"), "{name}: {out}\n{err}");
+            proofs.push(std::fs::read(&proof).unwrap());
+        }
+        assert!(proofs[1] == proofs[0] && proofs[2] == proofs[0], "{name}: the runs write different proofs; they are in {}", dir.display());
+        if let Some(v) = &checker {
+            let (ok, said) = verified(v, &cnf_path, &dir.join(format!("{name}-0.pbp")));
+            assert!(ok, "{name}: veripb rejects the proof: {said}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Random even-colouring formulas on 5 to 8 vertices with 0 to 3 split

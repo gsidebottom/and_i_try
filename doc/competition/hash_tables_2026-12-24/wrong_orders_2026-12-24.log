@@ -1,0 +1,19 @@
+Thu Dec 24 11:00:42 EST 2026
+sources: a407f95 and the working tree's xor_gauss.rs parity_pbp.rs
+unchanged sources:
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 420 filtered out; finished in 0.02s
+test result: ok. 5 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 1.42s
+stage: the hash table's order: fails 1 test(s): xor_gauss::tests::the_xors_come_in_the_order_of_their_first_clauses
+stage: the order of the variables: fails 1 test(s): xor_gauss::tests::the_xors_come_in_the_order_of_their_first_clauses
+stage: the order of the last clauses: fails 1 test(s): xor_gauss::tests::the_xors_come_in_the_order_of_their_first_clauses
+stage: the reverse of the order of the first clauses: fails 1 test(s): xor_gauss::tests::the_xors_come_in_the_order_of_their_first_clauses
+stage: the two XORs of one group in the other order: fails 1 test(s): xor_gauss::tests::the_xors_come_in_the_order_of_their_first_clauses
+elimination: one XOR is left out of the rows: fails 12 test(s): xor_gauss::tests::even_colouring_is_refuted_by_the_implied_xors xor_gauss::tests::contradictory_xors_are_unsat xor_gauss::tests::linear_system_unsat xor_gauss::tests::mixed_with_forced_unit_simplifies_and_reconstructs xor_gauss::tests::mixed_work_cap_skips_but_pure_xor_is_never_gated xor_gauss::tests::pure_xor_sat_model_checks_out xor_gauss::tests::recovers_the_xor_that_exactly_two_of_four_implies xor_gauss::tests::the_reduced_system_is_the_same_for_every_order_of_the_xors xor_gauss::tests::without_simplification_a_consistent_mixed_system_stops_after_ge the_xor_stage_refutes_even_colouring_with_a_veripb_proof even_colouring_is_the_xor_stages_among_the_proof_writing_tactics the_xor_stage_writes_one_proof_file_for_one_formula
+elimination: every second XOR is taken twice, the others not at all: fails 9 test(s): xor_gauss::tests::even_colouring_is_refuted_by_the_implied_xors xor_gauss::tests::contradictory_xors_are_unsat xor_gauss::tests::linear_system_unsat xor_gauss::tests::recovers_the_xor_that_exactly_two_of_four_implies xor_gauss::tests::the_reduced_system_is_the_same_for_every_order_of_the_xors xor_gauss::tests::without_simplification_a_consistent_mixed_system_stops_after_ge even_colouring_is_the_xor_stages_among_the_proof_writing_tactics the_xor_stage_writes_one_proof_file_for_one_formula the_xor_stage_refutes_even_colouring_with_a_veripb_proof
+elimination: the rows in the order of the XORs (the same reduced system: passes): PASSES
+proof: the hash table's order: fails 2 test(s): parity_pbp::tests::one_formula_gives_one_refutation_and_one_proof the_xor_stage_writes_one_proof_file_for_one_formula
+proof: the order of the variables: fails 1 test(s): parity_pbp::tests::one_formula_gives_one_refutation_and_one_proof
+proof: the order of the last clauses: fails 1 test(s): parity_pbp::tests::one_formula_gives_one_refutation_and_one_proof
+proof: the reverse of the order of the first clauses: fails 1 test(s): parity_pbp::tests::one_formula_gives_one_refutation_and_one_proof
+proof: the two XORs of one group in the other order: fails 1 test(s): parity_pbp::tests::one_formula_gives_one_refutation_and_one_proof
+end: 13 versions, 12 fail a test, 1 do not

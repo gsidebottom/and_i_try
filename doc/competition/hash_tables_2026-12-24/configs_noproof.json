@@ -1,0 +1,5 @@
+[
+ {"name": "old", "binary": "old", "args": ["-b", "hydra_star_satsuma", "--cook", "--xor", "--stop-at-fallthrough", "-t", "300"], "env": {}, "proof": false, "check": true},
+ {"name": "new_a", "binary": "new", "args": ["-b", "hydra_star_satsuma", "--cook", "--xor", "--stop-at-fallthrough", "-t", "300"], "env": {}, "proof": false, "check": true},
+ {"name": "new_b", "binary": "new", "args": ["-b", "hydra_star_satsuma", "--cook", "--xor", "--stop-at-fallthrough", "-t", "300"], "env": {}, "proof": false, "check": true}
+]

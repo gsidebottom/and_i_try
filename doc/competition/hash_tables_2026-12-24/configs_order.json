@@ -1,0 +1,6 @@
+[
+ {"name": "hash_a", "binary": "probe", "args": ["-b", "hydra_star_satsuma", "--cook", "--xor", "--stop-at-fallthrough", "-t", "300"], "env": {}},
+ {"name": "hash_b", "binary": "probe", "args": ["-b", "hydra_star_satsuma", "--cook", "--xor", "--stop-at-fallthrough", "-t", "300"], "env": {}},
+ {"name": "file", "binary": "probe", "args": ["-b", "hydra_star_satsuma", "--cook", "--xor", "--stop-at-fallthrough", "-t", "300"], "env": {"XOR_ORDER": "file"}},
+ {"name": "sorted", "binary": "probe", "args": ["-b", "hydra_star_satsuma", "--cook", "--xor", "--stop-at-fallthrough", "-t", "300"], "env": {"XOR_ORDER": "sorted"}}
+]
